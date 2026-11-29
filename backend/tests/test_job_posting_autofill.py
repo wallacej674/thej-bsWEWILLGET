@@ -1,9 +1,11 @@
 import asyncio
 import gzip
 import ipaddress
+import json
 import socket
 import zlib
 from collections.abc import AsyncIterator, Callable
+from pathlib import Path
 
 import httpx
 import pytest
@@ -30,6 +32,862 @@ def restore_autofill_service() -> None:
 
 def _install_fetcher(fetcher: Callable[[str], str]) -> None:
     applications.job_posting_autofill_service = JobPostingAutofillService(fetcher)
+
+
+def test_greenhouse_matching_salary_bands_supply_currency_and_period() -> None:
+    # Orb's current layout repeats the same amounts in description and pay-range.
+    """Only combine repeated compensation evidence when the amounts identify the same
+    band; otherwise currency/period may belong to another offer.
+    """
+    document = """<title>Engineer at Orb</title><h1>Engineer</h1>
+    <div class="job__description"><p>The annual base salary range for this role is
+    $170,400 – $201,200.</p></div><div class="job__pay-ranges"><div class="pay-range">
+    <p>Compensation</p><p><bdi>$170,400</bdi> - <bdi>$201,200</bdi> <bdi>USD</bdi></p>
+    </div></div>"""
+    result = asyncio.run(
+        JobPostingAutofillService(lambda _: document).autofill(
+            "https://job-boards.greenhouse.io/withorb/jobs/8330709"
+        )
+    )
+    fields = result.fields.model_dump(mode="json", exclude_none=True)
+    assert fields["salary_min"] == "170400"
+    assert fields["salary_max"] == "201200"
+    assert fields["salary_currency"] == "USD"
+    assert fields["salary_period"] == "yearly"
+    assert len(result.salary_options) == 1
+
+
+def test_greenhouse_deduplicates_complete_locations() -> None:
+    document = """<title>Engineer at Scale AI</title><h1>Engineer</h1>
+    <div class="job__location">New York, NY; San Francisco, CA; Seattle, WA; New York, NY</div>"""
+    result = asyncio.run(
+        JobPostingAutofillService(lambda _: document).autofill(
+            "https://job-boards.greenhouse.io/scaleai/jobs/4713608005"
+        )
+    )
+    assert result.fields.location == "New York, NY; San Francisco, CA; Seattle, WA"
+
+
+def test_workday_office_flexible_is_hybrid() -> None:
+    document = autofill._workday_document(
+        json.dumps(
+            {"jobPostingInfo": {"title": "Engineer", "remoteType": "Office - Flexible"}}
+        )
+    )
+    result = asyncio.run(
+        JobPostingAutofillService(lambda _: document).autofill(
+            "https://salesforce.wd12.myworkdayjobs.com/External/job/Engineer_JR1"
+        )
+    )
+    assert result.fields.work_arrangement == "hybrid"
+
+
+def test_workday_salary_in_selected_description_is_read() -> None:
+    document = autofill._workday_document(
+        json.dumps(
+            {
+                "jobPostingInfo": {
+                    "title": "Engineer",
+                    "jobDescription": "<p>You will build software and maintain reliable customer systems.</p>"
+                    "<h3>Salary Range</h3><p>USD 90,000 - 144,000 per year</p>",
+                }
+            }
+        )
+    )
+    result = asyncio.run(
+        JobPostingAutofillService(lambda _: document).autofill(
+            "https://employer.wd5.myworkdayjobs.com/EXT/job/Engineer_R1"
+        )
+    )
+    assert result.fields.salary_min == 90000
+    assert result.fields.salary_max == 144000
+    assert result.fields.salary_currency == "USD"
+    assert result.fields.salary_period == "yearly"
+
+
+def test_workday_preserves_primary_location_country_without_assigning_it_to_other_locations() -> (
+    None
+):
+    document = autofill._workday_document(
+        json.dumps(
+            {
+                "jobPostingInfo": {
+                    "title": "Engineer",
+                    "location": "Houston",
+                    "additionalLocations": ["Remote", "Toronto"],
+                    "country": {"descriptor": "United States of America"},
+                }
+            }
+        )
+    )
+    result = asyncio.run(
+        JobPostingAutofillService(lambda _: document).autofill(
+            "https://employer.wd5.myworkdayjobs.com/EXT/job/Engineer_R1"
+        )
+    )
+    assert (
+        result.fields.location == "Houston, United States of America; Remote; Toronto"
+    )
+
+
+def test_workday_salary_cannot_borrow_period_or_currency_from_unrelated_benefits() -> (
+    None
+):
+    document = autofill._workday_document(
+        json.dumps(
+            {
+                "jobPostingInfo": {
+                    "title": "Engineer",
+                    "jobDescription": "<p>We build financial systems. Annual incentive bonuses are paid in USD.</p>"
+                    "<h3>Salary Range</h3><p>$90,000.00 - $144,000.00</p>",
+                }
+            }
+        )
+    )
+    result = asyncio.run(
+        JobPostingAutofillService(lambda _: document).autofill(
+            "https://employer.wd5.myworkdayjobs.com/EXT/job/Engineer_R1"
+        )
+    )
+    assert result.fields.salary_min is None
+    assert result.salary_options == []
+    assert any("pay period" in warning for warning in result.warnings)
+
+
+def test_matching_salary_bands_with_conflicting_currencies_remain_empty() -> None:
+    document = """<title>Engineer at Acme</title><div class="job__description">
+    <p>Annual base salary: USD 100,000 - 120,000</p></div>
+    <div class="pay-range"><p>Compensation: CAD 100,000 - 120,000 per year</p></div>"""
+    result = asyncio.run(
+        JobPostingAutofillService(lambda _: document).autofill(PUBLIC_URL)
+    )
+    assert result.fields.salary_min is None
+    assert result.salary_options == []
+
+
+def test_between_salary_amounts_keep_their_currency_and_period() -> None:
+    document = '<title>Engineer at Acme</title><div class="salary">Annual base salary is between $98,400 and $164,000 USD.</div>'
+    result = asyncio.run(
+        JobPostingAutofillService(lambda _: document).autofill(PUBLIC_URL)
+    )
+    assert result.fields.salary_min == 98400
+    assert result.fields.salary_max == 164000
+    assert result.fields.salary_currency == "USD"
+    assert result.fields.salary_period == "yearly"
+
+
+def test_recommended_salary_cannot_supply_currency_for_the_selected_posting() -> None:
+    document = """<title>Engineer at Acme</title><div class="job__description">
+    <p>Annual base salary: $100,000 - $120,000</p></div>
+    <div class="recommended-jobs"><div class="pay-range">
+    <p>Compensation: USD 100,000 - 120,000 per year</p></div></div>"""
+    result = asyncio.run(
+        JobPostingAutofillService(lambda _: document).autofill(PUBLIC_URL)
+    )
+    assert result.fields.salary_min is None
+    assert result.salary_options == []
+
+
+@pytest.mark.parametrize(
+    "other_band",
+    [
+        "$180,000 - $220,000 USD per year",
+        "$170,400 - $201,200 CAD per year",
+    ],
+)
+def test_salary_evidence_does_not_cross_amounts_or_conflicting_currencies(
+    other_band,
+) -> None:
+    document = f"""<title>Engineer at Acme</title><div class="job__description">
+    <p>Annual base salary: $170,400 - $201,200</p></div>
+    <div class="pay-range"><p>Compensation: {other_band}</p></div>"""
+    result = asyncio.run(
+        JobPostingAutofillService(lambda _: document).autofill(PUBLIC_URL)
+    )
+    assert all(
+        option.salary_currency != "USD" or option.salary_min != 170400
+        for option in result.salary_options
+    )
+
+
+def test_affirm_regional_salary_and_prior_internship_experience() -> None:
+    document = (
+        Path(__file__).parent
+        / "fixtures"
+        / "job_postings"
+        / "affirm_regional_salary.html"
+    ).read_text(encoding="utf-8")
+    result = asyncio.run(
+        JobPostingAutofillService(lambda _: document).autofill(
+            "https://job-boards.greenhouse.io/affirm/jobs/8017340003?gh_src=689c81d53us"
+        )
+    )
+    assert result.fields.employment_type is None
+    assert result.fields.salary_min is None
+    assert result.model_dump(mode="json")["salary_options"] == [
+        {
+            "label": "USA base pay range (CA, WA, NY, NJ, CT) per year",
+            "salary_min": "130000",
+            "salary_max": "180000",
+            "salary_currency": "USD",
+            "salary_period": "yearly",
+        },
+        {
+            "label": "USA base pay range (all other U.S. states) per year",
+            "salary_min": "115000",
+            "salary_max": "165000",
+            "salary_currency": "USD",
+            "salary_period": "yearly",
+        },
+    ]
+    assert "employment type" in " ".join(result.warnings)
+
+
+@pytest.mark.parametrize(
+    "description,expected",
+    [
+        ("Requirements: previous internship experience developing software.", None),
+        ("You will work alongside full-time employees and contractors.", None),
+        (
+            "This is a full-time role. Requirements include prior internship experience.",
+            "full_time",
+        ),
+        (
+            "We are hiring for an internship position. You will build APIs.",
+            "internship",
+        ),
+        (
+            "This position is a contract role. You will build reliable software.",
+            "contract",
+        ),
+    ],
+)
+def test_description_classification_requires_evidence_about_the_role(
+    description, expected
+) -> None:
+    document = (
+        '<title>Engineer at Acme</title><div class="job__description">'
+        + description
+        + "</div>"
+    )
+    response = asyncio.run(
+        JobPostingAutofillService(lambda _: document).autofill(
+            "https://job-boards.greenhouse.io/acme/jobs/1"
+        )
+    )
+    assert response.fields.employment_type == expected
+
+
+def test_single_labeled_salary_band_fills_the_existing_salary_fields() -> None:
+    document = '<title>Engineer at Acme</title><div class="job__description"><p>You will develop customer APIs and build reliable software.</p><p>USA base pay range per year: $115,000 - $165,000</p></div>'
+    response = asyncio.run(
+        JobPostingAutofillService(lambda _: document).autofill(
+            "https://job-boards.greenhouse.io/acme/jobs/1"
+        )
+    )
+    fields = response.fields.model_dump(mode="json", exclude_none=True)
+    assert fields["salary_min"] == "115000"
+    assert fields["salary_max"] == "165000"
+    assert fields["salary_currency"] == "USD"
+    assert fields["salary_period"] == "yearly"
+    assert len(response.salary_options) == 1
+
+
+def test_greenhouse_company_logo_fills_title_variant_without_company() -> None:
+    document = '<title>Software Engineer I, Fullstack (Search)</title><a class="logo"><img alt="Affirm Logo"></a><h1>Software Engineer I, Fullstack (Search)</h1>'
+    response = asyncio.run(
+        JobPostingAutofillService(lambda _: document).autofill(
+            "https://job-boards.greenhouse.io/affirm/jobs/8017340003"
+        )
+    )
+    assert response.fields.company_name == "Affirm"
+
+
+@pytest.mark.parametrize(
+    "fixture,url,expected",
+    [
+        (
+            "linkedin_guest",
+            "https://www.linkedin.com/jobs/view/software-engineer-4470982992",
+            {
+                "company_name": "LinkedIn",
+                "job_title": "Software Engineer",
+                "location": "Bellevue, WA",
+                "employment_type": "contract",
+            },
+        ),
+        (
+            "indeed_detail",
+            "https://www.indeed.com/viewjob?jk=0123456789abcdef",
+            {
+                "company_name": "Maple Systems",
+                "job_title": "Platform Engineer",
+                "location": "Austin, TX",
+                "employment_type": "contract",
+                "salary_min": "90000",
+                "salary_max": "110000",
+                "salary_currency": "USD",
+                "salary_period": "yearly",
+            },
+        ),
+    ],
+)
+def test_job_board_detail_markup(fixture, url, expected) -> None:
+    document = (
+        Path(__file__).parent / "fixtures" / "job_postings" / f"{fixture}.html"
+    ).read_text(encoding="utf-8")
+    result = asyncio.run(JobPostingAutofillService(lambda _: document).autofill(url))
+    fields = result.fields.model_dump(mode="json", exclude_none=True)
+    assert {key: fields.get(key) for key in expected} == expected
+    assert "Create your account" not in fields["job_description"]
+    assert "Recommended jobs" not in fields["job_description"]
+
+
+@pytest.mark.parametrize(
+    "url,path",
+    [
+        (
+            "https://www.linkedin.com/jobs/view/software-engineer-4470982992?trackingId=test",
+            "/jobs-guest/jobs/api/jobPosting/4470982992",
+        ),
+        (
+            "https://www.linkedin.com/jobs/search/?currentJobId=4470982992",
+            "/jobs-guest/jobs/api/jobPosting/4470982992",
+        ),
+        (
+            "https://uk.linkedin.com/jobs/view/4470982992",
+            "/jobs-guest/jobs/api/jobPosting/4470982992",
+        ),
+    ],
+)
+def test_linkedin_uses_public_guest_detail(
+    url, path, autofill_request, mock_fetch_network
+) -> None:
+    document = (
+        Path(__file__).parent / "fixtures" / "job_postings" / "linkedin_guest.html"
+    ).read_bytes()
+    _, requests = mock_fetch_network(
+        lambda _: httpx.Response(
+            200, headers={"content-type": "text/html"}, stream=RecordingStream(document)
+        )
+    )
+    response = autofill_request(url)
+    assert response.status_code == 200
+    assert requests[0].url.path == path
+    assert requests[0].headers["host"] == "www.linkedin.com"
+    assert response.json()["fields"]["company_name"] == "LinkedIn"
+
+
+def test_workday_fetches_public_job_data(autofill_request, mock_fetch_network) -> None:
+    document = (
+        Path(__file__).parent / "fixtures" / "job_postings" / "workday_cxs.json"
+    ).read_bytes()
+    _, requests = mock_fetch_network(
+        lambda _: httpx.Response(
+            200,
+            headers={"content-type": "application/json"},
+            stream=RecordingStream(document),
+        )
+    )
+    response = autofill_request(
+        "https://maple.wd1.myworkdayjobs.com/en-US/External/job/Austin/Systems-Software-Engineer_JR12345"
+    )
+    assert response.status_code == 200
+    assert (
+        requests[0].url.path
+        == "/wday/cxs/maple/External/job/Austin/Systems-Software-Engineer_JR12345"
+    )
+    assert response.json()["source"] == "workday"
+    assert response.json()["fields"]["company_name"] == "Maple Systems"
+    assert response.json()["fields"]["location"] == "Austin, TX; Seattle, WA"
+    assert response.json()["fields"]["work_arrangement"] == "hybrid"
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://www.indeed.com/jobs?q=engineer&vjk=0123456789abcdef",
+        "https://www.indeed.com/rc/clk?jk=0123456789abcdef&from=test",
+    ],
+)
+def test_indeed_selected_job_links_fetch_the_detail(
+    url, autofill_request, mock_fetch_network
+) -> None:
+    document = (
+        Path(__file__).parent / "fixtures" / "job_postings" / "indeed_detail.html"
+    ).read_bytes()
+    _, requests = mock_fetch_network(
+        lambda _: httpx.Response(
+            200, headers={"content-type": "text/html"}, stream=RecordingStream(document)
+        )
+    )
+    response = autofill_request(url)
+    assert response.status_code == 200
+    assert requests[0].url.path == "/viewjob"
+    assert dict(requests[0].url.params) == {"jk": "0123456789abcdef"}
+    assert response.json()["fields"]["company_name"] == "Maple Systems"
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://maple.wd1.myworkdayjobs.com/External/job/Austin/Systems-Software-Engineer_JR12345",
+        "https://maple.wd1.myworkdayjobs.com/en-US/External/job/Austin/Systems-Software-Engineer_JR12345/apply",
+    ],
+)
+def test_workday_locale_and_application_url_variants(
+    url, autofill_request, mock_fetch_network
+) -> None:
+    document = (
+        Path(__file__).parent / "fixtures" / "job_postings" / "workday_cxs.json"
+    ).read_bytes()
+    _, requests = mock_fetch_network(
+        lambda _: httpx.Response(
+            200,
+            headers={"content-type": "application/json"},
+            stream=RecordingStream(document),
+        )
+    )
+    response = autofill_request(url)
+    assert response.status_code == 200
+    assert (
+        requests[0].url.path
+        == "/wday/cxs/maple/External/job/Austin/Systems-Software-Engineer_JR12345"
+    )
+
+
+def test_selected_indeed_url_matches_structured_posting_identity() -> None:
+    posting = {
+        "@type": "JobPosting",
+        "url": "https://www.indeed.com/viewjob?jk=0123456789abcdef",
+        "title": "Engineer",
+        "hiringOrganization": {"name": "Maple Systems"},
+    }
+    document = '<script type="application/ld+json">' + json.dumps(posting) + "</script>"
+    result = asyncio.run(
+        JobPostingAutofillService(lambda _: document).autofill(
+            "https://www.indeed.com/jobs?q=engineer&vjk=0123456789abcdef"
+        )
+    )
+    assert result.fields.company_name == "Maple Systems"
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://www.linkedin.com:8080/jobs/view/4470982992",
+        "https://www.indeed.com:8080/viewjob?jk=0123456789abcdef",
+        "https://maple.wd1.myworkdayjobs.com:8080/External/job/Austin/Engineer_JR1",
+    ],
+)
+def test_provider_rewrites_do_not_allow_blocked_ports(
+    url, autofill_request, mock_fetch_network
+) -> None:
+    _, requests = mock_fetch_network(lambda _: httpx.Response(200))
+    response = autofill_request(url)
+    assert response.status_code == 400
+    assert not requests
+
+
+@pytest.mark.parametrize("status", [401, 403, 429])
+def test_provider_refusals_are_not_retried(
+    status, autofill_request, mock_fetch_network
+) -> None:
+    _, requests = mock_fetch_network(lambda _: httpx.Response(status))
+    response = autofill_request(
+        "https://maple.wd1.myworkdayjobs.com/External/job/Austin/Engineer_JR1"
+    )
+    assert response.status_code == 502
+    assert len(requests) == 1
+
+
+@pytest.mark.parametrize(
+    "document",
+    [b"not json", b"[]", b'{"similarJobs":[{"title":"Unrelated Engineer"}]}'],
+)
+def test_invalid_workday_data_does_not_import_recommendations(
+    document, autofill_request, mock_fetch_network
+) -> None:
+    mock_fetch_network(
+        lambda _: httpx.Response(
+            200,
+            headers={"content-type": "application/json"},
+            stream=RecordingStream(document),
+        )
+    )
+    response = autofill_request(
+        "https://maple.wd1.myworkdayjobs.com/External/job/Austin/Engineer_JR1"
+    )
+    assert response.status_code == 502
+
+
+def test_workday_data_obeys_response_size_limit(
+    autofill_request, mock_fetch_network
+) -> None:
+    stream = RecordingStream(b"x" * MAX_FETCH_BYTES, b"x", b"unread")
+    mock_fetch_network(
+        lambda _: httpx.Response(
+            200, headers={"content-type": "application/json"}, stream=stream
+        )
+    )
+    response = autofill_request(
+        "https://maple.wd1.myworkdayjobs.com/External/job/Austin/Engineer_JR1"
+    )
+    assert response.status_code == 413
+    assert stream.read_count == 2
+    assert stream.closed
+
+
+def test_workday_redirect_still_blocks_private_addresses(
+    autofill_request, mock_fetch_network
+) -> None:
+    _, requests = mock_fetch_network(
+        lambda _: httpx.Response(302, headers={"location": "http://127.0.0.1/private"})
+    )
+    response = autofill_request(
+        "https://maple.wd1.myworkdayjobs.com/External/job/Austin/Engineer_JR1"
+    )
+    assert response.status_code == 400
+    assert len(requests) == 1
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://linkedin.com.attacker.test/jobs/view/4470982992",
+        "https://indeed.com.attacker.test/viewjob?jk=0123456789abcdef",
+        "https://maple.wd1.myworkdayjobs.com.attacker.test/External/job/Austin/Engineer_JR1",
+    ],
+)
+def test_lookalike_hosts_are_not_rewritten(url) -> None:
+    assert autofill._posting_fetch_target(url).url == url
+
+
+@pytest.mark.parametrize(
+    "url,document,expected",
+    [
+        (
+            "https://careers.example.test/jobs/1",
+            '<title>Engineer at Acme</title><div class="location">Austin, TX</div>',
+            {"location": "Austin, TX"},
+        ),
+        (
+            "https://jobs.lever.co/acme/1",
+            '<title>Acme - Software Engineer</title><div class="posting-headline">'
+            '<h2>Software Engineer</h2><div class="posting-categories">'
+            '<span class="location">Austin, TX</span><span>Engineering</span>'
+            '<span class="commitment">Full-time</span></div></div>',
+            {"location": "Austin, TX", "employment_type": "full_time"},
+        ),
+        (
+            "https://job-boards.greenhouse.io/acme/jobs/1",
+            "<title>Job Application for Engineer at Acme</title><h1>Engineer</h1>"
+            '<div class="job__location">Austin, TX; London, UK</div>',
+            {"location": "Austin, TX; London, UK"},
+        ),
+    ],
+)
+def test_autofill_preserves_location_boundaries(url, document, expected) -> None:
+    result = asyncio.run(JobPostingAutofillService(lambda _: document).autofill(url))
+    fields = result.fields.model_dump(mode="json", exclude_none=True)
+    assert {key: fields.get(key) for key in expected} == expected
+
+
+def test_explicit_contract_and_remote_eligibility_override_description() -> None:
+    posting = {
+        "@type": "JobPosting",
+        "title": "Engineer",
+        "employmentType": "CONTRACT",
+        "jobLocationType": "TELECOMMUTE",
+        "applicantLocationRequirements": {"@type": "Country", "name": "United States"},
+        "description": "You will build APIs alongside full-time employees in our hybrid office.",
+    }
+    document = '<script type="application/ld+json">' + json.dumps(posting) + "</script>"
+    result = asyncio.run(
+        JobPostingAutofillService(lambda _: document).autofill(PUBLIC_URL)
+    )
+    assert result.fields.employment_type == "contract"
+    assert result.fields.work_arrangement == "remote"
+    assert result.fields.location == "United States"
+
+
+@pytest.mark.parametrize(
+    "fixture,url,expected",
+    [
+        (
+            "greenhouse",
+            "https://job-boards.greenhouse.io/fern/jobs/1",
+            {
+                "company_name": "Fern Labs",
+                "job_title": "Backend Engineer",
+                "location": "Austin, TX; London, UK",
+                "work_arrangement": "hybrid",
+            },
+        ),
+        (
+            "lever",
+            "https://jobs.lever.co/rivet/1",
+            {
+                "company_name": "Rivet AI",
+                "location": "London, UK",
+                "employment_type": "contract",
+                "work_arrangement": "hybrid",
+            },
+        ),
+        (
+            "ashby",
+            "https://jobs.ashbyhq.com/canopy/1",
+            {
+                "company_name": "Canopy Works",
+                "location": "United States; Canada",
+                "employment_type": "full_time",
+                "work_arrangement": "remote",
+                "salary_min": "130000",
+                "salary_max": "175000",
+                "salary_currency": "USD",
+                "salary_period": "yearly",
+            },
+        ),
+        (
+            "workday",
+            "https://maple.wd1.myworkdayjobs.com/jobs/job/1",
+            {
+                "company_name": "Maple Systems",
+                "location": "Austin, TX, US; Seattle, WA, US",
+                "employment_type": "full_time",
+            },
+        ),
+        (
+            "employer",
+            "https://careers.example.test/jobs/1",
+            {
+                "company_name": "Harbor Tools",
+                "location": "Berlin, Germany",
+                "employment_type": "contract",
+                "work_arrangement": "onsite",
+                "salary_min": "70000",
+                "salary_max": "90000",
+                "salary_currency": "EUR",
+                "salary_period": "yearly",
+            },
+        ),
+        (
+            "linkedin",
+            "https://www.linkedin.com/jobs/view/1",
+            {
+                "company_name": "Northstar Labs",
+                "location": "Denver, CO, US",
+                "employment_type": "part_time",
+            },
+        ),
+    ],
+)
+def test_representative_posting_fixtures(fixture, url, expected) -> None:
+    document = (
+        Path(__file__).parent / "fixtures" / "job_postings" / f"{fixture}.html"
+    ).read_text(encoding="utf-8")
+    result = asyncio.run(JobPostingAutofillService(lambda _: document).autofill(url))
+    fields = result.fields.model_dump(mode="json", exclude_none=True)
+    assert {key: fields.get(key) for key in expected} == expected
+    assert fields["job_description"]
+    assert "Recommended job" not in fields["job_description"]
+    assert not result.warnings
+
+
+@pytest.mark.parametrize(
+    "heading",
+    ["Search Jobs - Google Careers", "Sign in", "Just a moment...", "Job not found"],
+)
+def test_non_posting_pages_do_not_fill_fields(heading) -> None:
+    document = f"<title>{heading}</title><h1>{heading}</h1><main>Build your career. Full-time and remote jobs for engineers. Requirements and experience.</main>"
+    result = asyncio.run(
+        JobPostingAutofillService(lambda _: document).autofill(PUBLIC_URL)
+    )
+    assert result.fields.model_dump(exclude_none=True) == {}
+    assert result.source == "none"
+    assert "direct job posting" in " ".join(result.warnings)
+
+
+def test_selects_current_job_over_richer_recommendation() -> None:
+    current = {
+        "@type": "JobPosting",
+        "url": PUBLIC_URL,
+        "title": "Current Engineer",
+        "hiringOrganization": {"name": "Current Co"},
+    }
+    recommendation = {
+        "@type": "JobPosting",
+        "url": "https://jobs.example.test/other",
+        "title": "Other Engineer",
+        "hiringOrganization": {"name": "Other Co"},
+        "description": "You will build APIs. Requirements include Python experience.",
+        "employmentType": "FULL_TIME",
+    }
+    document = (
+        '<script type="application/ld+json">'
+        + json.dumps({"@graph": [recommendation, current]})
+        + "</script>"
+    )
+    result = asyncio.run(
+        JobPostingAutofillService(lambda _: document).autofill(
+            PUBLIC_URL + "?gh_src=referral"
+        )
+    )
+    assert result.fields.job_title == "Current Engineer"
+    assert result.fields.company_name == "Current Co"
+    assert result.fields.job_description is None
+
+
+def test_malformed_script_does_not_discard_valid_posting() -> None:
+    document = (
+        '<script type="application/ld+json">{broken}</script><script type="application/ld+json">'
+        + json.dumps({"@type": "JobPosting", "title": "Valid Engineer"})
+        + "</script>"
+    )
+    result = asyncio.run(
+        JobPostingAutofillService(lambda _: document).autofill(PUBLIC_URL)
+    )
+    assert result.fields.job_title == "Valid Engineer"
+
+
+def test_ambiguous_jobs_without_an_identity_match_are_not_combined() -> None:
+    postings = [
+        {"@type": "JobPosting", "title": "Engineer", "jobLocation": {"name": location}}
+        for location in ("Austin", "London")
+    ]
+    document = (
+        '<title>Careers</title><script type="application/ld+json">'
+        + json.dumps(postings)
+        + "</script>"
+    )
+    result = asyncio.run(
+        JobPostingAutofillService(lambda _: document).autofill(PUBLIC_URL)
+    )
+    assert result.fields.model_dump(exclude_none=True) == {}
+    assert "multiple jobs" in " ".join(result.warnings)
+
+
+def test_duplicate_markup_syntaxes_for_one_job_are_supported() -> None:
+    document = (
+        '<script type="application/ld+json">'
+        + json.dumps(
+            {
+                "@type": "JobPosting",
+                "title": "Engineer",
+                "hiringOrganization": {"name": "Acme"},
+            }
+        )
+        + '</script><section itemscope itemtype="https://schema.org/JobPosting"><span itemprop="title">Engineer</span></section>'
+    )
+    result = asyncio.run(
+        JobPostingAutofillService(lambda _: document).autofill(PUBLIC_URL)
+    )
+    assert result.fields.job_title == "Engineer"
+    assert result.fields.company_name == "Acme"
+
+
+def test_remote_eligibility_takes_precedence_over_headquarters() -> None:
+    posting = {
+        "@type": "JobPosting",
+        "title": "Engineer",
+        "jobLocationType": "TELECOMMUTE",
+        "jobLocation": {"name": "Austin headquarters"},
+        "applicantLocationRequirements": {"name": "Canada"},
+    }
+    document = '<script type="application/ld+json">' + json.dumps(posting) + "</script>"
+    result = asyncio.run(
+        JobPostingAutofillService(lambda _: document).autofill(PUBLIC_URL)
+    )
+    assert result.fields.location == "Canada"
+
+
+def test_structured_locations_keep_complete_entries_within_form_limit() -> None:
+    posting = {
+        "@type": "JobPosting",
+        "title": "Engineer",
+        "jobLocation": [
+            {"name": "City " + str(index) + " region " * 5} for index in range(12)
+        ],
+    }
+    document = '<script type="application/ld+json">' + json.dumps(posting) + "</script>"
+    result = asyncio.run(
+        JobPostingAutofillService(lambda _: document).autofill(PUBLIC_URL)
+    )
+    assert result.fields.location
+    assert len(result.fields.location) <= 200
+    assert all(
+        name.startswith("City ") and name.endswith("region")
+        for name in result.fields.location.split("; ")
+    )
+
+
+@pytest.mark.parametrize(
+    "salary",
+    [
+        {
+            "currency": "USD",
+            "value": {"minValue": 200, "maxValue": 100, "unitText": "YEAR"},
+        },
+        {"currency": "USD", "value": {"minValue": 100, "maxValue": 200}},
+        {
+            "currency": "???",
+            "value": {"minValue": 100, "maxValue": 200, "unitText": "YEAR"},
+        },
+        {
+            "currency": "USD",
+            "value": {"minValue": "NaN", "maxValue": "Infinity", "unitText": "YEAR"},
+        },
+    ],
+)
+def test_invalid_or_incomplete_compensation_is_omitted(salary) -> None:
+    document = (
+        '<script type="application/ld+json">'
+        + json.dumps({"@type": "JobPosting", "title": "Engineer", "baseSalary": salary})
+        + "</script>"
+    )
+    result = asyncio.run(
+        JobPostingAutofillService(lambda _: document).autofill(PUBLIC_URL)
+    )
+    assert not any(
+        key.startswith("salary_") for key in result.fields.model_dump(exclude_none=True)
+    )
+
+
+@pytest.mark.parametrize(
+    "salary",
+    [
+        "Salary: $100k - $120k per year",
+        "Salary: USD 100k - 120k",
+        "USD 100k - 120k per year; CAD 90k - 100k per year",
+    ],
+)
+def test_ambiguous_html_compensation_is_omitted(salary) -> None:
+    document = f'<title>Engineer at Acme</title><div class="salary">{salary}</div>'
+    result = asyncio.run(
+        JobPostingAutofillService(lambda _: document).autofill(PUBLIC_URL)
+    )
+    assert result.fields.salary_min is None
+
+
+@pytest.mark.parametrize(
+    "status,phrase",
+    [
+        (401, "blocked access"),
+        (403, "blocked access"),
+        (429, "limiting requests"),
+        (404, "unavailable"),
+        (410, "unavailable"),
+    ],
+)
+def test_fetch_failures_give_actionable_messages(
+    status, phrase, autofill_request, mock_fetch_network
+) -> None:
+    mock_fetch_network(lambda _: httpx.Response(status))
+    response = autofill_request()
+    assert response.status_code == 502
+    assert response.json()["error"]["code"] == "job_posting_fetch_failed"
+    assert phrase in response.json()["error"]["message"]
+    assert "direct employer URL" in response.json()["error"]["message"]
 
 
 def test_autofill_extracts_schema_org_job_posting(

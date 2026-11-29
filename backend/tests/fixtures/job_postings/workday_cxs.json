@@ -1,0 +1,15 @@
+{
+  "jobPostingInfo": {
+    "title": "Systems Software Engineer",
+    "jobDescription": "<p>You will build reliable systems software. Requirements include Python and Linux experience.</p>",
+    "location": "Austin, TX",
+    "additionalLocations": ["Seattle, WA"],
+    "timeType": "Full time",
+    "remoteType": "Hybrid",
+    "jobReqId": "JR12345",
+    "externalUrl": "https://maple.wd1.myworkdayjobs.com/External/job/Austin/Systems-Software-Engineer_JR12345"
+  },
+  "hiringOrganization": {"name": "Maple Systems"},
+  "similarJobs": [{"title": "Unrelated Engineer", "location": "Remote"}],
+  "userAuthenticated": false
+}

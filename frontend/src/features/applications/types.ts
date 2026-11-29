@@ -170,11 +170,63 @@ export type JobPostingAutofillFields = Partial<
 
 export interface JobPostingAutofillResponse {
   fields: JobPostingAutofillFields;
-  source: "greenhouse" | "lever" | "ashby" | "workday" | "json_ld" | "html" | "none";
+  source: "greenhouse" | "lever" | "ashby" | "workday" | "linkedin" | "indeed" | "json_ld" | "html" | "none";
   warnings: string[];
   field_sources: Record<string, string>;
+  salary_options?: JobPostingSalaryOption[];
+  posting_details?: JobPostingDetails | null;
 }
 
+/**
+ * One coherent compensation band and its location/evidence context. Missing bounds or
+ * periods stay missing instead of being inferred by the UI.
+ */
+export interface PostingCompensationRange {
+  label: string;
+  salary_min?: string | null;
+  salary_max?: string | null;
+  salary_currency?: string | null;
+  salary_period?: SalaryPeriod | null;
+  compensation_type: string;
+  locations: string[];
+  evidence: string[];
+}
+
+/**
+ * Structured LLM review facts retained for the current autofill interaction; only the
+ * submitted application payload is persisted by the form.
+ */
+export interface JobPostingDetails {
+  extraction_method: "llm";
+  department?: string | null;
+  locations: string[];
+  remote_eligibility: string[];
+  compensation_ranges: PostingCompensationRange[];
+  qualifications: {
+    text: string;
+    requirement: "required" | "preferred" | "unspecified";
+    category: string;
+    evidence: string[];
+  }[];
+  responsibilities: string[];
+  review_items: string[];
+}
+
+/**
+ * Legacy complete salary-band choice. Keep the bounds, currency, and period together when
+ * applying one option.
+ */
+export interface JobPostingSalaryOption {
+  label: string;
+  salary_min: string;
+  salary_max: string;
+  salary_currency: string;
+  salary_period: SalaryPeriod;
+}
+
+/**
+ * One bounded-summary leaderboard entry with its public author profile.
+ */
 export interface OwnerApplicationCount {
   owner: OwnerSummary;
   count: number;

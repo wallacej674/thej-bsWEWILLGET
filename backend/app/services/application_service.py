@@ -117,21 +117,7 @@ class ApplicationService:
                 "application_date cannot be in the future.",
             )
         normalized_url = normalize_job_posting_url(payload.job_posting_url)
-        existing = self._repository.find_by_normalized_url(
-            session, workspace_id, owner.id, normalized_url
-        )
-        if existing is not None:
-            if existing.deleted_at is not None:
-                raise AppError(
-                    409,
-                    "deleted_application_exists",
-                    "You have a deleted application for this posting. Restore it instead.",
-                )
-            raise AppError(
-                409,
-                "duplicate_application",
-                "You have already recorded an application for this posting.",
-            )
+        self.ensure_posting_available(session, workspace_id, owner, normalized_url)
 
         application = JobApplication(
             workspace_id=workspace_id,
@@ -164,6 +150,33 @@ class ApplicationService:
             ) from error
         session.refresh(application)
         return ApplicationResponse.from_application(application, owner)
+
+    def ensure_posting_available(
+        self,
+        session: Session,
+        workspace_id: UUID,
+        owner: User,
+        normalized_url: str,
+    ) -> None:
+        """Apply the save duplicate rule before work on an already normalized URL.
+
+        Deleted records retain their posting key and must be restored instead.
+        """
+        existing = self._repository.find_by_normalized_url(
+            session, workspace_id, owner.id, normalized_url
+        )
+        if existing is not None:
+            if existing.deleted_at is not None:
+                raise AppError(
+                    409,
+                    "deleted_application_exists",
+                    "You have a deleted application for this posting. Restore it instead.",
+                )
+            raise AppError(
+                409,
+                "duplicate_application",
+                "You have already recorded an application for this posting.",
+            )
 
     def list_active(
         self,

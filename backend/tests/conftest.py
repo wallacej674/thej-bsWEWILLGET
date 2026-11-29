@@ -18,6 +18,7 @@ os.environ.setdefault("AUTH_COOKIE_SECURE", "false")
 # per test where they're the subject.
 os.environ.setdefault("BREACHED_PASSWORD_CHECK_ENABLED", "false")
 os.environ.setdefault("RATE_LIMITS_ENABLED", "false")
+os.environ.setdefault("JOB_POSTING_EXTRACTION_MODE", "legacy")
 os.environ.setdefault(
     "DATABASE_URL",
     "postgresql+psycopg://applytogether_test:applytogether_test@127.0.0.1:5433/applytogether_test",

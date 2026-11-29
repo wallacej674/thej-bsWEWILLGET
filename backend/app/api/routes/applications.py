@@ -8,6 +8,7 @@ from app.api.dependencies.rate_limits import limit_per_user
 from app.api.dependencies.workspace_access import WorkspaceAccess
 from app.core.enums import ApplicationStatus, EmploymentType, WorkArrangement
 from app.core.security_events import security_event
+from app.core.settings import get_settings
 from app.schemas.application import (
     ApplicationCreate,
     ApplicationListResponse,
@@ -23,6 +24,7 @@ from app.schemas.application import (
     TeamAccountabilityResponse,
     WeeklyGoalUpdate,
 )
+from app.services.ai_quota import reserve_ai_request
 from app.services.application_service import ApplicationService
 from app.services.job_posting_autofill_service import JobPostingAutofillService
 
@@ -168,10 +170,34 @@ def permanently_delete_applications(
     ],
 )
 async def autofill_job_posting(
+    workspace_id: UUID,
     payload: JobPostingAutofillRequest,
     _membership: WorkspaceAccess,
+    current_user: CurrentUser,
+    session: DatabaseSession,
 ) -> JobPostingAutofillResponse:
-    return await job_posting_autofill_service.autofill(payload.job_posting_url)
+    """Reject saved/deleted duplicates before fetching or using the feature quota.
+
+    The service controls safe network access and cache misses; this endpoint does not
+    create or update an application.
+    """
+    user_id = current_user.id
+    return await job_posting_autofill_service.autofill(
+        payload.job_posting_url,
+        settings=get_settings(),
+        workspace_key=str(workspace_id),
+        check_eligibility=lambda normalized_url: (
+            application_service.ensure_posting_available(
+                session,
+                workspace_id,
+                current_user,
+                normalized_url,
+            )
+        ),
+        reserve=lambda: reserve_ai_request(
+            session, user_id, workspace_id, feature="autofill"
+        ),
+    )
 
 
 @router.get("/{application_id}", response_model=ApplicationResponse)

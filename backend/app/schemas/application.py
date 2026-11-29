@@ -14,6 +14,7 @@ from app.core.enums import (
 from app.core.url_normalization import normalize_job_posting_url
 from app.models.application import JobApplication
 from app.models.user import User
+from app.schemas.job_posting_extraction import JobPostingDetails
 
 
 def _trim(value: str) -> str:
@@ -106,13 +107,40 @@ class JobPostingAutofillFields(BaseModel):
     job_description: str | None = None
 
 
+class JobPostingSalaryOption(BaseModel):
+    """Offer one complete selectable salary band without merging geographically distinct
+    ranges.
+    """
+
+    label: str = Field(min_length=1, max_length=200)
+    salary_min: Decimal = Field(ge=0, max_digits=12, decimal_places=2)
+    salary_max: Decimal = Field(ge=0, max_digits=12, decimal_places=2)
+    salary_currency: str = Field(pattern=r"^[A-Z]{3}$")
+    salary_period: SalaryPeriod
+
+
+JobPostingSource = Literal[
+    "greenhouse",
+    "lever",
+    "ashby",
+    "workday",
+    "linkedin",
+    "indeed",
+    "json_ld",
+    "html",
+    "none",
+]
+
+
 class JobPostingAutofillResponse(BaseModel):
     fields: JobPostingAutofillFields
-    source: Literal[
-        "greenhouse", "lever", "ashby", "workday", "json_ld", "html", "none"
-    ]
+    source: JobPostingSource
     warnings: list[str] = Field(default_factory=list)
     field_sources: dict[str, str] = Field(default_factory=dict)
+    salary_options: list[JobPostingSalaryOption] = Field(default_factory=list)
+    # Detailed extracted facts are review data; the application form controls what is
+    # persisted.
+    posting_details: JobPostingDetails | None = None
 
 
 class ApplicationUpdate(BaseModel):

@@ -1,0 +1,1242 @@
+{
+  "checked_on": "2026-11-29",
+  "timezone": "America/Chicago",
+  "model": "gpt-5.4",
+  "prompt_version": "job-posting-v5",
+  "note": "No applications created. Search indexing does not establish current availability. Blocked fetches never reach the model.",
+  "reports": [
+    {
+      "sample": "linkedin_openai",
+      "url": "https://www.linkedin.com/jobs/view/full-stack-software-engineer-api-experience-at-openai-4432902781",
+      "method": "new LLM call on previously protected fetch",
+      "prompt_version": "job-posting-v5",
+      "model": "gpt-5.4",
+      "status": "extracted",
+      "seconds": 13.03,
+      "usage": {
+        "input_tokens": 4037,
+        "output_tokens": 1726
+      },
+      "description_characters": 3503,
+      "fields": {
+        "company_name": "OpenAI",
+        "job_title": "Full Stack Software Engineer, API Experience",
+        "location": "New York, NY",
+        "work_arrangement": null,
+        "employment_type": "full_time",
+        "salary_min": "266000.00",
+        "salary_max": "385000.00",
+        "salary_currency": null,
+        "salary_period": "yearly"
+      },
+      "source": "linkedin",
+      "warnings": [
+        "Confirm the salary currency before saving."
+      ],
+      "field_sources": {
+        "company_name": "llm",
+        "job_title": "llm",
+        "location": "llm",
+        "employment_type": "llm",
+        "salary_min": "llm",
+        "salary_max": "llm",
+        "salary_period": "llm",
+        "job_description": "llm"
+      },
+      "salary_options": [],
+      "posting_details": {
+        "extraction_method": "llm",
+        "department": "API Platform organization",
+        "locations": [
+          "New York, NY"
+        ],
+        "remote_eligibility": [],
+        "compensation_ranges": [
+          {
+            "label": "Base pay range",
+            "salary_min": "266000.00",
+            "salary_max": "385000.00",
+            "salary_currency": null,
+            "salary_period": "yearly",
+            "compensation_type": "base",
+            "locations": [],
+            "evidence": [
+              "$266,000.00/yr - $385,000.00/yr"
+            ]
+          }
+        ],
+        "qualifications": [
+          {
+            "text": "5+ years of professional engineering experience, excluding internships, in product-driven engineering teams.",
+            "requirement": "unspecified",
+            "category": "experience",
+            "evidence": [
+              "5+ years of professional engineering experience, excluding internships, in product-driven engineering teams."
+            ]
+          },
+          {
+            "text": "Strong experience with TypeScript, React, and modern web application development.",
+            "requirement": "unspecified",
+            "category": "skill",
+            "evidence": [
+              "Strong experience with TypeScript, React, and modern web application development."
+            ]
+          },
+          {
+            "text": "Proficiency in one or more backend languages such as Python, Go, Rust, TypeScript, or similar.",
+            "requirement": "unspecified",
+            "category": "skill",
+            "evidence": [
+              "Proficiency in one or more backend languages such as Python, Go, Rust, TypeScript, or similar."
+            ]
+          },
+          {
+            "text": "Experience designing, building, and operating production APIs, services, databases, or developer tooling.",
+            "requirement": "unspecified",
+            "category": "experience",
+            "evidence": [
+              "Experience designing, building, and operating production APIs, services, databases, or developer tooling."
+            ]
+          },
+          {
+            "text": "Strong product judgment and a track record of turning ambiguous developer problems into simple, high-quality product experiences.",
+            "requirement": "unspecified",
+            "category": "other",
+            "evidence": [
+              "Strong product judgment and a track record of turning ambiguous developer problems into simple, high-quality product experiences."
+            ]
+          },
+          {
+            "text": "Experience with documentation systems, SDKs, API design, developer tools, or technical content pipelines is a strong plus.",
+            "requirement": "preferred",
+            "category": "experience",
+            "evidence": [
+              "Experience with documentation systems, SDKs, API design, developer tools, or technical content pipelines is a strong plus."
+            ]
+          },
+          {
+            "text": "Comfort working across product, design, engineering, research, and external developer feedback loops.",
+            "requirement": "unspecified",
+            "category": "other",
+            "evidence": [
+              "Comfort working across product, design, engineering, research, and external developer feedback loops."
+            ]
+          },
+          {
+            "text": "Care for reliability, performance, accessibility, and maintainability in production systems.",
+            "requirement": "unspecified",
+            "category": "other",
+            "evidence": [
+              "Care for reliability, performance, accessibility, and maintainability in production systems."
+            ]
+          },
+          {
+            "text": "Interest in AI and developer platforms; direct ML experience is helpful but not required.",
+            "requirement": "preferred",
+            "category": "experience",
+            "evidence": [
+              "Interest in AI and developer platforms; direct ML experience is helpful but not required."
+            ]
+          },
+          {
+            "text": "Ability to thrive in a fast-moving environment with loosely defined problems and competing priorities.",
+            "requirement": "unspecified",
+            "category": "other",
+            "evidence": [
+              "Ability to thrive in a fast-moving environment with loosely defined problems and competing priorities."
+            ]
+          }
+        ],
+        "responsibilities": [
+          "Build and scale developer-facing products including the OpenAI API Playground, documentation experiences, onboarding flows, examples, and API workflow tools.",
+          "Own full stack projects end to end, from product definition and UX collaboration through backend implementation, launch, measurement, and iteration.",
+          "Improve the systems that generate, maintain, and publish SDKs, API references, docs, guides, and developer examples.",
+          "Partner with API, research, design, and infrastructure teams to bring new model capabilities and API primitives to developers in a clear, usable way.",
+          "Use developer feedback, product analytics, and direct customer insight to identify friction and improve the API experience.",
+          "Help set technical and product direction for a new NYC-based team with broad ownership over OpenAI\u2019s developer experience."
+        ],
+        "review_items": [
+          "Confirm the salary currency before saving."
+        ]
+      },
+      "expected_fields": {
+        "company_name": "OpenAI",
+        "job_title": "Full Stack Software Engineer, API Experience",
+        "salary_min": "266000",
+        "salary_max": "385000",
+        "salary_period": "yearly",
+        "employment_type": "full_time"
+      },
+      "checks": {
+        "company_name": true,
+        "job_title": true,
+        "salary_min": true,
+        "salary_max": true,
+        "salary_period": true,
+        "employment_type": true,
+        "qualification_coverage": true,
+        "new_york_location": true,
+        "soft_background_not_mandatory": true
+      },
+      "review_result": "partial"
+    },
+    {
+      "sample": "linkedin_careerscape",
+      "url": "https://www.linkedin.com/jobs/view/full-stack-software-engineer-at-careerscape-4459216829",
+      "method": "new LLM call on previously protected fetch",
+      "prompt_version": "job-posting-v5",
+      "model": "gpt-5.4",
+      "status": "extracted",
+      "seconds": 12.31,
+      "usage": {
+        "input_tokens": 4195,
+        "output_tokens": 1718
+      },
+      "description_characters": 2407,
+      "fields": {
+        "company_name": "Careerscape",
+        "job_title": "Full Stack Software Engineer",
+        "location": "United States",
+        "work_arrangement": "remote",
+        "employment_type": "full_time",
+        "salary_min": "120000.00",
+        "salary_max": "150000.00",
+        "salary_currency": null,
+        "salary_period": "yearly"
+      },
+      "source": "linkedin",
+      "warnings": [
+        "Some inferred or conflicting details need manual review.",
+        "Confirm the salary currency before saving."
+      ],
+      "field_sources": {
+        "company_name": "llm",
+        "job_title": "llm",
+        "location": "llm",
+        "work_arrangement": "llm",
+        "employment_type": "llm",
+        "salary_min": "llm",
+        "salary_max": "llm",
+        "salary_period": "llm",
+        "job_description": "llm"
+      },
+      "salary_options": [],
+      "posting_details": {
+        "extraction_method": "llm",
+        "department": "technology team",
+        "locations": [
+          "United States"
+        ],
+        "remote_eligibility": [],
+        "compensation_ranges": [
+          {
+            "label": "Base pay range",
+            "salary_min": "120000.00",
+            "salary_max": "150000.00",
+            "salary_currency": null,
+            "salary_period": "yearly",
+            "compensation_type": "base",
+            "locations": [],
+            "evidence": [
+              "$120,000.00/yr - $150,000.00/yr",
+              "$120,000 - $150,000 per year"
+            ]
+          }
+        ],
+        "qualifications": [
+          {
+            "text": "Bachelor's degree in Computer Science, Engineering, or a related field, or equivalent experience",
+            "requirement": "required",
+            "category": "education",
+            "evidence": [
+              "Bachelor's degree in Computer Science, Engineering, or a related field, or equivalent experience"
+            ]
+          },
+          {
+            "text": "5plus years of professional software engineering experience",
+            "requirement": "required",
+            "category": "experience",
+            "evidence": [
+              "5plus years of professional software engineering experience"
+            ]
+          },
+          {
+            "text": "Strong proficiency in JavaScript or TypeScript and modern front-end frameworks such as React",
+            "requirement": "required",
+            "category": "skill",
+            "evidence": [
+              "Strong proficiency in JavaScript or TypeScript and modern front-end frameworks such as React"
+            ]
+          },
+          {
+            "text": "Experience building and consuming RESTful APIs",
+            "requirement": "required",
+            "category": "experience",
+            "evidence": [
+              "Experience building and consuming RESTful APIs"
+            ]
+          },
+          {
+            "text": "Solid understanding of relational databases and SQL",
+            "requirement": "required",
+            "category": "skill",
+            "evidence": [
+              "Solid understanding of relational databases and SQL"
+            ]
+          },
+          {
+            "text": "Experience with cloud platforms such as AWS or Azure",
+            "requirement": "required",
+            "category": "experience",
+            "evidence": [
+              "Experience with cloud platforms such as AWS or Azure"
+            ]
+          },
+          {
+            "text": "Familiarity with version control systems such as Git",
+            "requirement": "required",
+            "category": "skill",
+            "evidence": [
+              "Familiarity with version control systems such as Git"
+            ]
+          },
+          {
+            "text": "Strong problem-solving skills and attention to detail",
+            "requirement": "required",
+            "category": "other",
+            "evidence": [
+              "Strong problem-solving skills and attention to detail"
+            ]
+          },
+          {
+            "text": "Experience in financial services or another regulated industry is a plus",
+            "requirement": "preferred",
+            "category": "experience",
+            "evidence": [
+              "Experience in financial services or another regulated industry is a plus"
+            ]
+          }
+        ],
+        "responsibilities": [
+          "Design, build, and maintain full stack web applications supporting core financial products",
+          "Develop responsive front-end interfaces using modern JavaScript frameworks",
+          "Build and maintain RESTful APIs and backend services",
+          "Collaborate with product managers and designers to translate requirements into technical solutions",
+          "Write clean, well-tested, and maintainable code following engineering best practices",
+          "Participate in code reviews and provide constructive feedback to peers",
+          "Troubleshoot, debug, and resolve production issues in a timely manner",
+          "Contribute to architecture decisions and technical design discussions",
+          "Optimize applications for performance, scalability, and security",
+          "Work closely with QA and DevOps teams to ensure smooth deployments"
+        ],
+        "review_items": [
+          "Some inferred or conflicting details need manual review.",
+          "Confirm the salary currency before saving."
+        ]
+      },
+      "expected_fields": {
+        "company_name": "Careerscape",
+        "job_title": "Full Stack Software Engineer",
+        "salary_min": "120000",
+        "salary_max": "150000",
+        "salary_period": "yearly",
+        "work_arrangement": "remote",
+        "location": "United States",
+        "employment_type": "full_time"
+      },
+      "checks": {
+        "company_name": true,
+        "job_title": true,
+        "salary_min": true,
+        "salary_max": true,
+        "salary_period": true,
+        "work_arrangement": true,
+        "location": true,
+        "employment_type": true,
+        "qualification_coverage": true
+      },
+      "review_result": "partial"
+    },
+    {
+      "sample": "linkedin_workday",
+      "url": "https://ca.linkedin.com/jobs/view/software-development-engineer-ai-infrastructure-development-platform-at-workday-4480685678",
+      "method": "new LLM call on previously protected fetch",
+      "prompt_version": "job-posting-v5",
+      "model": "gpt-5.4",
+      "latest_fetch_failure": {
+        "status": "throttled",
+        "error_code": "job_posting_fetch_failed",
+        "message": "This job site is limiting requests. Try again later. Use the direct employer URL or fill the form manually."
+      },
+      "status": "extracted",
+      "seconds": 21.61,
+      "usage": {
+        "input_tokens": 5306,
+        "output_tokens": 2994
+      },
+      "description_characters": 5920,
+      "fields": {
+        "company_name": "Workday",
+        "job_title": "Software Development Engineer - AI Infrastructure Development Platform",
+        "location": "Vancouver, British Columbia, Canada",
+        "work_arrangement": null,
+        "employment_type": "full_time",
+        "salary_min": null,
+        "salary_max": null,
+        "salary_currency": null,
+        "salary_period": null
+      },
+      "source": "linkedin",
+      "warnings": [
+        "Some inferred or conflicting details need manual review.",
+        "This posting lists multiple base salary ranges. Choose the range that matches your location."
+      ],
+      "field_sources": {
+        "company_name": "llm",
+        "job_title": "llm",
+        "location": "llm",
+        "employment_type": "llm",
+        "job_description": "llm"
+      },
+      "salary_options": [
+        {
+          "label": "Primary Location Base Pay Range",
+          "salary_min": "130400",
+          "salary_max": "195600",
+          "salary_currency": "USD",
+          "salary_period": "yearly"
+        },
+        {
+          "label": "Additional US Location(s) Base Pay Range",
+          "salary_min": "123900",
+          "salary_max": "222000",
+          "salary_currency": "USD",
+          "salary_period": "yearly"
+        }
+      ],
+      "posting_details": {
+        "extraction_method": "llm",
+        "department": "AI Platform organization",
+        "locations": [
+          "Vancouver, British Columbia, Canada"
+        ],
+        "remote_eligibility": [],
+        "compensation_ranges": [
+          {
+            "label": "Primary Location Base Pay Range",
+            "salary_min": "130400",
+            "salary_max": "195600",
+            "salary_currency": "USD",
+            "salary_period": "yearly",
+            "compensation_type": "base",
+            "locations": [
+              "USA.CO.Boulder"
+            ],
+            "evidence": [
+              "Primary Location Base Pay Range: $130,400 USD - $195,600 USD",
+              "The annualized base salary ranges for the primary location and any additional locations are listed below."
+            ]
+          },
+          {
+            "label": "Additional US Location(s) Base Pay Range",
+            "salary_min": "123900",
+            "salary_max": "222000",
+            "salary_currency": "USD",
+            "salary_period": "yearly",
+            "compensation_type": "base",
+            "locations": [
+              "Additional US Location(s)"
+            ],
+            "evidence": [
+              "Additional US Location(s) Base Pay Range: $123,900 USD - $222,000 USD",
+              "The annualized base salary ranges for the primary location and any additional locations are listed below."
+            ]
+          }
+        ],
+        "qualifications": [
+          {
+            "text": "3+ years of software development experience building backend systems or services.",
+            "requirement": "required",
+            "category": "experience",
+            "evidence": [
+              "3+ years of software development experience building backend systems or services."
+            ]
+          },
+          {
+            "text": "Strong proficiency in Python (or similar languages such as Go or Java).",
+            "requirement": "required",
+            "category": "skill",
+            "evidence": [
+              "Strong proficiency in Python (or similar languages such as Go or Java)."
+            ]
+          },
+          {
+            "text": "Experience designing and building distributed systems and scalable services.",
+            "requirement": "required",
+            "category": "experience",
+            "evidence": [
+              "Experience designing and building distributed systems and scalable services."
+            ]
+          },
+          {
+            "text": "Experience running and operating services in Kubernetes-based environments.",
+            "requirement": "required",
+            "category": "experience",
+            "evidence": [
+              "Experience running and operating services in Kubernetes-based environments."
+            ]
+          },
+          {
+            "text": "Familiarity with machine learning or LLM-powered applications and the challenges of running them in production, especially related to their deployment and operational tooling.",
+            "requirement": "required",
+            "category": "experience",
+            "evidence": [
+              "Familiarity with machine learning or LLM-powered applications and the challenges of running them in production, especially related to their deployment and operational tooling."
+            ]
+          },
+          {
+            "text": "Experience designing systems with a focus on reliability, scalability, observability, and maintainability.",
+            "requirement": "required",
+            "category": "experience",
+            "evidence": [
+              "Experience designing systems with a focus on reliability, scalability, observability, and maintainability."
+            ]
+          },
+          {
+            "text": "Strong understanding of APIs, asynchronous processing, and service-oriented architecture.",
+            "requirement": "required",
+            "category": "skill",
+            "evidence": [
+              "Strong understanding of APIs, asynchronous processing, and service-oriented architecture."
+            ]
+          },
+          {
+            "text": "Bachelor\u2019s degree in Computer Science, Engineering, or related discipline, or equivalent practical experience.",
+            "requirement": "required",
+            "category": "education",
+            "evidence": [
+              "Bachelor\u2019s degree in Computer Science, Engineering, or related discipline, or equivalent practical experience."
+            ]
+          },
+          {
+            "text": "Ability to navigate ambiguity, make sound technical decisions, and drive projects end-to-end.",
+            "requirement": "unspecified",
+            "category": "other",
+            "evidence": [
+              "Ability to navigate ambiguity, make sound technical decisions, and drive projects end-to-end."
+            ]
+          },
+          {
+            "text": "Strong collaboration and communication skills.",
+            "requirement": "unspecified",
+            "category": "skill",
+            "evidence": [
+              "Strong collaboration and communication skills."
+            ]
+          },
+          {
+            "text": "Experience working on platforms, infrastructure, or developer tooling.",
+            "requirement": "unspecified",
+            "category": "experience",
+            "evidence": [
+              "Experience working on platforms, infrastructure, or developer tooling."
+            ]
+          },
+          {
+            "text": "Familiarity with workflow orchestration or multi-step processing systems.",
+            "requirement": "unspecified",
+            "category": "skill",
+            "evidence": [
+              "Familiarity with workflow orchestration or multi-step processing systems."
+            ]
+          },
+          {
+            "text": "Experience with monitoring, logging, and observability tools.",
+            "requirement": "unspecified",
+            "category": "experience",
+            "evidence": [
+              "Experience with monitoring, logging, and observability tools."
+            ]
+          },
+          {
+            "text": "Familiarity with cloud platforms and modern deployment practices (CI/CD).",
+            "requirement": "unspecified",
+            "category": "skill",
+            "evidence": [
+              "Familiarity with cloud platforms and modern deployment practices (CI/CD)."
+            ]
+          },
+          {
+            "text": "Experience building or supporting platforms, developer infrastructure, or internal tooling.",
+            "requirement": "unspecified",
+            "category": "experience",
+            "evidence": [
+              "Experience building or supporting platforms, developer infrastructure, or internal tooling."
+            ]
+          },
+          {
+            "text": "Experience with agent-based systems, workflow orchestration, or complex multi-step pipelines from an infrastructure or SDLC perspective.",
+            "requirement": "unspecified",
+            "category": "experience",
+            "evidence": [
+              "Experience with agent-based systems, workflow orchestration, or complex multi-step pipelines from an infrastructure or SDLC perspective."
+            ]
+          },
+          {
+            "text": "Exposure to LLM-based applications or agent-style architectures.",
+            "requirement": "unspecified",
+            "category": "experience",
+            "evidence": [
+              "Exposure to LLM-based applications or agent-style architectures."
+            ]
+          },
+          {
+            "text": "Familiarity with LLM application patterns, such as: Tool integration, Retrieval-augmented generation (RAG), Context and memory management and/or Multi-step workflows.",
+            "requirement": "unspecified",
+            "category": "skill",
+            "evidence": [
+              "Familiarity with LLM application patterns, such as: Tool integration, Retrieval-augmented generation (RAG), Context and memory management and/or Multi-step workflows."
+            ]
+          },
+          {
+            "text": "Experience with observability stacks, tracing systems, and debugging distributed workflows.",
+            "requirement": "unspecified",
+            "category": "experience",
+            "evidence": [
+              "Experience with observability stacks, tracing systems, and debugging distributed workflows."
+            ]
+          },
+          {
+            "text": "Familiarity with model serving, vector databases, or evaluation frameworks in the context of MLOps.",
+            "requirement": "unspecified",
+            "category": "skill",
+            "evidence": [
+              "Familiarity with model serving, vector databases, or evaluation frameworks in the context of MLOps."
+            ]
+          },
+          {
+            "text": "Experience mentoring engineers and contributing to technical direction.",
+            "requirement": "unspecified",
+            "category": "experience",
+            "evidence": [
+              "Experience mentoring engineers and contributing to technical direction."
+            ]
+          }
+        ],
+        "responsibilities": [
+          "Build and maintain services and tooling that support agent deployment, testing, and lifecycle management within the CI/CD pipeline.",
+          "Develop systems for workflow coordination, state management, and tool integration in the context of development and operations.",
+          "Write high-quality, maintainable code in Python to power platform capabilities and APIs.",
+          "Deploy and operate services on Kubernetes, ensuring reliability and scalability.",
+          "Contribute to systems for observability, logging, tracing, and debugging of distributed workflows in development and production.",
+          "Improve system performance across latency, throughput, and fault tolerance.",
+          "Build internal tools and APIs that improve the developer experience for teams using the platform.",
+          "Collaborate with engineers, product managers, and AI teams to deliver production-ready solutions and development infrastructure.",
+          "Participate in design discussions and contribute to system architecture and technical decisions."
+        ],
+        "review_items": [
+          "Some inferred or conflicting details need manual review.",
+          "This posting lists multiple base salary ranges. Choose the range that matches your location."
+        ]
+      },
+      "expected_fields": {
+        "company_name": "Workday",
+        "job_title": "Software Development Engineer - AI Infrastructure Development Platform",
+        "employment_type": "full_time"
+      },
+      "checks": {
+        "company_name": true,
+        "job_title": true,
+        "employment_type": true,
+        "qualification_coverage": true,
+        "canadian_job_location_preserved": true,
+        "both_us_salary_bands_yearly": true
+      },
+      "review_result": "correct"
+    },
+    {
+      "sample": "indeed_intuit",
+      "url": "https://www.indeed.com/viewjob?jk=50be08de64946281",
+      "method": "live protected fetch and LLM",
+      "status": "blocked",
+      "stage": "fetch",
+      "error_code": "job_posting_fetch_failed",
+      "message": "This site blocked access to the posting. Use the direct employer URL or fill the form manually.",
+      "review_result": "blocked"
+    },
+    {
+      "sample": "indeed_engineer",
+      "url": "https://www.indeed.com/viewjob?jk=ab5235b5ec0e74c5",
+      "method": "live protected fetch and LLM",
+      "status": "blocked",
+      "stage": "fetch",
+      "error_code": "job_posting_fetch_failed",
+      "message": "This site blocked access to the posting. Use the direct employer URL or fill the form manually.",
+      "review_result": "blocked"
+    },
+    {
+      "sample": "workday_salesforce",
+      "url": "https://salesforce.wd12.myworkdayjobs.com/External_Career_Site/job/Texas---Dallas/Software-Engineering-MTS_JR365253-1",
+      "method": "new LLM call on previously protected fetch",
+      "prompt_version": "job-posting-v5",
+      "model": "gpt-5.4",
+      "status": "extracted",
+      "seconds": 17.83,
+      "usage": {
+        "input_tokens": 4523,
+        "output_tokens": 2444
+      },
+      "description_characters": 3070,
+      "fields": {
+        "company_name": "100 Salesforce, Inc.",
+        "job_title": "Software Engineering MTS",
+        "location": "Dallas, Texas, United States of America",
+        "work_arrangement": "hybrid",
+        "employment_type": "full_time",
+        "salary_min": null,
+        "salary_max": null,
+        "salary_currency": null,
+        "salary_period": null
+      },
+      "source": "workday",
+      "warnings": [],
+      "field_sources": {
+        "company_name": "llm",
+        "job_title": "llm",
+        "location": "llm",
+        "work_arrangement": "llm",
+        "employment_type": "llm",
+        "job_description": "llm"
+      },
+      "salary_options": [],
+      "posting_details": {
+        "extraction_method": "llm",
+        "department": "Software Engineering",
+        "locations": [
+          "Dallas, Texas, United States of America"
+        ],
+        "remote_eligibility": [],
+        "compensation_ranges": [],
+        "qualifications": [
+          {
+            "text": "3+ years programming in Java, C, or .net",
+            "requirement": "required",
+            "category": "experience",
+            "evidence": [
+              "3+ years programming in Java, C, or .net"
+            ]
+          },
+          {
+            "text": "2+ years developing on the force.com platform",
+            "requirement": "required",
+            "category": "experience",
+            "evidence": [
+              "2+ years developing on the force.com platform"
+            ]
+          },
+          {
+            "text": "2+ Experience with Web Development using server side , HTML, CSS and Javascript",
+            "requirement": "required",
+            "category": "experience",
+            "evidence": [
+              "2+ Experience with Web Development using server side , HTML, CSS and Javascript"
+            ]
+          },
+          {
+            "text": "Proficient in object oriented design and using design patterns",
+            "requirement": "required",
+            "category": "skill",
+            "evidence": [
+              "Proficient in object oriented design and using design patterns"
+            ]
+          },
+          {
+            "text": "Expertise with Web Services using SOAP, REST",
+            "requirement": "required",
+            "category": "skill",
+            "evidence": [
+              "Expertise with Web Services using SOAP, REST"
+            ]
+          },
+          {
+            "text": "Strong database concepts and data modeling capabilities",
+            "requirement": "required",
+            "category": "skill",
+            "evidence": [
+              "Strong database concepts and data modeling capabilities"
+            ]
+          },
+          {
+            "text": "Expertise in query languages using SOQL or SQL",
+            "requirement": "required",
+            "category": "skill",
+            "evidence": [
+              "Expertise in query languages using SOQL or SQL"
+            ]
+          },
+          {
+            "text": "Ability to learn and adapt quickly in a dynamic environment while delivering on multiple projects against aggressive deadlines",
+            "requirement": "required",
+            "category": "other",
+            "evidence": [
+              "Ability to learn and adapt quickly in a dynamic environment while delivering on multiple projects against aggressive deadlines"
+            ]
+          },
+          {
+            "text": "Ability to be a team player, motivate people, instill accountability and achieve results",
+            "requirement": "required",
+            "category": "other",
+            "evidence": [
+              "Ability to be a team player, motivate people, instill accountability and achieve results"
+            ]
+          },
+          {
+            "text": "Strong fundamentals and mastery in QE Processes",
+            "requirement": "required",
+            "category": "skill",
+            "evidence": [
+              "Strong fundamentals and mastery in QE Processes"
+            ]
+          },
+          {
+            "text": "Ability to effectively communicate status and risk to the team and manager",
+            "requirement": "required",
+            "category": "other",
+            "evidence": [
+              "Ability to effectively communicate status and risk to the team and manager"
+            ]
+          },
+          {
+            "text": "Experience with Salesforce products like Sales Cloud and Service Cloud",
+            "requirement": "preferred",
+            "category": "experience",
+            "evidence": [
+              "Experience with Salesforce products like Sales Cloud and Service Cloud"
+            ]
+          },
+          {
+            "text": "Knowledge/experience in force.com platform (APEX, VisualForce)",
+            "requirement": "preferred",
+            "category": "experience",
+            "evidence": [
+              "Knowledge/experience in force.com platform (APEX, VisualForce)"
+            ]
+          },
+          {
+            "text": "Admin and/or developer certification on force.com platform",
+            "requirement": "preferred",
+            "category": "certification",
+            "evidence": [
+              "Admin and/or developer certification on force.com platform"
+            ]
+          },
+          {
+            "text": "Familiarity with Junit, Jenkins, Selenium or similar tools",
+            "requirement": "preferred",
+            "category": "skill",
+            "evidence": [
+              "Familiarity with Junit, Jenkins, Selenium or similar tools"
+            ]
+          },
+          {
+            "text": "Experience using Source Control Management systems",
+            "requirement": "preferred",
+            "category": "experience",
+            "evidence": [
+              "Experience using Source Control Management systems"
+            ]
+          },
+          {
+            "text": "Experience with Javascript based SPA application development with tools like: Salesforce Lightning, Angular, React, Vue",
+            "requirement": "preferred",
+            "category": "experience",
+            "evidence": [
+              "Experience with Javascript based SPA application development with tools like: Salesforce Lightning, Angular, React, Vue"
+            ]
+          },
+          {
+            "text": "Experience working as part of a Scrum team practicing Agile development methodologies",
+            "requirement": "preferred",
+            "category": "experience",
+            "evidence": [
+              "Experience working as part of a Scrum team practicing Agile development methodologies"
+            ]
+          },
+          {
+            "text": "Experience with Test-driven Development (TDD)",
+            "requirement": "preferred",
+            "category": "experience",
+            "evidence": [
+              "Experience with Test-driven Development (TDD)"
+            ]
+          },
+          {
+            "text": "Experience with Continuous Integration (CI) process",
+            "requirement": "preferred",
+            "category": "experience",
+            "evidence": [
+              "Experience with Continuous Integration (CI) process"
+            ]
+          },
+          {
+            "text": "Good understanding of Software-as-a-Service (SaaS) model and concepts",
+            "requirement": "preferred",
+            "category": "skill",
+            "evidence": [
+              "Good understanding of Software-as-a-Service (SaaS) model and concepts"
+            ]
+          },
+          {
+            "text": "Ability to learn quickly in a dynamic environment",
+            "requirement": "preferred",
+            "category": "other",
+            "evidence": [
+              "Ability to learn quickly in a dynamic environment"
+            ]
+          },
+          {
+            "text": "Ability to take ownership of projects and multi-task in a fast pace environment",
+            "requirement": "preferred",
+            "category": "other",
+            "evidence": [
+              "Ability to take ownership of projects and multi-task in a fast pace environment"
+            ]
+          }
+        ],
+        "responsibilities": [
+          "Build applications on Salesforce with a holistic mindset",
+          "Plan, design and implement highly scalable frameworks for web applications on the Desktop and Mobile.",
+          "Engage in designing applications with architects and lead engineers",
+          "The ability to implement your vision using Object Oriented design patterns",
+          "Create test suites to Test the Pyramid",
+          "Strive for 100% test coverage, using the tools you think can achieve that in the most efficient and maintainable way.",
+          "Champion best practices in SDLC, Agile, and software development.",
+          "Develop Unit/functional automated tests in Java and/or Apex",
+          "Develop test plans and test strategy",
+          "Diagnose, track and manage quality issues to resolution",
+          "Work with quality engineers, business analysts and product owners for product delivery",
+          "Ensure product quality meets customer expectation"
+        ],
+        "review_items": []
+      },
+      "expected_fields": {
+        "job_title": "Software Engineering MTS",
+        "work_arrangement": "hybrid",
+        "employment_type": "full_time",
+        "salary_min": null
+      },
+      "checks": {
+        "job_title": true,
+        "work_arrangement": true,
+        "employment_type": true,
+        "salary_min": true,
+        "qualification_coverage": true,
+        "dallas_location": true
+      },
+      "review_result": "correct"
+    },
+    {
+      "sample": "workday_fiserv",
+      "url": "https://fiserv.wd5.myworkdayjobs.com/EXT/job/Full-Stack-Software-Engineer_R-10406581",
+      "method": "new LLM call on previously protected fetch",
+      "prompt_version": "job-posting-v5",
+      "model": "gpt-5.4",
+      "status": "extracted",
+      "seconds": 23.27,
+      "usage": {
+        "input_tokens": 4796,
+        "output_tokens": 3467
+      },
+      "description_characters": 5561,
+      "fields": {
+        "company_name": "Fiserv Solutions LLC",
+        "job_title": "Full Stack Software Engineer",
+        "location": "Berkeley Heights, New Jersey, United States of America",
+        "work_arrangement": "onsite",
+        "employment_type": "full_time",
+        "salary_min": "90000.00",
+        "salary_max": "144000.00",
+        "salary_currency": null,
+        "salary_period": null
+      },
+      "source": "workday",
+      "warnings": [
+        "The salary amounts were found, but the pay period is not explicitly stated. Confirm a period before saving.",
+        "Confirm the salary currency before saving."
+      ],
+      "field_sources": {
+        "company_name": "llm",
+        "job_title": "llm",
+        "location": "llm",
+        "work_arrangement": "llm",
+        "employment_type": "llm",
+        "salary_min": "llm",
+        "salary_max": "llm",
+        "job_description": "llm"
+      },
+      "salary_options": [],
+      "posting_details": {
+        "extraction_method": "llm",
+        "department": "Merchant Solutions Risk & Fraud",
+        "locations": [
+          "Berkeley Heights, New Jersey, United States of America"
+        ],
+        "remote_eligibility": [],
+        "compensation_ranges": [
+          {
+            "label": "Salary Range",
+            "salary_min": "90000.00",
+            "salary_max": "144000.00",
+            "salary_currency": null,
+            "salary_period": null,
+            "compensation_type": "base",
+            "locations": [
+              "New Jersey",
+              "New York"
+            ],
+            "evidence": [
+              "$90,000.00 - $144,000.00"
+            ]
+          }
+        ],
+        "qualifications": [
+          {
+            "text": "4+ years of software development experience",
+            "requirement": "required",
+            "category": "experience",
+            "evidence": [
+              "4+ years of software development experience"
+            ]
+          },
+          {
+            "text": "4+ years of experience with Java, Spring Boot, REST APIs, and microservices.",
+            "requirement": "required",
+            "category": "experience",
+            "evidence": [
+              "4+ years of experience with Java, Spring Boot, REST APIs, and microservices."
+            ]
+          },
+          {
+            "text": "4+ years of hands-on experience with SQL, PostgreSQL, Redis, MongoDB and Snowflake.",
+            "requirement": "required",
+            "category": "experience",
+            "evidence": [
+              "4+ years of hands-on experience with SQL, PostgreSQL, Redis, MongoDB and Snowflake."
+            ]
+          },
+          {
+            "text": "4+ years of experience developing and deploying containerized applications using Docker.",
+            "requirement": "required",
+            "category": "experience",
+            "evidence": [
+              "4+ years of experience developing and deploying containerized applications using Docker."
+            ]
+          },
+          {
+            "text": "4+ years of hands-on experience with AWS, particularly ECS, Fargate, ECR, Application Load Balancer, IAM, CloudWatch, and Secrets Manager.",
+            "requirement": "required",
+            "category": "experience",
+            "evidence": [
+              "4+ years of hands-on experience with AWS, particularly ECS, Fargate, ECR, Application Load Balancer, IAM, CloudWatch, and Secrets Manager."
+            ]
+          },
+          {
+            "text": "2+ years of experience developing front-end applications using Angular and TypeScript.",
+            "requirement": "required",
+            "category": "experience",
+            "evidence": [
+              "2+ years of experience developing front-end applications using Angular and TypeScript."
+            ]
+          },
+          {
+            "text": "2+ years of experience with Python and/or Shell scripting for automation and operational support.",
+            "requirement": "required",
+            "category": "experience",
+            "evidence": [
+              "2+ years of experience with Python and/or Shell scripting for automation and operational support."
+            ]
+          },
+          {
+            "text": "2+ years of experience with CI/CD pipelines, Git, automated testing, and DevOps practices.",
+            "requirement": "required",
+            "category": "experience",
+            "evidence": [
+              "2+ years of experience with CI/CD pipelines, Git, automated testing, and DevOps practices."
+            ]
+          },
+          {
+            "text": "2+ years of experience with application monitoring, debugging, performance troubleshooting, and production support.",
+            "requirement": "required",
+            "category": "experience",
+            "evidence": [
+              "2+ years of experience with application monitoring, debugging, performance troubleshooting, and production support."
+            ]
+          },
+          {
+            "text": "1+ years of experience working within an Agile/Scrum development environment.",
+            "requirement": "required",
+            "category": "experience",
+            "evidence": [
+              "1+ years of experience working within an Agile/Scrum development environment."
+            ]
+          },
+          {
+            "text": "1+ years of experience with application and cloud security tools, including Fortify, Sonatype, and Wiz, with an understanding of vulnerability identification and remediation.",
+            "requirement": "required",
+            "category": "experience",
+            "evidence": [
+              "1+ years of experience with application and cloud security tools, including Fortify, Sonatype, and Wiz, with an understanding of vulnerability identification and remediation."
+            ]
+          },
+          {
+            "text": "1+ years of experience addressing application-code vulnerabilities, open-source dependency vulnerabilities, container/image vulnerabilities, and cloud security findings.",
+            "requirement": "required",
+            "category": "experience",
+            "evidence": [
+              "1+ years of experience addressing application-code vulnerabilities, open-source dependency vulnerabilities, container/image vulnerabilities, and cloud security findings."
+            ]
+          },
+          {
+            "text": "Bachelor\u2019s degree in computer science, information systems, engineering, or a related field, or an equivalent combination of education and relevant work experience.",
+            "requirement": "required",
+            "category": "education",
+            "evidence": [
+              "Bachelor\u2019s degree in computer science, information systems, engineering, or a related field, or an equivalent combination of education and relevant work experience."
+            ]
+          },
+          {
+            "text": "Experience with Generative AI and Agentic AI, including LLM-based applications, AI agents, prompt engineering, tool/function calling, or AI orchestration.",
+            "requirement": "preferred",
+            "category": "experience",
+            "evidence": [
+              "Experience with Generative AI and Agentic AI, including LLM-based applications, AI agents, prompt engineering, tool/function calling, or AI orchestration."
+            ]
+          },
+          {
+            "text": "Experience with Microsoft Azure container technologies such as Azure Container Apps, ACR, and AKS.",
+            "requirement": "preferred",
+            "category": "experience",
+            "evidence": [
+              "Experience with Microsoft Azure container technologies such as Azure Container Apps, ACR, and AKS."
+            ]
+          },
+          {
+            "text": "Experience with application and cloud security tools including Fortify, Sonatype, and Wiz.",
+            "requirement": "preferred",
+            "category": "experience",
+            "evidence": [
+              "Experience with application and cloud security tools including Fortify, Sonatype, and Wiz."
+            ]
+          },
+          {
+            "text": "Understanding of DevSecOps, secure coding, open-source dependency management, vulnerability identification, and remediation.",
+            "requirement": "preferred",
+            "category": "other",
+            "evidence": [
+              "Understanding of DevSecOps, secure coding, open-source dependency management, vulnerability identification, and remediation."
+            ]
+          },
+          {
+            "text": "Experience with AWS and Azure cloud-native architectures.",
+            "requirement": "preferred",
+            "category": "experience",
+            "evidence": [
+              "Experience with AWS and Azure cloud-native architectures."
+            ]
+          },
+          {
+            "text": "Experience building or supporting high-volume, low-latency, 24x7 production systems.",
+            "requirement": "preferred",
+            "category": "experience",
+            "evidence": [
+              "Experience building or supporting high-volume, low-latency, 24x7 production systems."
+            ]
+          },
+          {
+            "text": "Experience with JUnit, Mockito, Maven, Postman, JMeter, JIRA, and Git.",
+            "requirement": "preferred",
+            "category": "experience",
+            "evidence": [
+              "Experience with JUnit, Mockito, Maven, Postman, JMeter, JIRA, and Git."
+            ]
+          },
+          {
+            "text": "Experience in the payments, merchant acquiring, financial services, risk, compliance, or fraud domain.",
+            "requirement": "preferred",
+            "category": "experience",
+            "evidence": [
+              "Experience in the payments, merchant acquiring, financial services, risk, compliance, or fraud domain."
+            ]
+          },
+          {
+            "text": "You must currently possess valid and unrestricted U.S. work authorization to be considered for this role. Individuals with temporary visas including, but not limited to, F-1 (OPT, CPT, STEM), H-1B, H-2, or TN, or any candidate requiring sponsorship, now or in the future, will not be considered for this role.",
+            "requirement": "required",
+            "category": "other",
+            "evidence": [
+              "You must currently possess valid and unrestricted U.S. work authorization to be considered for this role. Individuals with temporary visas including, but not limited to, F-1 (OPT, CPT, STEM), H-1B, H-2, or TN, or any candidate requiring sponsorship, now or in the future, will not be considered for this role."
+            ]
+          }
+        ],
+        "responsibilities": [
+          "Design, develop, test, and implement full-stack solutions supporting critical Merchant Risk and Fraud business functions.",
+          "Develop highly scalable applications using Java, Spring Boot, REST APIs, microservices, Angular, and TypeScript.",
+          "Build and support low-latency, high-volume APIs and services operating 24x7 to support mission-critical business processes.",
+          "Drive modernization and migration of applications to AWS, leveraging Docker, ECS, Fargate, ECR, Application Load Balancer, IAM, CloudWatch, and Secrets Manager.",
+          "Leverage comparable Microsoft Azure capabilities, including Azure Container Apps, Azure Container Registry (ACR), and Azure Kubernetes Service (AKS).",
+          "Develop data-driven solutions using PostgreSQL, Snowflake, and SQL.",
+          "Build automation and operational tooling using Python and/or Shell scripting.",
+          "Contribute to Generative AI and Agentic AI solutions, including LLM integration, AI agents, prompt engineering, tool/function calling, and AI orchestration.",
+          "Implement and support CI/CD pipelines, automated testing, deployment automation, monitoring, and DevOps/DevSecOps practices.",
+          "Integrate security into the development lifecycle using Fortify, Sonatype, and Wiz for application, dependency, container, and cloud vulnerability identification and remediation.",
+          "Troubleshoot application performance and production issues across application, database, container, and cloud layers.",
+          "Collaborate with product owners, project managers, business stakeholders, architects, and other engineers throughout design, development, testing, and deployment.",
+          "Participate in code and design reviews and help establish engineering standards and best practices.",
+          "Work within an Agile/Scrum development environment while adapting quickly to changing business and project requirements."
+        ],
+        "review_items": [
+          "The salary amounts were found, but the pay period is not explicitly stated. Confirm a period before saving.",
+          "Confirm the salary currency before saving."
+        ]
+      },
+      "expected_fields": {
+        "company_name": "Fiserv Solutions LLC",
+        "job_title": "Full Stack Software Engineer",
+        "salary_min": "90000",
+        "salary_max": "144000",
+        "salary_period": null,
+        "work_arrangement": "onsite",
+        "employment_type": "full_time"
+      },
+      "checks": {
+        "company_name": true,
+        "job_title": true,
+        "salary_min": true,
+        "salary_max": true,
+        "salary_period": true,
+        "work_arrangement": true,
+        "employment_type": true,
+        "qualification_coverage": true,
+        "new_jersey_location": true,
+        "salary_scope_excludes_other_states": true
+      },
+      "review_result": "partial"
+    },
+    {
+      "sample": "workday_visa",
+      "url": "https://visa.wd5.myworkdayjobs.com/en-US/Visa/job/Software-Engineer--Android---iOS-_REF088446W",
+      "method": "live protected fetch and LLM",
+      "status": "blocked",
+      "stage": "fetch",
+      "error_code": "job_posting_fetch_failed",
+      "message": "This site blocked access to the posting. Use the direct employer URL or fill the form manually.",
+      "review_result": "blocked"
+    }
+  ],
+  "totals": {
+    "unique_urls_attempted": 8,
+    "extraction_checks_passed": 5,
+    "blocked": 3,
+    "throttled_on_recheck": 1,
+    "manual_confirmation_needed": 3
+  }
+}

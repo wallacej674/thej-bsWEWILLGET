@@ -1,0 +1,266 @@
+{
+  "checked_on": "2026-11-28",
+  "timezone": "America/Chicago",
+  "method": "Public live fetches through the application fetcher; captured responses replayed through the final parser. Authenticated frontend-proxy endpoint checked for Orb, Salesforce and Indeed Engtal. No applications created.",
+  "result_definitions": {
+    "correct": "Verified explicit fields match; absent optional fields stay empty.",
+    "partial": "Core fields match, but ambiguous or unspecified details need manual entry.",
+    "blocked": "Upstream site denied automated access; extraction not verified.",
+    "unavailable": "Live posting could not be read; extraction not verified."
+  },
+  "totals": {
+    "attempted": 10,
+    "accessible": 7,
+    "correct": 3,
+    "partial": 4,
+    "blocked": 2,
+    "unavailable": 1
+  },
+  "samples": [
+    {
+      "sample": "greenhouse_orb",
+      "url": "https://job-boards.greenhouse.io/withorb/jobs/8330709",
+      "result": "partial",
+      "expected_fields": {
+        "company_name": "Orb",
+        "job_title": "Software Engineer, Pricing Lifecycle",
+        "location": "San Francisco",
+        "employment_type": null,
+        "salary_min": "170400",
+        "salary_max": "201200",
+        "salary_currency": "USD",
+        "salary_period": "yearly"
+      },
+      "actual_fields": {
+        "company_name": "Orb",
+        "job_title": "Software Engineer, Pricing Lifecycle",
+        "location": "San Francisco",
+        "salary_min": "170400",
+        "salary_max": "201200",
+        "salary_currency": "USD",
+        "salary_period": "yearly"
+      },
+      "before_fields": {
+        "company_name": "Orb",
+        "job_title": "Software Engineer, Pricing Lifecycle",
+        "location": "San Francisco"
+      },
+      "warnings": [
+        "This posting does not clearly state an employment type. Please choose it manually."
+      ],
+      "description_characters": 4541,
+      "mismatches": {},
+      "notes": "Fixed annual salary by combining identical amounts with explicit USD in the pay-range section. Employment type is not explicit; work arrangement remains unspecified rather than inferring it from office attendance prose."
+    },
+    {
+      "sample": "greenhouse_scale",
+      "url": "https://job-boards.greenhouse.io/scaleai/jobs/4713608005",
+      "result": "partial",
+      "expected_fields": {
+        "company_name": "Scale AI",
+        "job_title": "Staff Software Engineer, Full Stack - Gen AI",
+        "location": "New York, NY; San Francisco, CA; Seattle, WA",
+        "employment_type": "full_time",
+        "salary_min": null,
+        "salary_period": null
+      },
+      "actual_fields": {
+        "company_name": "Scale AI",
+        "job_title": "Staff Software Engineer, Full Stack - Gen AI",
+        "location": "New York, NY; San Francisco, CA; Seattle, WA",
+        "employment_type": "full_time"
+      },
+      "before_fields": {
+        "company_name": "Scale AI",
+        "job_title": "Staff Software Engineer, Full Stack - Gen AI",
+        "location": "New York, NY; San Francisco, CA; Seattle, WA; New York, NY",
+        "employment_type": "full_time"
+      },
+      "warnings": [
+        "The posted compensation does not unambiguously specify a currency and pay period. Please enter salary details manually."
+      ],
+      "description_characters": 5996,
+      "mismatches": {},
+      "notes": "Removed repeated New York location. Posted range is USD 252,000-315,000, but no clear salary period is supplied; salary stays empty with a notice."
+    },
+    {
+      "sample": "linkedin_jpm",
+      "url": "https://sg.linkedin.com/jobs/view/software-engineer-iii-java-database-aws-at-jpmorganchase-4483152382",
+      "result": "correct",
+      "expected_fields": {
+        "company_name": "JPMorganChase",
+        "job_title": "Software Engineer III - Java, Database, AWS",
+        "location": "Singapore, Singapore",
+        "employment_type": "full_time",
+        "salary_min": null
+      },
+      "actual_fields": {
+        "company_name": "JPMorganChase",
+        "job_title": "Software Engineer III - Java, Database, AWS",
+        "location": "Singapore, Singapore",
+        "employment_type": "full_time"
+      },
+      "before_fields": {
+        "company_name": "JPMorganChase",
+        "job_title": "Software Engineer III - Java, Database, AWS",
+        "location": "Singapore, Singapore",
+        "employment_type": "full_time"
+      },
+      "warnings": [],
+      "description_characters": 5189,
+      "mismatches": {},
+      "notes": "Guest job detail supplied the company, title, location and employment type. No salary or explicit work arrangement was found."
+    },
+    {
+      "sample": "linkedin_comcast",
+      "url": "https://in.linkedin.com/jobs/view/engineer-2-software-development-engineering-at-comcast-4495320213",
+      "result": "correct",
+      "expected_fields": {
+        "company_name": "Comcast",
+        "job_title": "Engineer 2, Software Development & Engineering",
+        "location": "Chennai, Tamil Nadu, India",
+        "employment_type": "full_time",
+        "salary_min": null
+      },
+      "actual_fields": {
+        "company_name": "Comcast",
+        "job_title": "Engineer 2, Software Development & Engineering",
+        "location": "Chennai, Tamil Nadu, India",
+        "employment_type": "full_time"
+      },
+      "before_fields": {
+        "company_name": "Comcast",
+        "job_title": "Engineer 2, Software Development & Engineering",
+        "location": "Chennai, Tamil Nadu, India",
+        "employment_type": "full_time"
+      },
+      "warnings": [],
+      "description_characters": 5036,
+      "mismatches": {},
+      "notes": "Guest job detail supplied the company, title, location and employment type. No salary or explicit work arrangement was found."
+    },
+    {
+      "sample": "workday_salesforce",
+      "url": "https://salesforce.wd12.myworkdayjobs.com/External_Career_Site/job/Texas---Dallas/Software-Engineering-MTS_JR365253-1",
+      "result": "correct",
+      "expected_fields": {
+        "company_name": "100 Salesforce, Inc.",
+        "job_title": "Software Engineering MTS",
+        "location": "Texas - Dallas, United States of America",
+        "work_arrangement": "hybrid",
+        "employment_type": "full_time",
+        "salary_min": null
+      },
+      "actual_fields": {
+        "company_name": "100 Salesforce, Inc.",
+        "job_title": "Software Engineering MTS",
+        "location": "Texas - Dallas, United States of America",
+        "work_arrangement": "hybrid",
+        "employment_type": "full_time"
+      },
+      "before_fields": {
+        "company_name": "100 Salesforce, Inc.",
+        "job_title": "Software Engineering MTS",
+        "location": "Texas - Dallas",
+        "employment_type": "full_time"
+      },
+      "warnings": [],
+      "description_characters": 7700,
+      "mismatches": {},
+      "notes": "Office - Flexible maps to hybrid; preserved country. Company is the legal entity name exactly supplied by Workday, including its prefix. No salary range was supplied."
+    },
+    {
+      "sample": "workday_fiserv",
+      "url": "https://fiserv.wd5.myworkdayjobs.com/EXT/job/Full-Stack-Software-Engineer_R-10406581",
+      "result": "partial",
+      "expected_fields": {
+        "company_name": "Fiserv Solutions LLC",
+        "job_title": "Full Stack Software Engineer",
+        "location": "Berkeley Heights, New Jersey, United States of America",
+        "work_arrangement": "onsite",
+        "employment_type": "full_time",
+        "salary_min": null
+      },
+      "actual_fields": {
+        "company_name": "Fiserv Solutions LLC",
+        "job_title": "Full Stack Software Engineer",
+        "location": "Berkeley Heights, New Jersey, United States of America",
+        "work_arrangement": "onsite",
+        "employment_type": "full_time"
+      },
+      "before_fields": {
+        "company_name": "Fiserv Solutions LLC",
+        "job_title": "Full Stack Software Engineer",
+        "location": "Berkeley Heights, New Jersey",
+        "work_arrangement": "onsite",
+        "employment_type": "full_time"
+      },
+      "warnings": [
+        "The posted compensation does not unambiguously specify a currency and pay period. Please enter salary details manually."
+      ],
+      "description_characters": 8487,
+      "mismatches": {},
+      "notes": "Preserved country and onsite/full-time fields. Posted amount is 90,000-144,000; currency and salary period are not sufficiently explicit in that section. Annual incentive wording elsewhere is not used as salary evidence."
+    },
+    {
+      "sample": "workday_ge",
+      "url": "https://gevernova.wd5.myworkdayjobs.com/en-US/Vernova_ExternalSite/job/Houston/Lead-Aero-QRC-Engineer_R5058619-2",
+      "result": "partial",
+      "expected_fields": {
+        "company_name": "LS3002 GE Vernova Operations LLC",
+        "job_title": "Lead Aero QRC Engineer",
+        "location": "Houston, United States of America; Remote",
+        "work_arrangement": "remote",
+        "employment_type": "full_time",
+        "salary_min": null
+      },
+      "actual_fields": {
+        "company_name": "LS3002 GE Vernova Operations LLC",
+        "job_title": "Lead Aero QRC Engineer",
+        "location": "Houston, United States of America; Remote",
+        "work_arrangement": "remote",
+        "employment_type": "full_time"
+      },
+      "before_fields": {
+        "company_name": "LS3002 GE Vernova Operations LLC",
+        "job_title": "Lead Aero QRC Engineer",
+        "location": "Houston; Remote",
+        "work_arrangement": "remote",
+        "employment_type": "full_time"
+      },
+      "warnings": [
+        "The posted compensation does not unambiguously specify a currency and pay period. Please enter salary details manually."
+      ],
+      "description_characters": 4825,
+      "mismatches": {},
+      "notes": "Preserved country and remote/full-time fields. Recognized the between 98,400 and 164,000 wording; annual bonus wording is not a base salary period, so salary remains empty with a notice."
+    },
+    {
+      "sample": "indeed_engtal",
+      "url": "https://www.indeed.com/viewjob?jk=d08b5db408a5d577",
+      "result": "blocked",
+      "expected_fields": null,
+      "actual_fields": null,
+      "error": "This site blocked access to the posting. Use the direct employer URL or fill the form manually.",
+      "notes": "Live fields could not be verified. No application was created."
+    },
+    {
+      "sample": "indeed_entegris",
+      "url": "https://www.indeed.com/viewjob?jk=4489ee0aae43f143",
+      "result": "blocked",
+      "expected_fields": null,
+      "actual_fields": null,
+      "error": "This site blocked access to the posting. Use the direct employer URL or fill the form manually.",
+      "notes": "Live fields could not be verified. No application was created."
+    },
+    {
+      "sample": "greenhouse_spacex",
+      "url": "https://job-boards.greenhouse.io/spacex/jobs/8493079002",
+      "result": "unavailable",
+      "expected_fields": null,
+      "actual_fields": null,
+      "error": "We could not read that job posting right now. Use the direct employer URL or fill the form manually.",
+      "notes": "Live fields could not be verified. No application was created."
+    }
+  ]
+}

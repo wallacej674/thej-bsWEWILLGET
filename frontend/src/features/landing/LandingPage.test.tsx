@@ -34,7 +34,7 @@ describe("LandingPage", () => {
     expect(
       screen.getByRole("heading", {
         level: 1,
-        name: "Stay accountable, present and active, together.",
+        name: "Stay accountable, present and active, as a crew.",
       }),
     ).toBeInTheDocument();
   });

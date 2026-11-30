@@ -155,7 +155,7 @@ function Orbit() {
   );
 }
 
-const HEADLINE = ["Stay", <RotatingWord key="word" />, "together."];
+const HEADLINE = ["Stay", <RotatingWord key="word" />, "as a crew."];
 
 /**
  * Pair the readable mission headline with the decorative crew/goal animation and signup
@@ -174,7 +174,7 @@ export function LandingHero() {
             <Kicker>A mission, not just a tracker</Kicker>
           </motion.div>
           <h1 className="font-display text-[3.2rem] font-bold leading-[0.98] tracking-[-0.04em] text-foreground sm:text-7xl lg:text-[5.4rem]">
-            <span className="sr-only">Stay accountable, present and active, together.</span>
+            <span className="sr-only">Stay accountable, present and active, as a crew.</span>
             <span aria-hidden="true">
               {HEADLINE.map((line, index) => (
                 <motion.span

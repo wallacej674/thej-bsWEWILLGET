@@ -1,3 +1,8 @@
+"""Exercise password login creating the server-side session that backs a JWT pair.
+
+Read the test names as behavioral examples; shared database and API fixtures live in
+tests/conftest.py."""
+
 from authx.schema import TokenPayload
 
 from app.core.auth import get_authx
@@ -8,6 +13,9 @@ from app.services.auth_service import AuthenticationService
 def test_successful_login_creates_a_server_side_session(
     database_session, active_member
 ) -> None:
+    """Decode sid from the issued refresh JWT to prove tokens reference the newly
+    persisted revocable session.
+    """
     active_member.password_hash = hash_password("correct horse battery staple")
     database_session.flush()
 

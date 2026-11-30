@@ -1,3 +1,9 @@
+/**
+ * Shared UI primitive: Radix right-click menu parts, including submenus, checkbox items,
+ * and radio groups. Feature code supplies business data and callbacks; see
+ * docs/codebase/frontend.md for the component layer.
+ */
+
 "use client";
 
 import * as React from "react";
@@ -6,6 +12,9 @@ import { CheckIcon, ChevronRightIcon, CircleIcon } from "lucide-react";
 
 import { cn } from "./utils";
 
+/**
+ * Provide Radix right-click menu state for the composed trigger/content tree.
+ */
 function ContextMenu({
   ...props
 }: React.ComponentProps<typeof ContextMenuPrimitive.Root>) {
@@ -53,6 +62,9 @@ function ContextMenuRadioGroup({
   );
 }
 
+/**
+ * Show the nested-menu affordance while delegating submenu focus/open behavior to Radix.
+ */
 function ContextMenuSubTrigger({
   className,
   inset,
@@ -93,6 +105,9 @@ function ContextMenuSubContent({
   );
 }
 
+/**
+ * Portal and style the context menu outside the triggering layout.
+ */
 function ContextMenuContent({
   className,
   ...props
@@ -111,6 +126,10 @@ function ContextMenuContent({
   );
 }
 
+/**
+ * Apply inset/destructive treatment while retaining Radix selection and disabled
+ * behavior.
+ */
 function ContextMenuItem({
   className,
   inset,

@@ -1,3 +1,7 @@
+"""Map the unique user/workspace relationship, role, optional weekly goal, and removal
+timestamp. Removed memberships remain recorded while no longer granting workspace
+access."""
+
 from __future__ import annotations
 
 from datetime import datetime
@@ -19,6 +23,12 @@ from app.db.base import Base
 
 
 class WorkspaceMembership(Base):
+    """Retain one membership identity per user/workspace across removal and readmission.
+
+    role governs workspace authority; it does not transfer ownership of applications
+    authored by another member.
+    """
+
     __tablename__ = "workspace_memberships"
     __table_args__ = (
         CheckConstraint(
@@ -42,6 +52,8 @@ class WorkspaceMembership(Base):
     # goal yet, which the dashboard renders as an invitation to set one rather
     # than as a zero target.
     weekly_goal: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # A timestamp removes access while preserving membership history and its unique
+    # key.
     removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()

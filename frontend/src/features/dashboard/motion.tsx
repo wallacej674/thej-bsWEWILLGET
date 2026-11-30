@@ -26,6 +26,8 @@ export function CountUp({ value, duration = 1.1 }: { value: number; duration?: n
       motionValue.set(value);
       return;
     }
+    // Stop the previous animation on a new target or unmount so stale controls
+    // cannot compete with the current value.
     const controls = animate(motionValue, value, { duration, ease: EASE_OUT });
     return () => controls.stop();
   }, [inView, reduce, value, duration, motionValue]);

@@ -27,6 +27,8 @@ def limits(monkeypatch: pytest.MonkeyPatch):
 
 
 class Clock:
+    """Control fixed-window time without sleeps or dependence on the wall clock."""
+
     def __init__(self) -> None:
         self.now = datetime(2026, 11, 14, 12, 0, 30, tzinfo=UTC)
 
@@ -45,6 +47,9 @@ def assert_rate_limited(response) -> None:
 
 
 def test_rates_parse_and_windows_align() -> None:
+    """Clock-aligned windows must agree across workers; checking exact minute/hour
+    boundaries avoids sliding-window assumptions.
+    """
     assert parse_rate("10/minute") == Rate(10, 60)
     assert parse_rate("5/hours") == Rate(5, 3600)
     with pytest.raises(ValueError):

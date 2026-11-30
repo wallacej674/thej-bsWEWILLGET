@@ -1,9 +1,15 @@
+<#
+.SYNOPSIS
+Install locked frontend dependencies and run Vite in the current terminal. The script sets the process-local API base for the local launch.
+#>
+
 $ErrorActionPreference = "Stop"
 
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $FrontendDir = Join-Path $Root "frontend"
 $env:VITE_API_BASE_URL = "http://localhost:8000"
 
+# Keep npm output attached to this terminal, with a visible setup/start label.
 function Invoke-Step {
     param(
         [string]$Label,
@@ -17,6 +23,7 @@ function Invoke-Step {
 
 Invoke-Step "Preparing frontend" {
     Set-Location $FrontendDir
+    # Reproduce the lockfile; do not resolve a new dependency tree for startup.
     npm ci
 }
 

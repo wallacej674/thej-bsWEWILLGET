@@ -1,3 +1,9 @@
+/**
+ * Check login submission, password visibility, feedback, and progress-ring states. A
+ * pending request must not submit twice, and credential errors must remain visible to
+ * the user.
+ */
+
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { MemoryRouter } from "react-router";
@@ -8,6 +14,10 @@ import type { LoginCredentials } from "./authApi";
 import type { LoginOptions } from "./AuthProvider";
 import { LoginPage } from "./LoginPage";
 
+/**
+ * Supply an isolated memory router and injectable login promise to exercise form phases
+ * and navigation without a live server.
+ */
 function renderLoginPage(
   onLogin: ComponentProps<typeof LoginPage>["onLogin"] = vi.fn(() => Promise.resolve()),
   initialEntries: string[] = ["/login"],

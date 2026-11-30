@@ -1,3 +1,9 @@
+/**
+ * Shared UI primitive: cmdk command-palette parts, with optional dialog hosting and search
+ * input. Feature code supplies business data and callbacks; see docs/codebase/frontend.md
+ * for the component layer.
+ */
+
 "use client";
 
 import * as React from "react";
@@ -13,6 +19,9 @@ import {
   DialogTitle,
 } from "./dialog";
 
+/**
+ * Style the cmdk root, which owns search matching and keyboard option navigation.
+ */
 function Command({
   className,
   ...props
@@ -29,6 +38,10 @@ function Command({
   );
 }
 
+/**
+ * Host the command palette in an accessible dialog with caller-configurable title and
+ * description.
+ */
 function CommandDialog({
   title = "Command Palette",
   description = "Search for a command to run...",
@@ -53,6 +66,9 @@ function CommandDialog({
   );
 }
 
+/**
+ * Pair the search icon with cmdk input behavior and forward the query-control props.
+ */
 function CommandInput({
   className,
   ...props
@@ -132,6 +148,9 @@ function CommandSeparator({
   );
 }
 
+/**
+ * Style one selectable command; the caller supplies its action and matching value.
+ */
 function CommandItem({
   className,
   ...props

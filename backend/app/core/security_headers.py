@@ -1,3 +1,6 @@
+"""Attach browser security and cache-control headers to API responses. Frontend static-
+host headers are configured separately in frontend/vercel.json."""
+
 from fastapi import Request, Response
 from starlette.middleware.base import RequestResponseEndpoint
 
@@ -5,6 +8,7 @@ from starlette.middleware.base import RequestResponseEndpoint
 async def add_security_headers(
     request: Request, call_next: RequestResponseEndpoint
 ) -> Response:
+    """Attach API browser policies and disable caching for every non-health response."""
     response = await call_next(request)
     response.headers["Strict-Transport-Security"] = (
         "max-age=63072000; includeSubDomains"

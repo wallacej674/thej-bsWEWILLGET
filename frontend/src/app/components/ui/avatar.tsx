@@ -1,3 +1,9 @@
+/**
+ * Shared UI primitive: Radix avatar image and fallback initials slots with consistent
+ * sizing. Feature code supplies business data and callbacks; see docs/codebase/frontend.md
+ * for the component layer.
+ */
+
 "use client";
 
 import * as React from "react";
@@ -5,6 +11,9 @@ import * as AvatarPrimitive from "@radix-ui/react-avatar";
 
 import { cn } from "./utils";
 
+/**
+ * Group an image and fallback under the Radix loading/fallback context.
+ */
 function Avatar({
   className,
   ...props
@@ -21,6 +30,9 @@ function Avatar({
   );
 }
 
+/**
+ * Fit a loaded avatar image to the shared frame while preserving caller image props.
+ */
 function AvatarImage({
   className,
   ...props
@@ -34,6 +46,9 @@ function AvatarImage({
   );
 }
 
+/**
+ * Display caller-provided initials or another fallback when the image is unavailable.
+ */
 function AvatarFallback({
   className,
   ...props

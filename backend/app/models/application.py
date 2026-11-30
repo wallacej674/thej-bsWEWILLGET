@@ -1,3 +1,7 @@
+"""Map job_applications, including ownership, workspace scope, salary constraints,
+duplicate URL uniqueness, indexes, and deletion attribution. API schemas describe the
+public representation separately."""
+
 from __future__ import annotations
 
 from datetime import date, datetime
@@ -28,7 +32,15 @@ from app.db.base import Base
 
 
 class JobApplication(Base):
+    """Persist authored workspace history, including recoverable deletion state.
+
+    The URL uniqueness key includes deleted rows so creating a duplicate cannot bypass
+    restoration. Foreign keys restrict accidental removal of referenced
+    users/workspaces; analyses use their own cascading relationship.
+    """
+
     __tablename__ = "job_applications"
+    # Mirror API validation at storage boundaries, including writers outside FastAPI.
     __table_args__ = (
         CheckConstraint(
             "status IN ('applied', 'rejected', 'withdrawn', 'closed')",
@@ -94,12 +106,14 @@ class JobApplication(Base):
     owner_id: Mapped[UUID] = mapped_column(
         ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
     )
+    # Moderation can make the deleting actor different from the immutable author.
     deleted_by_user_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="RESTRICT")
     )
     company_name: Mapped[str] = mapped_column(String(200), nullable=False)
     job_title: Mapped[str] = mapped_column(String(200), nullable=False)
     job_posting_url: Mapped[str] = mapped_column(String(2048), nullable=False)
+    # Keep the original display URL as well as the canonical duplicate-comparison key.
     normalized_job_posting_url: Mapped[str] = mapped_column(
         String(2048), nullable=False
     )
@@ -110,6 +124,7 @@ class JobApplication(Base):
     employment_type: Mapped[EmploymentType] = mapped_column(String(20), nullable=False)
     application_date: Mapped[date] = mapped_column(Date, nullable=False)
     status: Mapped[ApplicationStatus] = mapped_column(String(20), nullable=False)
+    # Use exact fixed-point amounts; binary floats can misrepresent cents.
     salary_min: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
     salary_max: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
     salary_currency: Mapped[str | None] = mapped_column(String(3))

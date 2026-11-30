@@ -1,5 +1,14 @@
+/**
+ * Translates application-list filters from UI camelCase into backend query parameter
+ * names. Empty optional filters are omitted; sorting and pagination are sent explicitly.
+ */
+
 import type { ApplicationFilters } from "./types";
 
+/**
+ * Translate UI filter names into backend query names. Blank optional filters are omitted,
+ * while pagination and ordering are always explicit.
+ */
 export function buildApplicationQuery(filters: ApplicationFilters) {
   return {
     ...(filters.search ? { search: filters.search } : {}),

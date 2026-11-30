@@ -1,9 +1,16 @@
+"""Exercise workspace creation, owner management, role changes, soft deletion, and
+explicit invitation admission.
+
+Read the test names as behavioral examples; shared database and API fixtures live in
+tests/conftest.py."""
+
 from app.core.enums import MembershipRole
 from app.models.membership import WorkspaceMembership
 from app.models.user import User
 
 
 def _add_member(database_session, shared_workspace, *, name: str = "Member") -> User:
+    """Create an ordinary member explicitly; shared default fixtures are owners."""
     user = User(
         email=f"{name.lower()}@example.test",
         display_name=name,
@@ -24,6 +31,9 @@ def _add_member(database_session, shared_workspace, *, name: str = "Member") -> 
 def test_workspace_members_include_identity_and_role(
     api_client, database_session, active_member, shared_workspace
 ) -> None:
+    """Verify role and profile projection together because owners need management
+    identity while ordinary-member email rules differ.
+    """
     member = _add_member(database_session, shared_workspace, name="Taylor")
 
     response = api_client.get(

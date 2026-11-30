@@ -1,5 +1,11 @@
 # ApplyHuddle product requirements
 
+This document preserves the original Milestone 1 requirements. Its non-goals and
+permission rules describe that stage, before later authentication, invitation,
+moderation, resume, and goal features. For the current implementation, start at
+[the codebase reading guide](codebase/README.md) and
+[current permission rules](codebase/backend.md#permission-rules-that-are-easy-to-confuse).
+
 ## Purpose
 
 ApplyHuddle is a shared job-application accountability product. Its first

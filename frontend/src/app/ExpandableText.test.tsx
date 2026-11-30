@@ -1,3 +1,8 @@
+/**
+ * Check that a responsive height change recalculates text overflow and whether the
+ * expand control is needed.
+ */
+
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 

@@ -1,3 +1,9 @@
+/**
+ * Shared UI primitive: Radix hover-triggered content preview with shared positioning and
+ * styling. Feature code supplies business data and callbacks; see
+ * docs/codebase/frontend.md for the component layer.
+ */
+
 "use client";
 
 import * as React from "react";
@@ -5,6 +11,9 @@ import * as HoverCardPrimitive from "@radix-ui/react-hover-card";
 
 import { cn } from "./utils";
 
+/**
+ * Provide Radix preview state for the trigger and anchored content.
+ */
 function HoverCard({
   ...props
 }: React.ComponentProps<typeof HoverCardPrimitive.Root>) {
@@ -19,6 +28,10 @@ function HoverCardTrigger({
   );
 }
 
+/**
+ * Position and animate the preview surface with center alignment and a small default
+ * anchor gap.
+ */
 function HoverCardContent({
   className,
   align = "center",

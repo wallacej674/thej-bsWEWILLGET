@@ -1,3 +1,9 @@
+"""Exercise literal search escaping, filtering/sorting/pagination, ownership, and merged
+PATCH validation.
+
+Read the test names as behavioral examples; shared database and API fixtures live in
+tests/conftest.py."""
+
 import pytest
 
 
@@ -5,6 +11,9 @@ import pytest
 def test_application_search_treats_wildcards_as_literals(
     api_client, active_member, shared_workspace, literal
 ) -> None:
+    """A SQL wildcard in user search must match literal company text instead of
+    broadening the query.
+    """
     path = f"/api/v1/workspaces/{shared_workspace.id}/applications"
     headers = {"X-User-Id": str(active_member.id)}
     for index, company in enumerate([f"Team{literal}Works", "TeamXWorks"]):

@@ -1,3 +1,7 @@
+"""Resolve cookie authentication, check CSRF on mutations, validate server-side session
+revocation, and bind the user to database row security. A separately enabled local
+development header can resolve a seeded identity."""
+
 from dataclasses import dataclass
 from typing import Annotated
 from uuid import UUID
@@ -23,6 +27,7 @@ UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 
 
 def _session_id(payload: TokenPayload) -> UUID:
+    """Require a well-formed server-session UUID in the signed token's extra claims."""
     value = (payload.model_extra or {}).get("sid")
     if not isinstance(value, str):
         raise AppError(401, "invalid_access_token", "Authentication is required.")
@@ -36,6 +41,10 @@ def _session_id(payload: TokenPayload) -> UUID:
 
 @dataclass(frozen=True)
 class CookieIdentity:
+    """Keep the verified active user and server session together for session-aware
+    routes.
+    """
+
     user: User
     auth_session: AuthenticationSession
 
@@ -43,6 +52,12 @@ class CookieIdentity:
 async def require_cookie_identity(
     request: Request, session: DatabaseSession
 ) -> CookieIdentity:
+    """Verify JWT, method-specific CSRF, live session/user state, and bind database
+    identity.
+
+    Unsafe requests lock the active user and recheck session state after waiting,
+    coordinating with account deletion and revocation before mutation.
+    """
     authx = get_authx()
     try:
         token = await authx.get_access_token_from_request(request)
@@ -111,6 +126,9 @@ def _is_local_request(request: Request) -> bool:
 def _development_header_user(
     request: Request, session: Session, user_id_header: str | None
 ) -> User:
+    """Accept impersonation only when explicitly enabled and local; never fall back from
+    a bad cookie.
+    """
     settings = get_settings()
     if (
         not settings.dev_identity_header_enabled
@@ -139,6 +157,8 @@ async def get_current_user(
 ) -> User:
     """Resolve cookie identity first, then an explicitly-enabled dev fallback."""
     access_cookie_name = get_authx().config.JWT_ACCESS_COOKIE_NAME
+    # A presented cookie must validate on its own; an invalid cookie must not
+    # downgrade into header identity.
     if access_cookie_name in request.cookies:
         return (await require_cookie_identity(request, session)).user
     user = _development_header_user(request, session, user_id_header)

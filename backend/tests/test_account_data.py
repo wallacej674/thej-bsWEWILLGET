@@ -1,3 +1,9 @@
+"""Exercise requester-only export, password/sole-owner deletion checks, and anonymization
+of retained history.
+
+Read the test names as behavioral examples; shared database and API fixtures live in
+tests/conftest.py."""
+
 from datetime import timedelta
 
 from sqlalchemy import select
@@ -35,6 +41,9 @@ def login(api_client, database_session, user):
 def test_account_export_only_contains_requesters_data(
     api_client, database_session, active_member, second_active_member, shared_workspace
 ) -> None:
+    """Shared visibility must not widen personal export: include the requester's full
+    resume while excluding teammate applications and secret account columns.
+    """
     own = create_application(api_client, shared_workspace.id, active_member.id)
     create_application(api_client, shared_workspace.id, second_active_member.id)
     database_session.add(

@@ -1,9 +1,17 @@
+"""Exercise PDF validation, text-only persistence, replacement, and deletion.
+
+Read the test names as behavioral examples; shared database and API fixtures live in
+tests/conftest.py."""
+
 from sqlalchemy import select
 
 from app.models.resume import UserResume
 
 
 def resume_pdf_bytes() -> bytes:
+    """Construct a small readable PDF in memory, keeping parser tests independent of
+    local files.
+    """
     return b"""%PDF-1.4
 1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj
 2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj
@@ -29,6 +37,9 @@ startxref
 def test_user_can_upload_pdf_resume_and_store_extracted_text_only(
     api_client, database_session, active_member
 ) -> None:
+    """Inspect both the public preview and stored profile so a successful upload proves
+    text extraction without PDF persistence.
+    """
     response = api_client.post(
         "/api/v1/profile/resume",
         headers={"X-User-Id": str(active_member.id)},

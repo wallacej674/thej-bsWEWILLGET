@@ -1,3 +1,8 @@
+/**
+ * Check dates, goal pacing, progress sentences, and which members appear in dashboard
+ * rings using explicit input data.
+ */
+
 import { describe, expect, it } from "vitest";
 
 import type { MyWeek, TeamAccountabilityRow } from "../applications/types";
@@ -16,6 +21,9 @@ import {
 // Wednesday 11 November 2026, 6pm local time.
 const WEDNESDAY = new Date(2026, 10, 11, 18, 0, 0);
 
+/**
+ * Provide a valid personal snapshot and override only the boundary under test.
+ */
 function myWeek(overrides: Partial<MyWeek> = {}): MyWeek {
   return {
     weekly_goal: 4,
@@ -31,6 +39,10 @@ function myWeek(overrides: Partial<MyWeek> = {}): MyWeek {
   };
 }
 
+/**
+ * Create a sortable team row without coupling ordering assertions to unrelated server
+ * data.
+ */
 function row(id: string, thisWeek: number, overrides: Partial<TeamAccountabilityRow> = {}) {
   return {
     owner: { id, display_name: id, avatar_url: null },

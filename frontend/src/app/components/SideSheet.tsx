@@ -1,3 +1,8 @@
+/**
+ * Reusable animated side panel for profile tools. Owns backdrop dismissal, Escape
+ * handling, and temporary page-scroll locking; callers own its open state and content.
+ */
+
 import { type ReactNode, useEffect } from "react";
 import { X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
@@ -21,6 +26,8 @@ export function SideSheet({
 }) {
   useEffect(() => {
     if (!open) return;
+    // Restore the exact previous inline value so closing does not overwrite
+    // a scroll policy set by the containing page.
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const onKey = (event: KeyboardEvent) => {

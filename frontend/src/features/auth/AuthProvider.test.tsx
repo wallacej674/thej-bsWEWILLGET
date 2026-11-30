@@ -1,9 +1,18 @@
+/**
+ * Check session restoration failure and the point when accepted credentials can update
+ * the login screen before user/workspace discovery finishes.
+ */
+
 import { act, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { type AuthContextValue, AuthProvider, useAuth } from "./AuthProvider";
 import type { AuthClient } from "./authApi";
 
+/**
+ * Expose provider state as observable rendered text so tests verify transitions through
+ * the public context.
+ */
 function AuthStatus() {
   return <output>{useAuth().status}</output>;
 }

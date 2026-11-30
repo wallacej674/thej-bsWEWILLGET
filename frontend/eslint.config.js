@@ -1,3 +1,8 @@
+/**
+ * Frontend lint rules for TypeScript, React Hooks, and component exports. Generated shared
+ * UI primitives allow variant co-exports; build output is excluded.
+ */
+
 import js from "@eslint/js";
 import globals from "globals";
 import reactHooks from "eslint-plugin-react-hooks";

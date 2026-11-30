@@ -1,3 +1,9 @@
+/**
+ * Shared UI primitive: Styled Radix label for associating visible text with form controls.
+ * Feature code supplies business data and callbacks; see docs/codebase/frontend.md for the
+ * component layer.
+ */
+
 "use client";
 
 import * as React from "react";
@@ -5,6 +11,10 @@ import * as LabelPrimitive from "@radix-ui/react-label";
 
 import { cn } from "./utils";
 
+/**
+ * Keep Radix label semantics while applying shared disabled/peer styling and forwarding
+ * htmlFor.
+ */
 function Label({
   className,
   ...props

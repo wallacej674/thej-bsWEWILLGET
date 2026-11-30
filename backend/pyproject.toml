@@ -1,3 +1,5 @@
+# Application dependencies and all local/CI Python-tool settings live together here.
+# uv.lock is the generated resolution; use uv to update it when dependencies change.
 [project]
 name = "apply-huddle-backend"
 version = "0.1.0"
@@ -22,6 +24,7 @@ dependencies = [
     "trafilatura>=2.1.0",
 ]
 
+# Development tools are installed by the normal locked development environment.
 [dependency-groups]
 dev = [
     "mypy>=1.14,<3",
@@ -29,6 +32,7 @@ dev = [
     "ruff>=0.9,<1",
 ]
 
+# Database fixtures live in tests/conftest.py; normal runs discover only tests/.
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"
@@ -37,10 +41,12 @@ addopts = "-ra"
 target-version = "py312"
 line-length = 88
 
+# Error/import/modernization/bugbear checks; formatting owns line layout separately.
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
 ignore = ["E501"]
 
+# App code is checked strictly; third-party Alembic typing is exempted below.
 [tool.mypy]
 python_version = "3.12"
 strict = true

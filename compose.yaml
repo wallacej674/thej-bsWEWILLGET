@@ -1,4 +1,7 @@
+# Local PostgreSQL services only: API/frontend processes run from the host scripts.
+# Digest pinning makes both databases use the reviewed image bytes.
 services:
+  # Development data is persisted independently from the disposable test database.
   db:
     image: postgres:16-alpine@sha256:cf78e76683b9ca8c5733cbbdce6c9262b45b6767934dd0a95e671f9a0fc20685
     container_name: applytogether-db
@@ -17,6 +20,7 @@ services:
       retries: 10
       start_period: 5s
 
+  # Tests use a separate database, credentials, host port, and named volume.
   db-test:
     image: postgres:16-alpine@sha256:cf78e76683b9ca8c5733cbbdce6c9262b45b6767934dd0a95e671f9a0fc20685
     container_name: applytogether-db-test
@@ -35,6 +39,7 @@ services:
       retries: 10
       start_period: 5s
 
+# Named volumes outlive container restarts; removing a container alone keeps its data.
 volumes:
   applytogether_postgres_data:
   applytogether_postgres_test_data:

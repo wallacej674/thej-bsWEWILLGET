@@ -1,6 +1,15 @@
+"""Exercise shared active application visibility for active workspace members.
+
+Read the test names as behavioral examples; shared database and API fixtures live in
+tests/conftest.py."""
+
+
 def test_active_members_can_view_shared_active_applications(
     api_client, active_member, second_active_member, shared_workspace
 ) -> None:
+    """A teammate can read another author's active record without acquiring edit
+    ownership.
+    """
     create_response = api_client.post(
         f"/api/v1/workspaces/{shared_workspace.id}/applications",
         headers={"X-User-Id": str(active_member.id)},

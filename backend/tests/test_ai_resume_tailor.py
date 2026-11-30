@@ -1,3 +1,9 @@
+"""Exercise per-user analysis generation, readiness errors, schema validation,
+unconfigured providers, and durable quota windows.
+
+Read the test names as behavioral examples; shared database and API fixtures live in
+tests/conftest.py."""
+
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -10,6 +16,10 @@ from tests.test_resume_profile import resume_pdf_bytes
 
 
 class FakeAiProvider:
+    """Return deterministic valid suggestions so workflow/quota assertions do not incur
+    provider calls.
+    """
+
     name = "fake"
     model = "resume-tailor-test"
 
@@ -32,6 +42,10 @@ class FakeAiProvider:
 
 
 class MalformedAiProvider:
+    """Break the provider contract deliberately to verify invalid output is never
+    persisted.
+    """
+
     name = "fake"
     model = "bad"
 
@@ -41,6 +55,7 @@ class MalformedAiProvider:
 
 @pytest.fixture
 def fake_ai_provider():
+    """Override only the provider dependency and restore it after each test."""
     app.dependency_overrides[get_ai_provider] = lambda: FakeAiProvider()
     yield
     app.dependency_overrides.pop(get_ai_provider, None)
@@ -78,6 +93,9 @@ def upload_resume(api_client, user_id) -> None:
 def test_tailor_quota_rejects_21st_request_and_resets_at_utc_midnight(
     api_client, active_member, shared_workspace, fake_ai_provider, monkeypatch
 ) -> None:
+    """Freeze UTC around midnight so quota-window behavior is deterministic and
+    independent of local timezone.
+    """
     now = datetime(2026, 11, 13, 23, 59, tzinfo=UTC)
     monkeypatch.setattr(ai_quota, "utc_now", lambda: now)
     application = create_application(api_client, shared_workspace.id, active_member.id)

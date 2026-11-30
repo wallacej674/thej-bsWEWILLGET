@@ -47,6 +47,10 @@ NOTICE_INTERVAL = timedelta(hours=24)
 
 @dataclass(frozen=True)
 class LoginSource:
+    """Name a recognized device or IP failure source separately from the untrusted-
+    account backstop.
+    """
+
     scope: Literal["device", "ip"]
     value: str
 
@@ -79,6 +83,8 @@ class LoginThrottledError(Exception):
 class FailureOutcome:
     # Set when the account-wide backstop has just paused unrecognised
     # devices and the owner hasn't been told recently.
+    """Tell the HTTP layer whether a newly triggered pause should notify the owner."""
+
     notify_owner: bool = False
     paused_for_seconds: int = 0
 
@@ -123,6 +129,10 @@ def count_failure(bucket: LoginThrottleBucket, threshold: int, now: datetime) ->
 
 
 class LoginThrottle:
+    """Update shared failure buckets in the caller's transaction; failure outcomes still
+    need commit.
+    """
+
     UNTRUSTED = "*"
 
     def __init__(self, session: Session) -> None:
@@ -146,6 +156,9 @@ class LoginThrottle:
             raise LoginThrottledError(math.ceil(wait.total_seconds()))
 
     def record_failure(self, email: str, source: LoginSource) -> FailureOutcome:
+        """Increment source/backstop history and report the bounded owner-notification
+        decision.
+        """
         now = utc_now()
         email_digest = self._email_digest(email)
         outcome = FailureOutcome()
@@ -187,6 +200,7 @@ class LoginThrottle:
         )
 
     def _buckets(self, source: LoginSource) -> list[tuple[Scope, str, int]]:
+        """Choose source/backstop bucket descriptors and their per-scope failure limits."""
         own: tuple[Scope, str, int] = (
             source.scope,
             self._source_digest(source.scope, source.value),
@@ -204,6 +218,7 @@ class LoginThrottle:
     def _locked_bucket(
         self, email_digest: str, scope: Scope, source_digest: str, now: datetime
     ) -> LoginThrottleBucket:
+        """Reload one bucket under row lock before making pause/count decisions."""
         self._session.execute(
             insert(LoginThrottleBucket)
             .values(
@@ -229,8 +244,12 @@ class LoginThrottle:
 
     @staticmethod
     def _email_digest(email: str) -> str:
+        """Correlate typed account identity without retaining the raw email in throttle
+        keys.
+        """
         return keyed_digest("login-email", email)
 
     @staticmethod
     def _source_digest(scope: str, value: str) -> str:
+        """Keep device/IP/untrusted sources distinct under purpose-keyed hashing."""
         return keyed_digest("login-source", f"{scope}:{value}")

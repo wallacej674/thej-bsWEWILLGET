@@ -1,3 +1,9 @@
+/**
+ * Interactive application-list filters: search, status, member, arrangement, employment,
+ * and sort controls. Emits filter changes to its parent rather than querying the API
+ * directly.
+ */
+
 import { useEffect, useRef, useState } from "react";
 import { ArrowDownUp, ChevronDown, Search, SlidersHorizontal, X } from "lucide-react";
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
@@ -68,6 +74,10 @@ function SearchBox({ value, onChange }: { value: string; onChange(value: string)
   );
 }
 
+/**
+ * Render mutually exclusive status filters using optional summary counts; a null count
+ * means the summary has not supplied it.
+ */
 function StatusPills({
   value,
   onChange,
@@ -133,6 +143,9 @@ function StatusPills({
   );
 }
 
+/**
+ * Select a member filter from available owners; an empty owner ID represents everyone.
+ */
 function OwnerToggles({
   owners,
   active,
@@ -169,6 +182,10 @@ function OwnerToggles({
   );
 }
 
+/**
+ * Share the same filter controls between responsive layouts. Emit only changed fields so
+ * the page controller can preserve other URL state.
+ */
 function FilterControls({
   filters,
   statusCounts,

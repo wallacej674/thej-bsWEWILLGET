@@ -47,6 +47,9 @@ const SHAKE = { x: [0, -10, 9, -7, 5, -2, 0] };
 const LAST_STEP = SIGNUP_STEPS.length - 1;
 const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY;
 
+/**
+ * Read a backend code safely so signup can route policy errors to the appropriate step.
+ */
 function errorCode(error: unknown): string | undefined {
   if (typeof error === "object" && error !== null && "code" in error) {
     return String(error.code);
@@ -65,6 +68,10 @@ function retryAfterSeconds(error: unknown): number {
   return 0;
 }
 
+/**
+ * Connect a signup input to helper/error text and a requested focus target when
+ * navigating between steps.
+ */
 function TextField({
   id,
   label,
@@ -111,6 +118,11 @@ function TextField({
   );
 }
 
+/**
+ * Keep the three-step signup draft local until final submission. Handles challenge proof,
+ * field-specific server failures, saved-but-undelivered registrations, and resend
+ * cooldown state.
+ */
 export function SignupPage({ onSignup, onResend }: SignupPageProps) {
   const idPrefix = useId();
   const fieldId = (name: SignupFieldName) => `${idPrefix}-${name}`;
@@ -173,6 +185,8 @@ export function SignupPage({ onSignup, onResend }: SignupPageProps) {
       setSubmittedEmail(email);
       setResendSeconds(RESEND_COOLDOWN_SECONDS);
     } catch (error) {
+      // Registration was saved before SMTP failed. Switch to resend recovery
+      // instead of inviting a duplicate account-creation attempt.
       if (errorCode(error) === "email_delivery_unavailable") {
         setSubmittedEmail(email);
         setDeliveryFailed(true);
@@ -227,6 +241,8 @@ export function SignupPage({ onSignup, onResend }: SignupPageProps) {
       shake();
       return;
     }
+    // A configured widget requires a fresh proof; development without a site
+    // key follows the backend configured challenge policy.
     if (!TURNSTILE_SITE_KEY || challengeToken) void create();
   };
 

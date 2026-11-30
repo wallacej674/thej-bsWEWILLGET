@@ -56,6 +56,9 @@ def hibp(monkeypatch: pytest.MonkeyPatch):
 
 
 def test_only_a_five_character_hash_prefix_leaves_the_server(hibp) -> None:
+    """Inspect the actual outbound URL/headers so privacy is verified beyond merely
+    finding a breached suffix.
+    """
     assert breach_count(BREACHED) == 1_234
     [(url, headers)] = hibp.requests
 
@@ -111,6 +114,8 @@ def test_signup_refuses_breached_and_short_passwords_for_any_email(
 
 
 class NoMail:
+    """Record account-message attempts while keeping password policy tests offline."""
+
     def __init__(self) -> None:
         self.tokens: list[str] = []
 

@@ -1,3 +1,7 @@
+"""Read the client address supplied by the ASGI server for abuse controls. Forwarded-
+address trust belongs in the server or ingress configuration, not arbitrary request
+headers."""
+
 from fastapi import Request
 
 

@@ -1,3 +1,8 @@
+"""Exercise server-side revocation even when the access token has expired.
+
+Read the test names as behavioral examples; shared database and API fixtures live in
+tests/conftest.py."""
+
 from datetime import timedelta
 
 import pytest
@@ -14,6 +19,9 @@ PASSWORD = "correct horse battery staple"
 def test_logout_revokes_session_without_a_live_access_token(
     api_client, database_session, active_member, access
 ) -> None:
+    """Revocation must still work from refresh context when the access credential cannot
+    authorize a normal unsafe API request.
+    """
     active_member.password_hash = hash_password(PASSWORD)
     database_session.flush()
     assert (

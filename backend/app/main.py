@@ -1,3 +1,7 @@
+"""Build the FastAPI application and install its middleware, error handlers, health
+routes, and versioned API. Configuration is validated during lifespan startup;
+importing this module does not seed the database."""
+
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -24,11 +28,17 @@ ALLOWED_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"]
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    """Validate configuration before accepting traffic; do not create schema or seed
+    users here.
+    """
     get_settings().validate_configuration()
     yield
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
+    """Assemble replaceable settings, middleware order, exception translation, and
+    public/versioned routes.
+    """
     settings = settings or get_settings()
     logging.basicConfig(level=settings.log_level.upper())
     configure_security_logging()

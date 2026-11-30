@@ -1,3 +1,9 @@
+/**
+ * Shared authentication state machine and action context. Restores the user before
+ * requesting workspaces, distinguishes signed-out from recoverable connection failures,
+ * and invalidates stale restoration results after logout or a newer attempt.
+ */
+
 import {
   createContext,
   type ReactNode,
@@ -21,12 +27,20 @@ import {
   type VerificationResponse,
 } from "./authApi";
 
+/**
+ * Initialization and recoverable failures are separate from signed-out state so
+ * connection errors do not masquerade as rejected credentials.
+ */
 export type AuthStatus =
   | "initializing"
   | "authenticated"
   | "unauthenticated"
   | "recoverable-error";
 
+/**
+ * Current authentication snapshot. User/workspace data is meaningful only after
+ * successful restoration.
+ */
 export interface AuthState {
   status: AuthStatus;
   user?: AuthenticatedSession["user"];
@@ -42,6 +56,10 @@ export interface LoginOptions {
   onAccepted?(): Promise<void> | void;
 }
 
+/**
+ * Public auth boundary consumed by pages: state, a small HTTP client, and session/account
+ * actions.
+ */
 export interface AuthContextValue extends AuthState {
   client: AuthClient;
   login(credentials: LoginCredentials, options?: LoginOptions): Promise<void>;
@@ -62,6 +80,10 @@ interface AuthProviderProps {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+/**
+ * Identify a missing/expired session by HTTP status without assuming every thrown value
+ * is an ApiError instance.
+ */
 function isUnauthorized(error: unknown): boolean {
   return (
     typeof error === "object" &&
@@ -71,6 +93,10 @@ function isUnauthorized(error: unknown): boolean {
   );
 }
 
+/**
+ * Own session restoration and auth actions for the component tree. Sequence counters
+ * discard stale responses and a shared promise coalesces duplicate login attempts.
+ */
 export function AuthProvider({ client, children }: AuthProviderProps) {
   const [state, setState] = useState<AuthState>({ status: "initializing" });
   const restoreSequence = useRef(0);
@@ -82,6 +108,8 @@ export function AuthProvider({ client, children }: AuthProviderProps) {
   }, []);
 
   const restoreSession = useCallback(async (): Promise<void> => {
+    // A new attempt supersedes every earlier response, including one that
+    // finishes after logout has cleared the authenticated state.
     const sequence = ++restoreSequence.current;
     setState({ status: "initializing" });
 
@@ -107,6 +135,7 @@ export function AuthProvider({ client, children }: AuthProviderProps) {
 
   const login = useCallback(
     (credentials: LoginCredentials, options?: LoginOptions): Promise<void> => {
+      // Repeated clicks share one credential attempt and acceptance callback.
       if (loginInFlight.current) return loginInFlight.current;
 
       const attempt = (async () => {
@@ -129,6 +158,8 @@ export function AuthProvider({ client, children }: AuthProviderProps) {
     try {
       await authApi.logout(client);
     } finally {
+      // Local navigation must leave the signed-in tree even if server logout
+      // fails; server-side cookie/session expiry remains a separate concern.
       clearAuthenticatedState();
     }
   }, [client, clearAuthenticatedState]);
@@ -216,6 +247,10 @@ export function AuthProvider({ client, children }: AuthProviderProps) {
 
 // This hook intentionally shares the provider module so the authentication
 // boundary keeps one public import surface.
+/**
+ * Require an enclosing AuthProvider and expose its shared auth state/actions to pages;
+ * fail immediately when mounted outside the boundary.
+ */
 // eslint-disable-next-line react-refresh/only-export-components
 export function useAuth(): AuthContextValue {
   const context = useContext(AuthContext);

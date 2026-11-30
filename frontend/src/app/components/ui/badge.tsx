@@ -1,3 +1,9 @@
+/**
+ * Shared UI primitive: Compact label variants, optionally rendered through a caller-owned
+ * child element. Feature code supplies business data and callbacks; see
+ * docs/codebase/frontend.md for the component layer.
+ */
+
 import * as React from "react";
 import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
@@ -25,6 +31,10 @@ const badgeVariants = cva(
   },
 );
 
+/**
+ * Resolve a visual variant and optionally apply it to an existing child through Slot,
+ * avoiding an unnecessary nested element.
+ */
 function Badge({
   className,
   variant,

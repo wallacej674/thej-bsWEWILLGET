@@ -1,9 +1,18 @@
+/**
+ * Check public landing/login routes and the sign-in prompt shown when a signed-out
+ * visitor opens an application page.
+ */
+
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 
 import { SignedOutRoutes } from "./SignedOutRoutes";
 
+/**
+ * Mount one public URL with resolved fake auth callbacks so assertions isolate routing
+ * and navigation behavior.
+ */
 function renderAt(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>

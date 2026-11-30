@@ -1,7 +1,17 @@
+/**
+ * Shared UI primitive: Styled native input forwarding native HTML props to its caller.
+ * Feature code supplies business data and callbacks; see docs/codebase/frontend.md for the
+ * component layer.
+ */
+
 import * as React from "react";
 
 import { cn } from "./utils";
 
+/**
+ * Merge application input styling with caller className and forward the native
+ * type/value/event/accessibility props.
+ */
 function Input({ className, type, ...props }: React.ComponentProps<"input">) {
   return (
     <input

@@ -1,3 +1,8 @@
+/**
+ * Check the three signup steps, retained input when going back, single submission, and
+ * the check-email/resend states.
+ */
+
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
@@ -8,6 +13,10 @@ import { SignupPage } from "./SignupPage";
 
 const PASSWORD = "correct horse battery staple";
 
+/**
+ * Mount signup with independently configurable create/resend callbacks for success,
+ * delivery, and retry scenarios.
+ */
 function renderSignup({
   signup = vi.fn<(input: SignupInput) => Promise<MessageResponse>>().mockResolvedValue({
     message: "Check your email.",
@@ -25,6 +34,10 @@ function renderSignup({
 const type = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 
+/**
+ * Complete the first visible step and wait for the next step before continuing through
+ * its animation.
+ */
 async function fillYou(name = "Amara Ellis", email = "amara@example.com") {
   type("Your name", name);
   type("Email address", email);
@@ -33,6 +46,10 @@ async function fillYou(name = "Amara Ellis", email = "amara@example.com") {
   await screen.findByLabelText("Password");
 }
 
+/**
+ * Advance the password step through visible inputs; supplied mismatches can exercise
+ * validation.
+ */
 async function fillPassword(password = PASSWORD, confirm = PASSWORD) {
   type("Password", password);
   type("Confirm password", confirm);

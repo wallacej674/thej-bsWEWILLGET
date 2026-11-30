@@ -1,3 +1,6 @@
+"""Validate the structured resume-tailoring result and convert persisted analyses to API
+responses. Provider output must pass this schema before it is saved."""
+
 from datetime import datetime
 from uuid import UUID
 
@@ -7,6 +10,10 @@ from app.models.ai_analysis import ApplicationAiAnalysis
 
 
 class ResumeTailorResult(BaseModel):
+    """Validate bounded structured suggestions before persisting external provider
+    output.
+    """
+
     match_score: int = Field(ge=0, le=100)
     matched_keywords: list[str] = Field(default_factory=list, max_length=30)
     missing_keywords: list[str] = Field(default_factory=list, max_length=30)
@@ -26,10 +33,15 @@ class ResumeTailorResult(BaseModel):
     )
     @classmethod
     def trim_items(cls, values: list[str]) -> list[str]:
+        """Discard surrounding whitespace and empty suggestions without accepting
+        unbounded lists.
+        """
         return [value.strip() for value in values if value.strip()]
 
 
 class ResumeTailorAnalysisResponse(BaseModel):
+    """Return validated suggestions with the saved provider, model, and prompt version."""
+
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID
@@ -45,6 +57,9 @@ class ResumeTailorAnalysisResponse(BaseModel):
     def from_analysis(
         cls, analysis: ApplicationAiAnalysis
     ) -> "ResumeTailorAnalysisResponse":
+        """Revalidate saved JSON so corrupt/legacy data does not silently bypass the
+        result contract.
+        """
         return cls(
             id=analysis.id,
             application_id=analysis.application_id,

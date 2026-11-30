@@ -39,6 +39,9 @@ def members(api_client, workspace, viewer, search: str | None = None) -> dict:
 def test_owners_see_every_members_email(
     api_client, shared_workspace, active_member, plain_member
 ) -> None:
+    """Owner authority legitimately includes other members' emails; neighboring tests
+    narrow ordinary-member visibility/search.
+    """
     assert members(api_client, shared_workspace, active_member) == {
         "Jonathan": "jonathan@example.test",
         "Noor": "noor@example.test",

@@ -1,3 +1,9 @@
+/**
+ * Current-user deleted-application view, usable as a short preview or paginated full bin.
+ * Supports restoration and confirmed permanent deletion, including an explicit all-pages
+ * selection.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 import { ArchiveRestore, LoaderCircle, RotateCcw, Trash2 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
@@ -40,6 +46,8 @@ export function DeletedBin({
   const [error, setError] = useState(false);
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  // Explicit IDs select individual records; allSelected requests a server-side
+  // bulk operation whose final eligible scope is checked by the backend.
   const [allSelected, setAllSelected] = useState(false);
   const [erasing, setErasing] = useState(false);
 
@@ -114,6 +122,7 @@ export function DeletedBin({
         `${response.deleted_count} ${response.deleted_count === 1 ? "application" : "applications"} permanently deleted.`,
       );
       leaveSelection();
+      // Resetting the page triggers its load effect; otherwise reload directly.
       if (page !== 1) setPage(1);
       else await load();
       onChanged?.();

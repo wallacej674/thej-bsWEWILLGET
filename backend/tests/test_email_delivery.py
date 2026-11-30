@@ -1,9 +1,17 @@
+"""Exercise SMTP STARTTLS and configured app-password authentication through a recording
+fake.
+
+Read the test names as behavioral examples; shared database and API fixtures live in
+tests/conftest.py."""
+
 from types import SimpleNamespace
 
 from app.services import email_delivery
 
 
 class RecordingSmtp:
+    """Record context-manager, TLS, login, and send operations without delivering email."""
+
     instances: list["RecordingSmtp"] = []
 
     def __init__(self, host: str, port: int, timeout: int) -> None:
@@ -35,6 +43,9 @@ class RecordingSmtp:
 
 
 def test_google_smtp_sender_uses_starttls_and_app_password(monkeypatch) -> None:
+    """Record SMTP operations and rendered mail to verify TLS/authentication without
+    contacting a mail server.
+    """
     RecordingSmtp.instances.clear()
     settings = SimpleNamespace(
         smtp_host="smtp.gmail.com",

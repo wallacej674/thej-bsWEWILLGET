@@ -1,3 +1,8 @@
+<#
+.SYNOPSIS
+Print the supported two-terminal development workflow. This compatibility entry point does not start servers; use dev-backend.ps1 and dev-frontend.ps1 for visible logs.
+#>
+
 $ErrorActionPreference = "Stop"
 
 Write-Host ""

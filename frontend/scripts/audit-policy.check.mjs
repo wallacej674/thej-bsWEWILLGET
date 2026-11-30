@@ -1,3 +1,9 @@
+/**
+ * Check that the dependency-audit exception applies only to the approved development
+ * advisory and its permitted dependency paths. Different advisories and affected
+ * production copies must still fail the policy.
+ */
+
 import assert from "node:assert/strict";
 import test from "node:test";
 

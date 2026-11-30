@@ -16,6 +16,9 @@ depends_on = None
 
 
 def upgrade() -> None:
+    """Apply this revision: fixed-window request counters for rate limiting (SEC-02)."""
+    # Persist fixed windows across workers; an in-memory counter would reset per
+    # process.
     op.create_table(
         "rate_limit_counters",
         # Keyed hash of the rule name and what it counts (an IP, email,
@@ -34,6 +37,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    """Reverse this revision; dependent data/schema may be removed."""
     op.drop_index(
         "ix_rate_limit_counters_window_start", table_name="rate_limit_counters"
     )

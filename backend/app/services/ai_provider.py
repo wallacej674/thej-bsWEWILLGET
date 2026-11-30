@@ -1,3 +1,7 @@
+"""Isolate resume-tailoring provider calls behind a protocol and an explicit unconfigured
+implementation. The OpenAI adapter bounds input/output, treats source text as data,
+requests structured output, and maps upstream failures."""
+
 import json
 from html import escape
 from math import ceil
@@ -11,6 +15,10 @@ from app.schemas.ai_analysis import ResumeTailorResult
 
 
 class ResumeTailorPrompt(Protocol):
+    """Define the input shape adapters need without depending on a specific service
+    dataclass.
+    """
+
     company_name: str
     job_title: str
     job_description: str
@@ -19,6 +27,8 @@ class ResumeTailorPrompt(Protocol):
 
 
 class AiProvider(Protocol):
+    """Let real or fake providers return suggestions and identify their saved name/model."""
+
     name: str
     model: str
 
@@ -27,10 +37,15 @@ class AiProvider(Protocol):
 
 
 class UnconfiguredAiProvider:
+    """Fail explicitly when tailoring is unavailable instead of inventing local
+    suggestions.
+    """
+
     name = "unconfigured"
     model = "none"
 
     def tailor_resume(self, _prompt: ResumeTailorPrompt) -> dict[str, Any]:
+        """Return a stable unavailable error before any paid upstream request can occur."""
         raise AppError(
             503,
             "ai_provider_unconfigured",
@@ -39,6 +54,8 @@ class UnconfiguredAiProvider:
 
 
 class OpenAiResumeTailorProvider:
+    """Translate one bounded untrusted prompt into schema-validated suggestions."""
+
     name = "openai"
 
     def __init__(
@@ -51,6 +68,7 @@ class OpenAiResumeTailorProvider:
         timeout_seconds: int,
         client: Any | None = None,
     ) -> None:
+        """Inject a client for tests; production uses no automatic SDK retries."""
         self.model = model
         self._max_input_tokens = max_input_tokens
         self._max_output_tokens = max_output_tokens
@@ -61,6 +79,9 @@ class OpenAiResumeTailorProvider:
             self._client = OpenAI(api_key=api_key, max_retries=0)
 
     def tailor_resume(self, prompt: ResumeTailorPrompt) -> dict[str, Any]:
+        """Bound input, make one structured-output request, and validate/marshal its
+        response.
+        """
         request_input = self._build_input(prompt)
         estimated_tokens = estimate_tokens(request_input)
         if estimated_tokens > self._max_input_tokens:
@@ -118,6 +139,9 @@ class OpenAiResumeTailorProvider:
             ) from error
 
     def _build_input(self, prompt: ResumeTailorPrompt) -> str:
+        """Escape delimiters and remove control characters so source blocks remain
+        untrusted data.
+        """
         fields = {
             "company": prompt.company_name,
             "job_title": prompt.job_title,
@@ -145,10 +169,14 @@ Always include caution notes about not claiming unsupported experience."""
 
 
 def estimate_tokens(text: str) -> int:
+    """Estimate input size with the existing character heuristic; this is not exact
+    tokenization.
+    """
     return ceil(len(text) / 4)
 
 
 def strict_resume_tailor_schema() -> dict[str, Any]:
+    """Require every known result property and forbid additional provider output keys."""
     schema = ResumeTailorResult.model_json_schema()
     properties = schema.get("properties")
     if isinstance(properties, dict):
@@ -158,6 +186,7 @@ def strict_resume_tailor_schema() -> dict[str, Any]:
 
 
 def extract_response_text(response: Any) -> str:
+    """Accept the SDK's convenience text or nested typed/dict content representations."""
     output_text = getattr(response, "output_text", None)
     if isinstance(output_text, str):
         return output_text

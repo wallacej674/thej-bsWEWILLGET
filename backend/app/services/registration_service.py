@@ -1,3 +1,7 @@
+"""Persist pending signup with hashed credentials/token, send or resend verification, and
+consume verification links idempotently. Verification creates a fallback owner
+workspace; workspace invitations still require explicit acceptance."""
+
 from __future__ import annotations
 
 import secrets
@@ -24,15 +28,19 @@ from app.services.signup_abuse import reserve_verification_delivery
 
 
 def _token_digest(token: str) -> str:
+    """Turn a transient verification bearer token into its database lookup verifier."""
     return sha256(token.encode("utf-8")).hexdigest()
 
 
 class RegistrationService:
+    """Keep generic signup responses separate from token-backed account creation."""
+
     def signup(
         self, session: Session, payload: SignupRequest, email_sender: EmailSender
     ) -> None:
         # Check the password first, for every request: checking only new
         # emails would reveal which addresses already have accounts.
+        """Persist pending verification before sending mail; keep existing live requests generic."""
         validate_password(payload.password)
         check_not_breached(payload.password)
         now = utc_now()
@@ -87,6 +95,7 @@ class RegistrationService:
             raise
 
     def resend(self, session: Session, email: str, email_sender: EmailSender) -> None:
+        """Rotate an eligible pending token subject to cooldown and delivery budget."""
         active_user = session.scalar(
             select(User).where(func.lower(User.email) == email)
         )
@@ -131,6 +140,7 @@ class RegistrationService:
             raise
 
     def verify(self, session: Session, token: str) -> None:
+        """Consume a valid link idempotently and create the user's fallback owner workspace."""
         now = utc_now()
         registration = session.scalar(
             select(PendingRegistration)
@@ -178,6 +188,8 @@ class RegistrationService:
                 role=MembershipRole.OWNER,
             )
         )
+        # Consume in the same commit as user/workspace creation so retries cannot
+        # duplicate that workflow.
         registration.consumed_at = now
         session.commit()
 

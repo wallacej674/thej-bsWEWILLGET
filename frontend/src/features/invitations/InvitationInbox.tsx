@@ -1,3 +1,9 @@
+/**
+ * Loads incoming workspace invitations and offers accept/decline actions. Notifies the
+ * parent after acceptance so available workspaces can refresh; it does not continuously
+ * poll.
+ */
+
 import { Check, Inbox, LoaderCircle, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -8,6 +14,10 @@ import {
 } from "../applications/api";
 import type { InvitationInboxItem } from "../applications/types";
 
+/**
+ * Load incoming invitations on mount and on opening the inbox. Acceptance refreshes the
+ * parent workspace list after the server admits the membership.
+ */
 export function InvitationInbox({
   client,
   onAccepted,
@@ -44,6 +54,8 @@ export function InvitationInbox({
       setItems((current) =>
         current.filter((item) => item.id !== invitation.id),
       );
+      // Membership is already committed on the server; refresh the shell list
+      // so the newly joined workspace becomes selectable without a full reload.
       await onAccepted();
       toast.success(`Joined ${invitation.workspace.name}.`);
     } catch (caught) {

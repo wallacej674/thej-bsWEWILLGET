@@ -1,3 +1,7 @@
+"""Build workspace-scoped application queries, duplicate lookups, deleted-bin queries,
+bounded dashboard aggregates, and paginated accountability rows. Business
+authorization stays in ApplicationService and route dependencies."""
+
 from datetime import date, timedelta
 from typing import Any
 from uuid import UUID
@@ -26,6 +30,13 @@ TEAM_ACCOUNTABILITY_SORTS = ("active", "this_week", "rejected", "last_applied", 
 
 
 class ApplicationRepository:
+    """Query application rows without deciding the caller's permission.
+
+    All workspace views take an explicit workspace UUID. Return rows plus counts
+    rather than committing here; ApplicationService owns authorization and transaction
+    completion.
+    """
+
     def summarize_totals(
         self,
         session: Session,
@@ -36,8 +47,8 @@ class ApplicationRepository:
     ) -> tuple[int, int, int, int]:
         """Return (total_active, current_week, recently_updated, deleted).
 
-        Constant cost regardless of member or application count: two aggregate
-        queries, no per-row materialization.
+        Uses two aggregate queries without materializing individual application
+        objects. Database work still depends on matching rows and available indexes.
         """
         edited = JobApplication.updated_at >= JobApplication.created_at + timedelta(
             seconds=1
@@ -75,6 +86,9 @@ class ApplicationRepository:
     def summarize_status_counts(
         self, session: Session, workspace_id: UUID
     ) -> dict[ApplicationStatus, int]:
+        """Return every status key, including zero-count statuses, for active workspace
+        rows.
+        """
         rows = session.execute(
             select(JobApplication.status, func.count(JobApplication.id))
             .where(
@@ -91,6 +105,9 @@ class ApplicationRepository:
     def summarize_work_arrangement_counts(
         self, session: Session, workspace_id: UUID
     ) -> dict[WorkArrangement, int]:
+        """Return a complete arrangement breakdown so charts do not lose empty
+        categories.
+        """
         rows = session.execute(
             select(JobApplication.work_arrangement, func.count(JobApplication.id))
             .where(
@@ -211,6 +228,9 @@ class ApplicationRepository:
         # Only active members are ranked — a removed member's historical
         # applications still count in workspace totals but drop off this list,
         # matching the team-accountability member universe.
+        """Rank active members by active application count with a deterministic tie-
+        break.
+        """
         total = func.count(JobApplication.id).label("active_total")
         statement = (
             select(User, total)
@@ -238,6 +258,7 @@ class ApplicationRepository:
     def list_recent_activity(
         self, session: Session, workspace_id: UUID, limit: int
     ) -> list[tuple[JobApplication, User]]:
+        """Return a bounded latest-update feed, not a separate persisted audit log."""
         statement = (
             select(JobApplication, User)
             .join(User, User.id == JobApplication.owner_id)
@@ -267,7 +288,7 @@ class ApplicationRepository:
         page_size: int,
         search: str | None = None,
     ) -> tuple[list[tuple[User, int, int, int, date | None, int | None]], int]:
-        """Per-owner accountability rows via a single GROUP BY (constant cost).
+        """Per-owner accountability rows via one grouped query with SQL pagination.
 
         The owner universe is the workspace's active members (membership drives
         visibility, so a removed member drops off even if their applications
@@ -275,6 +296,7 @@ class ApplicationRepository:
         sorting happen in SQL so the response is bounded regardless of member
         count. Each owner's weekly goal comes from that same active membership.
         """
+        # Start from memberships so members with zero applications still have a row.
         owner_ids = (
             select(WorkspaceMembership.user_id.label("user_id"))
             .where(
@@ -323,6 +345,8 @@ class ApplicationRepository:
             )
             .select_from(owner_ids)
             .join(User, User.id == owner_ids.c.user_id)
+            # Keep the join outer: an inner join would hide members who have not
+            # applied yet.
             .outerjoin(JobApplication, active_join)
             .outerjoin(WorkspaceMembership, goal_join)
             .group_by(User.id, WorkspaceMembership.weekly_goal)
@@ -346,6 +370,8 @@ class ApplicationRepository:
         else:
             column = sort_columns[sort]
             primary = asc(column) if order == "asc" else desc(column)
+            # Stable secondary keys prevent tied totals from moving unpredictably
+            # between pages.
             statement = statement.order_by(
                 primary.nulls_last(), User.display_name, User.id
             )
@@ -376,6 +402,7 @@ class ApplicationRepository:
         owner_id: UUID,
         normalized_url: str,
     ) -> JobApplication | None:
+        """Find an author's duplicate key, deliberately including soft-deleted records."""
         statement = select(JobApplication).where(
             JobApplication.workspace_id == workspace_id,
             JobApplication.owner_id == owner_id,
@@ -384,11 +411,15 @@ class ApplicationRepository:
         return session.scalar(statement)
 
     def add(self, session: Session, application: JobApplication) -> None:
+        """Stage an application in the caller's transaction without committing it."""
         session.add(application)
 
     def get_in_workspace(
         self, session: Session, workspace_id: UUID, application_id: UUID
     ) -> JobApplication | None:
+        """Look up an ID within one workspace; lifecycle/ownership checks happen
+        afterward.
+        """
         return session.scalar(
             select(JobApplication).where(
                 JobApplication.workspace_id == workspace_id,
@@ -404,11 +435,16 @@ class ApplicationRepository:
         page: int,
         page_size: int,
     ) -> tuple[list[tuple[JobApplication, User, User]], int]:
+        """Return a page of rows deleted by this user, with distinct author/deleter
+        profiles.
+        """
         filters = [
             JobApplication.workspace_id == workspace_id,
             JobApplication.deleted_at.is_not(None),
             JobApplication.deleted_by_user_id == user_id,
         ]
+        # The same users table plays two roles after moderation: author and deleting
+        # actor.
         owner = aliased(User)
         deleter = aliased(User)
         statement = (
@@ -433,6 +469,13 @@ class ApplicationRepository:
         application_ids: list[UUID] | None = None,
         eligible_user_id: UUID | None = None,
     ) -> list[JobApplication]:
+        """Select scoped trash rows; the service still authorizes every selected
+        deletion.
+
+        The optional eligible_user_id narrows bulk deletion to rows both authored and
+        deleted by that user. Explicit-ID selection leaves final authorization to the
+        service.
+        """
         filters = [
             JobApplication.workspace_id == workspace_id,
             JobApplication.deleted_at.is_not(None),
@@ -463,11 +506,16 @@ class ApplicationRepository:
         page: int,
         page_size: int,
     ) -> tuple[list[tuple[JobApplication, User]], int]:
+        """Apply filters, stable ordering, and pagination in SQL; return the matching
+        total.
+        """
         filters = [
             JobApplication.workspace_id == workspace_id,
             JobApplication.deleted_at.is_(None),
         ]
         if search:
+            # Escape SQL wildcard characters so a literal percent/underscore remains
+            # literal search text.
             filters.append(
                 or_(
                     JobApplication.company_name.icontains(search, autoescape=True),

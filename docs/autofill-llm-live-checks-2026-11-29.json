@@ -1,0 +1,313 @@
+{
+  "method": "Live protected fetch and configured LLM; no applications created",
+  "model": "gpt-5.4-mini",
+  "reports": [
+    {
+      "sample": "scale_ai",
+      "usage": {
+        "input_tokens": 6286,
+        "output_tokens": 1143
+      },
+      "url": "https://job-boards.greenhouse.io/scaleai/jobs/4713608005",
+      "seconds": 5.81,
+      "checks": {
+        "llm_result": true,
+        "qualifications_found": true,
+        "qualification_coverage": true,
+        "salary_amounts_and_currency": true,
+        "all_three_locations": true,
+        "preferred_qualifications": true,
+        "salary_geography": true
+      },
+      "description_characters": 3800,
+      "fields": {
+        "company_name": "Scale AI",
+        "job_title": "Staff Software Engineer, Full Stack - Gen AI",
+        "location": "New York, NY; San Francisco, CA; Seattle, WA",
+        "work_arrangement": null,
+        "employment_type": "full_time",
+        "salary_min": "252000",
+        "salary_max": "315000",
+        "salary_currency": "USD",
+        "salary_period": null
+      },
+      "source": "greenhouse",
+      "warnings": [
+        "Some inferred or conflicting details need manual review.",
+        "The salary amounts were found, but the pay period is not explicitly stated. Confirm a period before saving."
+      ],
+      "field_sources": {
+        "company_name": "llm",
+        "job_title": "llm",
+        "location": "llm",
+        "employment_type": "llm",
+        "salary_min": "llm",
+        "salary_max": "llm",
+        "salary_currency": "llm",
+        "job_description": "llm"
+      },
+      "salary_options": [],
+      "posting_details": {
+        "extraction_method": "llm",
+        "department": null,
+        "locations": [
+          "New York, NY",
+          "San Francisco, CA",
+          "Seattle, WA"
+        ],
+        "remote_eligibility": [],
+        "compensation_ranges": [
+          {
+            "label": "base salary range for this full-time position in the locations of San Francisco and New York",
+            "salary_min": "252000",
+            "salary_max": "315000",
+            "salary_currency": "USD",
+            "salary_period": null,
+            "compensation_type": "base",
+            "locations": [
+              "San Francisco and New York"
+            ],
+            "evidence": [
+              "$252,000 - $315,000 USD"
+            ]
+          }
+        ],
+        "qualifications": [
+          {
+            "text": "7+ years of full-time engineering experience, post-graduation, with a proven track record of operating as a Tech Lead, Architect, or Principal Engineer.",
+            "requirement": "preferred",
+            "category": "experience",
+            "evidence": [
+              "7+ years of full-time engineering experience, post-graduation, with a proven track record of operating as a Tech Lead, Architect, or Principal Engineer."
+            ]
+          },
+          {
+            "text": "Track record of shipping high-quality products and features at scale",
+            "requirement": "preferred",
+            "category": "experience",
+            "evidence": [
+              "Track record of shipping high-quality products and features at scale"
+            ]
+          },
+          {
+            "text": "Experience tinkering with or productizing LLMs, vector databases, and the other latest AI technologies",
+            "requirement": "preferred",
+            "category": "experience",
+            "evidence": [
+              "Experience tinkering with or productizing LLMs, vector databases, and the other latest AI technologies"
+            ]
+          },
+          {
+            "text": "Proficient in Javascript/Typescript, and SQL",
+            "requirement": "preferred",
+            "category": "skill",
+            "evidence": [
+              "Proficient in Javascript/Typescript, and SQL"
+            ]
+          },
+          {
+            "text": "Experience with Kubernetes",
+            "requirement": "preferred",
+            "category": "skill",
+            "evidence": [
+              "Experience with Kubernetes"
+            ]
+          },
+          {
+            "text": "Experience with major cloud providers (AWS, Azure, GCP)",
+            "requirement": "preferred",
+            "category": "skill",
+            "evidence": [
+              "Experience with major cloud providers (AWS, Azure, GCP)"
+            ]
+          }
+        ],
+        "responsibilities": [
+          "Deploy flexibly into critical, fast-moving product initiatives across the CB organization",
+          "Lead the architectural overhaul of our platform infrastructure, making it highly sustainable, robust, and optimized for deep integration with LLMs and foundation models.",
+          "Lead architecture decisions for scalability, reliability, and performance",
+          "Mentor and uplevel engineers across the team",
+          "Partner with product and leadership to shape roadmap and priorities",
+          "Own large, ambiguous problem spaces end-to-end",
+          "Work across backend, frontend, and ML systems"
+        ],
+        "review_items": [
+          "Some inferred or conflicting details need manual review.",
+          "The salary amounts were found, but the pay period is not explicitly stated. Confirm a period before saving."
+        ]
+      }
+    },
+    {
+      "sample": "affirm",
+      "usage": {
+        "input_tokens": 7031,
+        "output_tokens": 1682
+      },
+      "url": "https://job-boards.greenhouse.io/affirm/jobs/8017340003?gh_src=689c81d53us",
+      "seconds": 6.83,
+      "checks": {
+        "llm_result": true,
+        "qualifications_found": true,
+        "qualification_coverage": true,
+        "both_salary_bands": true,
+        "both_regional_scopes": true,
+        "remote_us": true,
+        "not_internship": true
+      },
+      "description_characters": 3190,
+      "fields": {
+        "company_name": "Affirm",
+        "job_title": "Software Engineer I, Fullstack (Search)",
+        "location": "United States",
+        "work_arrangement": "remote",
+        "employment_type": null,
+        "salary_min": null,
+        "salary_max": null,
+        "salary_currency": null,
+        "salary_period": null
+      },
+      "source": "greenhouse",
+      "warnings": [
+        "This posting lists multiple base salary ranges. Choose the range that matches your location.",
+        "The employment type needs manual entry.",
+        "Some inferred or conflicting details need manual review."
+      ],
+      "field_sources": {
+        "company_name": "llm",
+        "job_title": "llm",
+        "location": "llm",
+        "work_arrangement": "llm",
+        "job_description": "llm"
+      },
+      "salary_options": [
+        {
+          "label": "USA base pay range (CA, WA, NY, NJ, CT)",
+          "salary_min": "130000",
+          "salary_max": "180000",
+          "salary_currency": "USD",
+          "salary_period": "yearly"
+        },
+        {
+          "label": "USA base pay range (all other U.S. states)",
+          "salary_min": "115000",
+          "salary_max": "165000",
+          "salary_currency": "USD",
+          "salary_period": "yearly"
+        }
+      ],
+      "posting_details": {
+        "extraction_method": "llm",
+        "department": null,
+        "locations": [
+          "Remote US"
+        ],
+        "remote_eligibility": [
+          "United States"
+        ],
+        "compensation_ranges": [
+          {
+            "label": "USA base pay range (CA, WA, NY, NJ, CT)",
+            "salary_min": "130000",
+            "salary_max": "180000",
+            "salary_currency": "USD",
+            "salary_period": "yearly",
+            "compensation_type": "base",
+            "locations": [
+              "CA",
+              "WA",
+              "NY",
+              "NJ",
+              "CT"
+            ],
+            "evidence": [
+              "USA base pay range (CA, WA, NY, NJ, CT) per year: $130,000 - $180,000"
+            ]
+          },
+          {
+            "label": "USA base pay range (all other U.S. states)",
+            "salary_min": "115000",
+            "salary_max": "165000",
+            "salary_currency": "USD",
+            "salary_period": "yearly",
+            "compensation_type": "base",
+            "locations": [
+              "all other U.S. states"
+            ],
+            "evidence": [
+              "USA base pay range (all other U.S. states) per year: $115,000 - $165,000"
+            ]
+          }
+        ],
+        "qualifications": [
+          {
+            "text": "You have previous work or internship experience working with Javascript/Typescript.",
+            "requirement": "required",
+            "category": "experience",
+            "evidence": [
+              "You have previous work or internship experience working with Javascript/Typescript."
+            ]
+          },
+          {
+            "text": "You have previous work or internship experience designing, developing and launching backend systems at scale and are experienced using Python or Kotlin.",
+            "requirement": "required",
+            "category": "experience",
+            "evidence": [
+              "You have previous work or internship experience designing, developing and launching backend systems at scale and are experienced using Python or Kotlin."
+            ]
+          },
+          {
+            "text": "You have mastered taking a simple problem or business scenario into a solution that interacts with multiple software components, and executing on it by writing clear, easily understood, well tested and extensible code.",
+            "requirement": "required",
+            "category": "skill",
+            "evidence": [
+              "You have mastered taking a simple problem or business scenario into a solution that interacts with multiple software components, and executing on it by writing clear, easily understood, well tested and extensible code."
+            ]
+          },
+          {
+            "text": "You are comfortable navigating a large code base, debugging others' code, and providing feedback to other engineers through code reviews.",
+            "requirement": "required",
+            "category": "skill",
+            "evidence": [
+              "You are comfortable navigating a large code base, debugging others' code, and providing feedback to other engineers through code reviews."
+            ]
+          },
+          {
+            "text": "Your experience demonstrates that you take ownership of your growth, proactively seeking feedback from your team, your manager, and your stakeholders.",
+            "requirement": "required",
+            "category": "experience",
+            "evidence": [
+              "Your experience demonstrates that you take ownership of your growth, proactively seeking feedback from your team, your manager, and your stakeholders."
+            ]
+          },
+          {
+            "text": "You have strong verbal and written communication skills that support effective collaboration with our global engineering team.",
+            "requirement": "required",
+            "category": "skill",
+            "evidence": [
+              "You have strong verbal and written communication skills that support effective collaboration with our global engineering team."
+            ]
+          },
+          {
+            "text": "This position requires either equivalent practical experience or a Bachelor\u2019s degree in a related field.",
+            "requirement": "required",
+            "category": "education",
+            "evidence": [
+              "This position requires either equivalent practical experience or a Bachelor\u2019s degree in a related field."
+            ]
+          }
+        ],
+        "responsibilities": [
+          "With the support of your team, you will work on tasks that contribute to the team's projects and goals.",
+          "You will work collaboratively and proactively with your team and stakeholders, bringing them along for your work and helping to create visibility and dialog regarding the risks and trade-offs related to your work.",
+          "You will strike the right balance of speed and quality in your work, ensuring that we hit our business goals while protecting our systems from downtime.",
+          "You will contribute to a sense of community on your team by engaging in growth and development activities."
+        ],
+        "review_items": [
+          "This posting lists multiple base salary ranges. Choose the range that matches your location.",
+          "The employment type needs manual entry.",
+          "Some inferred or conflicting details need manual review."
+        ]
+      }
+    }
+  ]
+}

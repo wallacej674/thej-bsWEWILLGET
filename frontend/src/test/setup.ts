@@ -1,3 +1,9 @@
+/**
+ * Shared Vitest/jsdom setup. Adds DOM assertions, cleans rendered React trees between
+ * tests, and supplies scrolling/intersection behavior needed by animation components in a
+ * simulated browser.
+ */
+
 import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
 import { afterEach } from "vitest";

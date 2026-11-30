@@ -1,3 +1,9 @@
+/**
+ * Shared UI primitive: Radix range slider with track, filled range, and draggable thumbs.
+ * Feature code supplies business data and callbacks; see docs/codebase/frontend.md for the
+ * component layer.
+ */
+
 "use client";
 
 import * as React from "react";
@@ -5,6 +11,10 @@ import * as SliderPrimitive from "@radix-ui/react-slider";
 
 import { cn } from "./utils";
 
+/**
+ * Forward range state and limits to Radix, creating a thumb for each supplied value so
+ * range selections can have multiple handles.
+ */
 function Slider({
   className,
   defaultValue,

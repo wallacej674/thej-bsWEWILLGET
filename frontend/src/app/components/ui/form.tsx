@@ -1,3 +1,9 @@
+/**
+ * Shared UI primitive: React Hook Form field adapters that connect labels, descriptions,
+ * and validation messages by ID. Feature code supplies business data and callbacks; see
+ * docs/codebase/frontend.md for the component layer.
+ */
+
 "use client";
 
 import * as React from "react";
@@ -29,6 +35,10 @@ const FormFieldContext = React.createContext<FormFieldContextValue>(
   {} as FormFieldContextValue,
 );
 
+/**
+ * Provide the controlled field name alongside React Hook Form Controller so
+ * labels/messages can resolve its state.
+ */
 const FormField = <
   TFieldValues extends FieldValues = FieldValues,
   TName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>,
@@ -42,6 +52,10 @@ const FormField = <
   );
 };
 
+/**
+ * Combine the current field state with item-generated IDs. Compose under Form, FormField,
+ * and FormItem so labels and descriptions refer to the same control.
+ */
 const useFormField = () => {
   const fieldContext = React.useContext(FormFieldContext);
   const itemContext = React.useContext(FormItemContext);
@@ -73,6 +87,10 @@ const FormItemContext = React.createContext<FormItemContextValue>(
   {} as FormItemContextValue,
 );
 
+/**
+ * Allocate a unique ID shared by the field control, label, description, and error
+ * message.
+ */
 function FormItem({ className, ...props }: React.ComponentProps<"div">) {
   const id = React.useId();
 
@@ -104,6 +122,10 @@ function FormLabel({
   );
 }
 
+/**
+ * Apply shared IDs and aria-invalid/aria-describedby to the supplied control through
+ * Slot.
+ */
 function FormControl({ ...props }: React.ComponentProps<typeof Slot>) {
   const { error, formItemId, formDescriptionId, formMessageId } =
     useFormField();
@@ -136,6 +158,10 @@ function FormDescription({ className, ...props }: React.ComponentProps<"p">) {
   );
 }
 
+/**
+ * Prefer the field validation message over fallback children and omit the region when
+ * there is no message.
+ */
 function FormMessage({ className, ...props }: React.ComponentProps<"p">) {
   const { error, formMessageId } = useFormField();
   const body = error ? String(error?.message ?? "") : props.children;

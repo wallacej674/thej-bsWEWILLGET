@@ -1,3 +1,9 @@
+/**
+ * Shared UI primitive: Embla carousel context, slides, and previous/next controls with
+ * keyboard navigation. Feature code supplies business data and callbacks; see
+ * docs/codebase/frontend.md for the component layer.
+ */
+
 "use client";
 
 import * as React from "react";
@@ -32,6 +38,10 @@ type CarouselContextProps = {
 
 const CarouselContext = React.createContext<CarouselContextProps | null>(null);
 
+/**
+ * Read the nearest carousel context; navigation/content parts must be rendered beneath
+ * Carousel.
+ */
 function useCarousel() {
   const context = React.useContext(CarouselContext);
 
@@ -42,6 +52,10 @@ function useCarousel() {
   return context;
 }
 
+/**
+ * Initialize Embla and expose navigation/selection state through context. orientation
+ * selects its axis; setApi optionally exposes the instance to callers.
+ */
 function Carousel({
   orientation = "horizontal",
   opts,
@@ -132,6 +146,9 @@ function Carousel({
   );
 }
 
+/**
+ * Attach the Embla viewport ref and arrange slides along the context orientation.
+ */
 function CarouselContent({ className, ...props }: React.ComponentProps<"div">) {
   const { carouselRef, orientation } = useCarousel();
 
@@ -171,6 +188,10 @@ function CarouselItem({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
+/**
+ * Move the shared Embla instance backward and reflect whether backward scrolling is
+ * currently possible.
+ */
 function CarouselPrevious({
   className,
   variant = "outline",
@@ -201,6 +222,10 @@ function CarouselPrevious({
   );
 }
 
+/**
+ * Move the shared Embla instance forward and reflect whether forward scrolling is
+ * currently possible.
+ */
 function CarouselNext({
   className,
   variant = "outline",

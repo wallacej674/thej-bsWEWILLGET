@@ -31,6 +31,7 @@ jobs:
 
   dependencies:
     name: Review new dependencies
+    # Dependency review compares a PR base/head; push/manual events only scan secrets.
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10

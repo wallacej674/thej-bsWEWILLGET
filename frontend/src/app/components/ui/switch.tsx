@@ -1,3 +1,9 @@
+/**
+ * Shared UI primitive: Radix boolean switch with a sliding thumb and checked-state styles.
+ * Feature code supplies business data and callbacks; see docs/codebase/frontend.md for the
+ * component layer.
+ */
+
 "use client";
 
 import * as React from "react";
@@ -5,6 +11,10 @@ import * as SwitchPrimitive from "@radix-ui/react-switch";
 
 import { cn } from "./utils";
 
+/**
+ * Style the Radix boolean state and sliding thumb; callers choose controlled/default
+ * checked state and change handling.
+ */
 function Switch({
   className,
   ...props

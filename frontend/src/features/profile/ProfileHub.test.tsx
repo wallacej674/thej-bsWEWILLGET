@@ -1,3 +1,8 @@
+/**
+ * Check profile/workspace information, deleted-bin navigation, password validation,
+ * and appearance controls through the profile screen.
+ */
+
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -49,6 +54,10 @@ const deletedItem = {
   moderated: false,
 };
 
+/**
+ * Return fixed profile/workspace/bin responses for the endpoints the hub composes;
+ * unknown paths should not silently become successful data.
+ */
 function fakeClient() {
   return {
     get: vi.fn(async (path: string) => {
@@ -73,6 +82,10 @@ function fakeClient() {
   };
 }
 
+/**
+ * Mount a chosen profile URL with a password callback so legacy bin-link and
+ * account-control behavior can be exercised.
+ */
 function renderHub(entry = "/profile", changePassword = vi.fn(() => Promise.resolve())) {
   render(
     <MemoryRouter initialEntries={[entry]}>

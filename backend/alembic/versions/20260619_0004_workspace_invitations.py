@@ -16,6 +16,7 @@ depends_on = None
 
 
 def upgrade() -> None:
+    """Apply this revision: add workspace invitations."""
     op.create_table(
         "workspace_invitations",
         sa.Column("id", sa.Uuid(), nullable=False),
@@ -50,6 +51,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    """Reverse this revision; dependent data/schema may be removed."""
     op.drop_index(
         "ix_workspace_invitations_pending",
         table_name="workspace_invitations",

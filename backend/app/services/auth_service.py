@@ -1,3 +1,7 @@
+"""Implement password login, rotating refresh tokens, revocation, and password changes
+over server-side sessions. HTTP routes handle cookie transport and commit outcomes,
+including failed-login counters and refresh-reuse revocation."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -52,12 +56,16 @@ class CurrentPasswordInvalidError(Exception):
 
 @dataclass(frozen=True)
 class TokenPair:
+    """Carry issued secrets transiently between the service and HTTP cookie writer."""
+
     access_token: str
     refresh_token: str
 
 
 @dataclass(frozen=True)
 class AuthenticationResult(TokenPair):
+    """Pair issued tokens with the verified user/session and remembered-device status."""
+
     user: User
     session: AuthenticationSession
     # True when the browser already carried this account's device cookie.
@@ -65,14 +73,17 @@ class AuthenticationResult(TokenPair):
 
 
 def normalize_email(email: str) -> str:
+    """Use one stable account lookup key while preserving passwords exactly."""
     return email.strip().lower()
 
 
 def _digest_refresh_jti(jti: str) -> str:
+    """Store a token identifier verifier rather than its reusable cleartext value."""
     return sha256(jti.encode("utf-8")).hexdigest()
 
 
 def _token_payload(token: str) -> TokenPayload:
+    """Decode an internally issued token using the same AuthX signing/audience settings."""
     authx = get_authx()
     return TokenPayload.decode(
         token,
@@ -84,6 +95,7 @@ def _token_payload(token: str) -> TokenPayload:
 
 
 def _session_id(payload: TokenPayload) -> UUID:
+    """Require the signed sid claim that connects a JWT to revocable server state."""
     value = (payload.model_extra or {}).get("sid")
     if not isinstance(value, str):
         raise InvalidSessionError
@@ -94,6 +106,10 @@ def _session_id(payload: TokenPayload) -> UUID:
 
 
 class AuthenticationService:
+    """Mutate authentication state inside the caller's transaction; routes commit
+    outcomes.
+    """
+
     def login(
         self,
         session: Session,
@@ -170,6 +186,7 @@ class AuthenticationService:
         )
 
     def refresh(self, session: Session, payload: TokenPayload) -> TokenPair:
+        """Rotate a locked session's refresh identifier; the calling route commits the outcome."""
         authentication_session = self._load_refresh_session(session, payload)
         user = session.get(User, authentication_session.user_id)
         if user is None or not user.is_active:
@@ -191,6 +208,7 @@ class AuthenticationService:
         return TokenPair(access_token=access_token, refresh_token=refresh_token)
 
     def revoke_session(self, session: Session, payload: TokenPayload) -> None:
+        """Mark the token's own server-side session revoked without committing here."""
         try:
             user_id = UUID(payload.sub)
         except ValueError as error:
@@ -213,6 +231,7 @@ class AuthenticationService:
         current_password: str,
         new_password: str,
     ) -> None:
+        """Verify the current secret, enforce policy, replace its hash, and revoke sessions."""
         if user.password_hash is None:
             dummy_verify(current_password)
             raise CurrentPasswordInvalidError
@@ -239,6 +258,7 @@ class AuthenticationService:
         session.flush()
 
     def revoke_all_sessions(self, session: Session, user_id: UUID) -> None:
+        """Mark every unrevoked session for the given user revoked in the current transaction."""
         now = utc_now()
         active_sessions = session.scalars(
             select(AuthenticationSession).where(
@@ -252,6 +272,7 @@ class AuthenticationService:
     def _create_session(
         self, session: Session, user: User, now: datetime
     ) -> AuthenticationSession:
+        """Create a session UUID before issuing tokens that reference it in sid."""
         settings = get_settings()
         authentication_session = AuthenticationSession(
             user_id=user.id,
@@ -266,6 +287,9 @@ class AuthenticationService:
     def _issue_token_pair(
         self, user: User, authentication_session: AuthenticationSession
     ) -> tuple[str, str]:
+        """Issue both tokens for one session and replace its current refresh identifier
+        digest.
+        """
         authx = get_authx()
         claims = {"sid": str(authentication_session.id)}
         access_token = authx.create_access_token(
@@ -283,6 +307,9 @@ class AuthenticationService:
     def _load_refresh_session(
         self, session: Session, payload: TokenPayload
     ) -> AuthenticationSession:
+        """Lock and validate the refresh session; mismatched rotation state revokes the
+        session.
+        """
         now = utc_now()
         authentication_session = session.scalar(
             select(AuthenticationSession)

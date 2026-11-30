@@ -1,3 +1,7 @@
+"""Point Alembic at the migration connection when configured, falling back to the regular
+database URL. This keeps schema-owning maintenance credentials separate from API
+credentials."""
+
 from alembic.config import Config
 
 from app.core.settings import get_settings

@@ -15,6 +15,7 @@ depends_on = None
 
 
 def upgrade() -> None:
+    """Apply this revision: track verification email abuse across workers."""
     op.create_table(
         "verification_email_buckets",
         sa.Column("key", sa.String(64), primary_key=True),
@@ -27,4 +28,5 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    """Reverse this revision; dependent data/schema may be removed."""
     op.drop_table("verification_email_buckets")

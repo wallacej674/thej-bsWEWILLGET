@@ -1,3 +1,8 @@
+/**
+ * React/Tailwind build and test configuration. Resolves exported Figma assets, defines
+ * the source alias, keeps fonts as files, and configures Vitest with jsdom.
+ */
+
 import { defineConfig } from 'vitest/config'
 import path from 'path'
 import tailwindcss from '@tailwindcss/vite'

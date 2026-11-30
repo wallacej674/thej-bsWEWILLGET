@@ -1,3 +1,8 @@
+/**
+ * Check saved analysis, generation, prerequisite/provider errors, and the links
+ * offered when resume or job-description input is missing.
+ */
+
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -73,6 +78,10 @@ function fakeClient({
   };
 }
 
+/**
+ * Mount the real tailoring view for a chosen application/permission context using the
+ * injected endpoint simulator.
+ */
 function renderWorkspace(
   client: ReturnType<typeof fakeClient>,
   props: { application?: JobApplication; canEdit?: boolean } = {},

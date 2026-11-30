@@ -1,8 +1,13 @@
 """Create job applications table.
 
+
+
 Revision ID: 20260619_0002
+
 Revises: 20260619_0001
+
 Create Date: 2026-06-19
+
 """
 
 import sqlalchemy as sa
@@ -10,12 +15,21 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "20260619_0002"
+
 down_revision = "20260619_0001"
+
 branch_labels = None
+
 depends_on = None
 
 
 def upgrade() -> None:
+    """Apply this revision: create job applications table."""
+
+    # Create storage checks/URL uniqueness with the table so every writer obeys
+
+    # application invariants.
+
     op.create_table(
         "job_applications",
         sa.Column("id", sa.Uuid(), nullable=False),
@@ -91,16 +105,19 @@ def upgrade() -> None:
             name="uq_application_workspace_owner_normalized_url",
         ),
     )
+
     op.create_index(
         "ix_applications_active_workspace_date",
         "job_applications",
         ["workspace_id", "deleted_at", "application_date"],
     )
+
     op.create_index(
         "ix_applications_workspace_owner_deleted",
         "job_applications",
         ["workspace_id", "owner_id", "deleted_at"],
     )
+
     op.create_index(
         "ix_applications_workspace_status_deleted",
         "job_applications",
@@ -109,7 +126,12 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    """Reverse this revision; dependent data/schema may be removed."""
+
     op.drop_index("ix_applications_workspace_status_deleted", "job_applications")
+
     op.drop_index("ix_applications_workspace_owner_deleted", "job_applications")
+
     op.drop_index("ix_applications_active_workspace_date", "job_applications")
+
     op.drop_table("job_applications")

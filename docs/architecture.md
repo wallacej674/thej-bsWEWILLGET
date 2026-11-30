@@ -1,91 +1,107 @@
 # ApplyHuddle architecture
 
-## Current scope
+For the guided reading order and every file's role, start with
+[the codebase guide](codebase/README.md) and [file index](codebase/file-index.md).
+This page describes the current implementation; dated milestone specs and ADRs
+record the decisions made at the time they were written.
 
-Milestone 1, the FastAPI/PostgreSQL backend foundation, is complete. Milestone
-2 integrates a React/TypeScript/Vite browser client with the existing API.
-Milestone 3 remains Google OAuth. The application is still a local-development
-system with no production deployment or identity provider.
+## What runs where
 
-## System boundary
+ApplyHuddle is a shared job-application workspace. React and TypeScript render
+the browser application; FastAPI handles HTTP requests; SQLAlchemy reads and
+writes PostgreSQL. Alembic changes the database schema. SMTP delivers account
+verification and password-reset links. The backend's AI provider adapter supports
+resume tailoring; provider selection and limits come from server settings.
 
-The frontend runs on `http://localhost:5173` and calls the stateless backend at
-`http://localhost:8000`. The backend exposes versioned routes under `/api/v1`
-and health routes at `/health` and `/health/db`. PostgreSQL is the only
-supported database.
+```mermaid
+flowchart LR
+    Browser[React pages] --> Features[Typed feature API adapters]
+    Features --> Client[Cookie and CSRF HTTP client]
+    Client --> Routes[FastAPI routes and dependencies]
+    Routes --> Services[Business services]
+    Services --> Repositories[SQLAlchemy repositories or direct queries]
+    Repositories --> DB[(PostgreSQL with row security)]
+    Services --> Email[SMTP delivery]
+    Services --> AI[AI provider adapter]
+```
 
-Backend CORS configuration explicitly allows the Vite localhost and loopback
-origins. The frontend API base URL is supplied through `VITE_API_BASE_URL`;
-neither component depends on a development proxy.
+Development uses Vite on port 5173, FastAPI on port 8000, and the Compose
+PostgreSQL service on host port 5434. The default browser base URL is `/api`:
+Vite forwards those requests to FastAPI. Versioned endpoints live under
+`/api/v1`; health checks live at `/health` and `/health/db`.
+`frontend/vercel.json` contains hosting headers and rewrites, including the
+configured API destination and SPA fallback. A different deployment needs
+matching routing, cookie, origin, and server settings.
 
-## Backend layers
+## Follow one request
 
-| Layer | Responsibility |
-| --- | --- |
-| Routes | Parse HTTP input, call dependencies and services, select statuses, and return Pydantic schemas. |
-| Dependencies | Provide database sessions, resolve the development user, and enforce active workspace membership. |
-| Services | Enforce validation, ownership, duplicate, and lifecycle rules; control transactions. |
-| Repositories | Perform workspace-scoped SQLAlchemy queries and persistence without authorization decisions. |
-| Schemas/models | Define API contracts and PostgreSQL-backed data integrity. |
-| Core/DB | Hold settings, errors, utilities, session setup, migrations, and explicit development seed behavior. |
+1. `frontend/src/main.tsx` mounts `App`. `App.tsx` creates the router, API
+   client, authentication boundary, selected workspace, and page controllers.
+2. A feature adapter in `features/applications/api.ts` or `features/auth/authApi.ts`
+   builds the endpoint path and request payload.
+3. `api/client.ts` adds browser credentials, applicable CSRF headers, JSON or
+   multipart bodies, and query parameters. Eligible 401 failures share one
+   refresh operation and retry once. Backend error envelopes become `ApiError`.
+4. `backend/app/main.py` installs middleware, error handlers, and routes.
+   Dependencies resolve the database session, authenticated user, and workspace
+   access before the route delegates business work.
+5. Services enforce business rules and control mutation commits. Repositories
+   encapsulate much of the querying; some services query their own supporting
+   tables directly. Models describe stored rows; Pydantic schemas describe
+   accepted input and returned JSON.
+6. The page presents the response or maps error details to form/page feedback.
+   A TypeScript response type assists callers but does not itself validate JSON.
 
-Services remain the mutation authority. Every application query is scoped to a
-workspace, active lists exclude soft-deleted records, and deleted records are
-listed only for the requesting owner.
+## Identity, membership, and ownership
 
-## Frontend boundaries
+Normal authentication uses HTTP-only access and rotating refresh cookies,
+CSRF proofs, and server-side session records. The browser never reads JWTs.
+`AuthProvider` distinguishes session initialization, authenticated,
+unauthenticated, and recoverable-error states. Stale restoration results are
+ignored after a newer attempt or logout.
 
-The frontend has a generic typed API client, feature API functions and response
-types, a development identity store, React Router page composition, and
-presentation components. `VITE_JONATHAN_USER_ID` and
-`VITE_KAREEM_USER_ID` populate the identity gate. The selected UUID is stored
-in local storage and read by the API client for the `X-User-Id` header.
+Signup holds a pending registration until email verification. Verification
+creates the user and requested workspace with an owner membership. Invitations
+are handled separately through the invitation inbox. Password reset uses emailed
+one-time tokens. Session and password controls can revoke existing access.
 
-The API client:
+A workspace membership grants visibility to active workspace applications.
+Application ownership grants editing. Application owners and workspace
+owners/admins can soft-delete. Deleted-bin listing, restoration, and permanent
+deletion are tied to the person who deleted the application. These checks are
+implemented in backend services, with PostgreSQL row security as another
+boundary when using the restricted runtime database role. UI controls provide
+feedback but do not grant authority.
 
-- normalizes `VITE_API_BASE_URL` and appends `/api/v1`;
-- serializes request bodies and query parameters;
-- sends the selected development identity;
-- handles JSON and 204 responses;
-- preserves backend `{ "error": { "code", "message", "details" } }`
-  failures as typed `ApiError` instances; and
-- reports unreachable-backend and unexpected-response failures consistently.
+The optional seeded-identity adapter requires explicit frontend and backend
+development settings. It is separate from normal sign-in. Workspace selection
+and administration, invitations, weekly goals, team statistics, resume upload,
+resume tailoring, account data controls, and the deleted bin are implemented.
 
-Feature functions expose typed operations for session discovery, workspaces,
-application summaries, listing, creation, detail, update, deletion, deleted
-listing, and restoration.
+## Frontend organization
 
-## Routing and authorization
+`app/App.tsx` still contains several page controllers and form helpers, making
+it larger than a router-only module. `features/` holds feature views, hooks,
+API adapters, and pure calculations. `app/components/ui/` contains shared
+presentation primitives; their presence does not mean every primitive is used.
+`styles/index.css` loads fonts, Tailwind, and theme tokens. The pre-paint theme
+script and React theme store share a saved preference.
 
-Browser routes cover `/`, `/applications`, `/applications/new`,
-`/applications/:applicationId`, `/applications/:applicationId/edit`,
-`/deleted`, `/workspace`, `/profile`, and a not-found route.
+Job-posting autofill returns suggestions for review. The form tracks manual
+edits separately from suggested values, preserves deliberate clearing, and
+ignores outdated responses after URL/workspace changes. Saving remains a
+separate action. Read the current autofill service alongside its tests for
+fetching, extraction, and supported page behavior.
 
-The UI compares the backend-returned application owner with the current user to
-show edit/delete controls and to guard edit pages. This is a usability layer,
-not the security boundary. The backend independently enforces active membership
-for visibility and immutable application ownership for create/update/delete/
-restore. A workspace role never grants permission to mutate another user's
-application.
+## Data, startup, and validation
 
-## Validation and errors
+Migrations change schema; explicit seed commands create development data.
+API startup does not seed users or applications. Runtime database credentials
+and migration credentials have different privileges; follow the root README
+for provisioning and maintenance commands.
 
-Backend Pydantic schemas and service rules are canonical. The frontend maps
-structured validation details to field messages when possible, handles known
-duplicate/deleted-record errors in the form, and displays page or toast errors
-for access, network, and unexpected failures. Client-side owner checks improve
-feedback but cannot replace backend enforcement.
-
-## Data and startup
-
-Alembic migrations contain schema only. The explicit, idempotent seed command
-creates or updates Jonathan, Kareem, their shared workspace, memberships, and
-optional sample applications. Startup never seeds data. See
-[frontend-backend-integration.md](frontend-backend-integration.md) for the
-exact local sequence.
-
-## Quality gates
-
-Backend CI uses locked `uv` dependencies, Ruff, MyPy, Alembic, Pytest, and
-PostgreSQL. Frontend CI uses Node.js 22, `npm ci`, ESLint, TypeScript, Vitest,
-and a Vite production build, filtered to frontend and workflow changes.
+Frontend checks are ESLint, TypeScript, Vitest, audit-policy tests, and the
+Vite build. Backend checks are Ruff, MyPy, migration checks, and Pytest against
+the isolated PostgreSQL test service. CI definitions live in `.github/workflows`.
+See [the integration guide](frontend-backend-integration.md) for local setup
+and a current manual smoke checklist.

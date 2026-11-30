@@ -1,3 +1,9 @@
+/**
+ * Pure wall display and permission helpers: compact salary formatting, relative dates,
+ * filter counts, and newest-tile rules. UI edit/delete checks mirror expected permissions;
+ * backend authorization is authoritative.
+ */
+
 import { daysSince } from "../../dashboard/dashboardModel";
 import type { ApplicationFilters, EmploymentType, JobApplication, SortField } from "../types";
 
@@ -57,6 +63,20 @@ export function sentAgo(applicationDate: string, now: Date = new Date()): string
   return `${days} days ago`;
 }
 
+const APPLIED_ON = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+});
+
+/**
+ * "Nov 9, 2026" for a date-only application date. Parsed at local noon so a UTC
+ * conversion cannot show the previous day.
+ */
+export function appliedOn(applicationDate: string): string {
+  return APPLIED_ON.format(new Date(`${applicationDate}T12:00:00`));
+}
+
 /** Only the member who logged an application can edit it. */
 export function canEditApplication(application: JobApplication, userId: string): boolean {
   return application.owner.id === userId;
@@ -78,6 +98,10 @@ export function featuresNewest(
   return filters.page === 1 && filters.sortBy === "application_date" && filters.sortOrder === "desc";
 }
 
+/**
+ * Count only filters that narrow the result set; sorting and pagination are navigation
+ * choices rather than active-filter badges.
+ */
 export function activeFilterCount(filters: ApplicationFilters): number {
   return [
     filters.search,

@@ -1,3 +1,9 @@
+/**
+ * Shared UI primitive: Expandable sections built on Radix, with shared trigger and content
+ * styling. Feature code supplies business data and callbacks; see
+ * docs/codebase/frontend.md for the component layer.
+ */
+
 "use client";
 
 import * as React from "react";
@@ -6,6 +12,10 @@ import { ChevronDownIcon } from "lucide-react";
 
 import { cn } from "./utils";
 
+/**
+ * Delegate single/multiple expansion state and keyboard behavior to Radix; compose items
+ * beneath this root.
+ */
 function Accordion({
   ...props
 }: React.ComponentProps<typeof AccordionPrimitive.Root>) {
@@ -25,6 +35,10 @@ function AccordionItem({
   );
 }
 
+/**
+ * Keep the header/trigger relationship and expansion chevron together; Radix owns
+ * open-state and keyboard semantics.
+ */
 function AccordionTrigger({
   className,
   children,
@@ -47,6 +61,10 @@ function AccordionTrigger({
   );
 }
 
+/**
+ * Animate the Radix-measured content height while keeping caller children in the padded
+ * inner surface.
+ */
 function AccordionContent({
   className,
   children,

@@ -10,6 +10,9 @@ import { EASE_OUT } from "../dashboard/dashboardStyles";
 import { avatarColor, initials } from "../members/avatar";
 import { crew } from "./landingData";
 
+/**
+ * Render the shared brand image at the caller-requested size.
+ */
 export function Logo({ size = 32 }: { size?: number }) {
   return (
     <span
@@ -40,6 +43,10 @@ function SectionLink({ id, children }: { id: string; children: ReactNode }) {
   );
 }
 
+/**
+ * Apply a scrolled navigation appearance and expose section navigation, appearance
+ * choice, and account links.
+ */
 export function LandingNav() {
   const { scrollY } = useScroll();
   const reduce = useReducedMotion();
@@ -89,6 +96,10 @@ export function LandingNav() {
   );
 }
 
+/**
+ * Provide the common signup and sign-in destinations with caller-controlled
+ * labels/alignment.
+ */
 export function CtaButtons({
   primary = "Start your crew",
   secondary = "Sign in",
@@ -117,6 +128,9 @@ export function CtaButtons({
   );
 }
 
+/**
+ * Render the public-page brand/footer navigation without fetching account state.
+ */
 export function LandingFooter() {
   return (
     <footer className="border-t border-border">
@@ -134,6 +148,9 @@ export function LandingFooter() {
   );
 }
 
+/**
+ * Resolve a sample crew ID into a decorative initials avatar using the shared palette.
+ */
 export function Avatar({
   id,
   size = 32,
@@ -162,6 +179,9 @@ export function Avatar({
   );
 }
 
+/**
+ * Overlap the requested sample member avatars in a stable order.
+ */
 export function AvatarStack({ ids, size = 30 }: { ids: string[]; size?: number }) {
   return (
     <span className="flex -space-x-2">
@@ -219,6 +239,10 @@ export function GoalRing({
   );
 }
 
+/**
+ * Render the decorative streak icon with the caller-requested sizing and presentation
+ * classes.
+ */
 export function StreakFlame({ size = 16, className = "" }: { size?: number; className?: string }) {
   return (
     <Flame

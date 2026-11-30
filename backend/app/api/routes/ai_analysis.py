@@ -1,3 +1,7 @@
+"""Expose retrieval and generation of personal resume-tailoring analysis for a visible
+workspace application. Membership and provider dependencies are resolved before
+AiAnalysisService runs."""
+
 from uuid import UUID
 
 from fastapi import APIRouter
@@ -23,6 +27,9 @@ def get_resume_tailor_analysis(
     _membership: WorkspaceAccess,
     session: DatabaseSession,
 ) -> ResumeTailorAnalysisResponse:
+    """Fetch the requesting user's saved analysis after current workspace membership
+    resolves.
+    """
     return analysis_service.get_resume_tailor_analysis(
         session, workspace_id, application_id, current_user
     )
@@ -37,6 +44,9 @@ def generate_resume_tailor_analysis(
     session: DatabaseSession,
     provider: AiProviderDependency,
 ) -> ResumeTailorAnalysisResponse:
+    """Generate personal analysis using an injected provider and server-controlled
+    application scope.
+    """
     return analysis_service.generate_resume_tailor_analysis(
         session, workspace_id, application_id, current_user, provider
     )

@@ -1,3 +1,9 @@
+"""Exercise structured provider requests, prompt escaping, input bounds, invalid
+responses, and upstream error mapping.
+
+Read the test names as behavioral examples; shared database and API fixtures live in
+tests/conftest.py."""
+
 import json
 
 import pytest
@@ -12,6 +18,8 @@ from app.services.ai_provider import (
 
 
 class FakeResponses:
+    """Capture SDK request arguments and return controlled text or an injected error."""
+
     def __init__(self, output_text: str | None = None, error: Exception | None = None):
         self.output_text = output_text
         self.error = error
@@ -25,11 +33,18 @@ class FakeResponses:
 
 
 class FakeClient:
+    """Expose the same responses attribute the adapter uses without authenticating
+    externally.
+    """
+
     def __init__(self, responses: FakeResponses):
         self.responses = responses
 
 
 def prompt(**overrides: object) -> ResumeTailorPrompt:
+    """Use minimal private resume/posting data that satisfies the provider input
+    protocol.
+    """
     values = {
         "company_name": "Wellfit",
         "job_title": "Associate AI Engineer",
@@ -42,6 +57,9 @@ def prompt(**overrides: object) -> ResumeTailorPrompt:
 
 
 def valid_result() -> dict[str, object]:
+    """Supply one schema-valid result so each test can vary one transport/output
+    property.
+    """
     return {
         "match_score": 82,
         "matched_keywords": ["Python", "FastAPI"],
@@ -55,6 +73,7 @@ def valid_result() -> dict[str, object]:
 
 
 def provider(responses: FakeResponses, max_input_tokens: int = 30_000):
+    """Inject the fake client with explicit bounds rather than using deployment settings."""
     return OpenAiResumeTailorProvider(
         api_key="test-key",
         model="gpt-5.4-nano",
@@ -66,6 +85,9 @@ def provider(responses: FakeResponses, max_input_tokens: int = 30_000):
 
 
 def test_openai_provider_requests_structured_resume_tailor_output() -> None:
+    """Inspect structured-output schema, storage flag, model, bounds, and prompt rules
+    through the fake SDK request.
+    """
     responses = FakeResponses(json.dumps(valid_result()))
 
     result = provider(responses).tailor_resume(prompt())

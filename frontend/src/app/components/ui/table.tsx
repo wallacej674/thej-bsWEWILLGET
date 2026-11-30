@@ -1,9 +1,19 @@
+/**
+ * Shared UI primitive: Native HTML table parts inside a horizontally scrollable wrapper.
+ * Feature code supplies business data and callbacks; see docs/codebase/frontend.md for the
+ * component layer.
+ */
+
 "use client";
 
 import * as React from "react";
 
 import { cn } from "./utils";
 
+/**
+ * Keep native table semantics inside a horizontal overflow wrapper; row data and sorting
+ * remain caller-owned.
+ */
 function Table({ className, ...props }: React.ComponentProps<"table">) {
   return (
     <div
@@ -65,6 +75,9 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
   );
 }
 
+/**
+ * Render a header cell with shared spacing and checkbox alignment.
+ */
 function TableHead({ className, ...props }: React.ComponentProps<"th">) {
   return (
     <th
@@ -91,6 +104,9 @@ function TableCell({ className, ...props }: React.ComponentProps<"td">) {
   );
 }
 
+/**
+ * Provide a native table caption for the caller description.
+ */
 function TableCaption({
   className,
   ...props

@@ -1,3 +1,9 @@
+/**
+ * Shared light/dark CSS tokens, base styles, and ambient animations. The dark class comes
+ * from themeStore or the pre-paint theme script; components consume these tokens through
+ * Tailwind and CSS variables.
+ */
+
 @custom-variant dark (&:is(.dark *));
 
 @keyframes auth-enter {
@@ -50,7 +56,8 @@
  * Business palette. Light is the default: white cards on a cool light-grey
  * page with a corporate-blue accent. `.dark` (set on <html> by the theme
  * toggle) switches to near-black surfaces with the same blue accent.
- * Components read only these tokens; nothing hard-codes a hex colour.
+ * Shared surfaces/text consume these tokens; feature visualizations may also
+ * define explicit palette colors.
  */
 :root {
   --font-size: 16px;
@@ -112,6 +119,7 @@
   color-scheme: light;
 }
 
+/* Override the same token names so existing component classes follow the mode. */
 .dark {
   --background: #09090b;
   --foreground: #f4f4f5;
@@ -166,6 +174,7 @@
   color-scheme: dark;
 }
 
+/* Bridge CSS custom properties into Tailwind v4 utility names such as bg-card. */
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);

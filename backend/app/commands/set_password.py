@@ -1,3 +1,7 @@
+"""Interactively assign a local password to an existing user without exposing it in
+command-line arguments. AuthenticationService also revokes sessions and clears login
+throttling."""
+
 from __future__ import annotations
 
 import argparse
@@ -12,6 +16,9 @@ from app.services.auth_service import AuthenticationService, normalize_email
 
 
 def parse_args() -> argparse.Namespace:
+    """Accept an existing account identifier; passwords are prompted rather than command-
+    line arguments.
+    """
     parser = argparse.ArgumentParser(
         description="Set a local password for an existing ApplyHuddle user."
     )
@@ -20,6 +27,9 @@ def parse_args() -> argparse.Namespace:
 
 
 def main() -> None:
+    """Prompt securely, locate the existing user, assign a hash, revoke sessions, and
+    commit.
+    """
     args = parse_args()
     password = getpass.getpass("New password: ")
     confirmation = getpass.getpass("Confirm new password: ")

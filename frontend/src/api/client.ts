@@ -1,3 +1,9 @@
+/**
+ * Shared HTTP transport used by feature API adapters. Builds versioned URLs, sends cookies
+ * and CSRF proofs, preserves backend error details, and shares one refresh attempt across
+ * concurrent 401 responses. It does not store JWTs in JavaScript.
+ */
+
 export interface ApiErrorEnvelope {
   error: {
     code: string;
@@ -6,6 +12,10 @@ export interface ApiErrorEnvelope {
   };
 }
 
+/**
+ * Preserve HTTP status and domain code separately so pages can distinguish validation,
+ * authentication, and connectivity failures.
+ */
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
@@ -20,12 +30,20 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * Names and reader for a readable CSRF proof cookie; it is separate from the HTTP-only
+ * authentication token.
+ */
 interface CsrfConfig {
   cookieName: string;
   headerName: string;
   readCookie: (name: string) => string | null;
 }
 
+/**
+ * Client construction dependencies. fetcher and cookie/identity readers can be injected
+ * by tests without changing request behavior.
+ */
 interface ApiClientOptions {
   baseUrl: string;
   developmentIdentity?: {
@@ -37,6 +55,10 @@ interface ApiClientOptions {
   fetcher?: typeof fetch;
 }
 
+/**
+ * Per-request payload/query and recovery controls. FormData passes through unchanged so
+ * the browser chooses its multipart boundary.
+ */
 interface RequestOptions {
   body?: unknown;
   query?: Record<string, string | number | undefined | null>;
@@ -46,6 +68,7 @@ interface RequestOptions {
 
 type RequestBehavior = Pick<RequestOptions, "includeCsrf" | "retryOnUnauthorized">;
 
+/** Accept a server origin or the same-origin /api base; add the version once. */
 function buildUrl(
   baseUrl: string,
   path: string,
@@ -70,6 +93,10 @@ function buildUrl(
     : url.toString();
 }
 
+/**
+ * Recognize the backend error shape before accessing it. Unknown/non-JSON responses use
+ * the generic failure path instead of trusting their fields.
+ */
 function isErrorEnvelope(value: unknown): value is ApiErrorEnvelope {
   if (typeof value !== "object" || value === null || !("error" in value)) {
     return false;
@@ -85,6 +112,7 @@ function isErrorEnvelope(value: unknown): value is ApiErrorEnvelope {
   );
 }
 
+/** Build an isolated client; refresh coordination is shared within this instance. */
 export function createApiClient({
   baseUrl,
   developmentIdentity,
@@ -95,6 +123,7 @@ export function createApiClient({
   let refreshInFlight: Promise<void> | null = null;
   let authenticationFailureHandler: ((error: ApiError) => void) | undefined;
 
+  // One HTTP attempt. Recovery belongs to request() so retries cannot recurse.
   async function execute<T>(
     method: string,
     path: string,
@@ -188,6 +217,8 @@ export function createApiClient({
     ].includes(path);
   }
 
+  // Refresh rotates a cookie-backed credential. Sharing the pending promise
+  // avoids concurrent requests racing to rotate the same refresh token.
   async function refresh(): Promise<void> {
     if (!refreshInFlight) {
       refreshInFlight = execute<void>("POST", "/auth/refresh").finally(() => {
@@ -222,6 +253,7 @@ export function createApiClient({
         throw error;
       }
 
+      // Retry directly once: another 401 must reach the caller, not refresh again.
       return execute<T>(method, path, options);
     }
   }

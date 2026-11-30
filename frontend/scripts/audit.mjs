@@ -1,3 +1,6 @@
+/**
+ * Runs npm audit as a subprocess, reads the committed lockfile, and applies audit-policy.mjs. Keeps the full audit report visible and fails closed on malformed output or unaccepted high/critical findings.
+ */
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import process from "node:process";
@@ -10,6 +13,8 @@ try {
     [process.env.npm_execpath, "audit", "--json"],
     { encoding: "utf8", maxBuffer: 10 * 1024 * 1024 },
   );
+  // npm audit uses status 1 for reported vulnerabilities, which still produces
+  // a report to evaluate. Other statuses/signals are execution failures.
   if (result.error || result.signal || ![0, 1].includes(result.status)) {
     throw result.error ?? new Error(result.stderr || "npm audit could not run.");
   }

@@ -23,6 +23,9 @@ from app.models.workspace import Workspace
 
 
 def _get_or_create_user(session: Session, email: str, display_name: str) -> User:
+    """Reuse the configured email identity so rerunning the development seed is
+    idempotent.
+    """
     normalized_email = email.strip().lower()
     user = session.scalar(select(User).where(User.email == normalized_email))
     if user is None:
@@ -42,6 +45,7 @@ LEGACY_WORKSPACE_NAME = "ApplyTogether"
 
 
 def _get_or_create_workspace(session: Session) -> Workspace:
+    """Reuse the current or legacy-named demonstration workspace before creating another."""
     workspace = session.scalar(
         select(Workspace).where(Workspace.name == WORKSPACE_NAME)
     )
@@ -59,6 +63,9 @@ def _get_or_create_workspace(session: Session) -> Workspace:
 
 
 def _ensure_owner(session: Session, workspace: Workspace, user: User) -> None:
+    """Ensure the demonstration identity has an active owner membership instead of
+    duplicating it.
+    """
     membership = session.scalar(
         select(WorkspaceMembership).where(
             WorkspaceMembership.workspace_id == workspace.id,
@@ -81,6 +88,9 @@ def _ensure_owner(session: Session, workspace: Workspace, user: User) -> None:
 def _ensure_sample_application(
     session: Session, workspace: Workspace, owner: User
 ) -> None:
+    """Reuse a sample posting's normalized identity so repeat seeds do not add
+    duplicates.
+    """
     url = f"https://jobs.example.test/{owner.display_name.lower()}-sample"
     normalized_url = normalize_job_posting_url(url)
     existing = session.scalar(
@@ -109,6 +119,7 @@ def _ensure_sample_application(
 
 
 def seed(with_sample_applications: bool = False) -> tuple[UUID, UUID, UUID]:
+    """Create/update demonstration rows in an explicit development/test transaction."""
     settings = get_settings()
     if settings.environment not in {"development", "test"}:
         raise RuntimeError("The seed command is only permitted in development or test.")
@@ -130,6 +141,9 @@ def seed(with_sample_applications: bool = False) -> tuple[UUID, UUID, UUID]:
 
 
 def main() -> None:
+    """Parse the explicit seed option, commit development rows, and print the resulting
+    identity UUIDs.
+    """
     parser = argparse.ArgumentParser(
         description="Seed the ApplyHuddle development data."
     )

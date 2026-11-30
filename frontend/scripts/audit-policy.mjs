@@ -1,3 +1,6 @@
+/**
+ * Pure dependency-audit acceptance policy. Follows transitive advisory causes, rejects unknown report shapes and severities, and permits only the documented advisory exception when every affected installed copy is development-only.
+ */
 const approvedAdvisory = "https://github.com/advisories/GHSA-fc5q-39xc-vjpf";
 const blockingSeverities = new Set(["high", "critical"]);
 const nonBlockingSeverities = new Set(["info", "low", "moderate"]);
@@ -24,6 +27,8 @@ export function auditFailures(report, lockfile) {
     }
   }
 
+  // Audit causes may point to another package. Follow every cause, carrying
+  // the current path to reject cycles rather than accepting incomplete evidence.
   function accepted(name, ancestors = new Set()) {
     const vulnerability = report.vulnerabilities[name];
     if (
@@ -36,6 +41,8 @@ export function auditFailures(report, lockfile) {
     }
 
     const visited = new Set([...ancestors, name]);
+    // Every contributing cause must be nonblocking or explicitly covered; one
+    // allowed advisory must not hide a second, unapproved high-severity cause.
     return vulnerability.via.every((cause) => {
       if (typeof cause === "string") return accepted(cause, visited);
       if (!cause || !cause.severity) return false;

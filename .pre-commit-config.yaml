@@ -1,8 +1,10 @@
+# Optional local Python hooks. These may edit files; CI runs lint/format checks.
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.11.7
     hooks:
       - id: ruff
+        # A fix still fails this hook so the contributor can review/restage changes.
         args: [--fix, --exit-non-zero-on-fix]
         files: ^backend/
       - id: ruff-format

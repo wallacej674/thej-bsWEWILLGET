@@ -38,6 +38,7 @@ RLS_FUNCTIONS = (
 
 
 def _role_exists(connection: Connection, role: str) -> bool:
+    """Check PostgreSQL role presence before idempotent provisioning."""
     return (
         connection.execute(
             text("SELECT 1 FROM pg_roles WHERE rolname = :role"), {"role": role}
@@ -47,6 +48,7 @@ def _role_exists(connection: Connection, role: str) -> bool:
 
 
 def _run(connection: Connection, statement: sql.Composable) -> None:
+    """Execute psycopg-composed SQL with safely quoted identifiers and literals."""
     raw = connection.connection.dbapi_connection
     connection.exec_driver_sql(statement.as_string(raw))  # type: ignore[arg-type]
 
@@ -141,6 +143,9 @@ def apply_roles(
 
 
 def main() -> None:
+    """Load provisioning credentials from environment and invoke the administrative role
+    setup.
+    """
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--migrator", default=DEFAULT_MIGRATOR)
     parser.add_argument("--app-role", default=DEFAULT_APP)

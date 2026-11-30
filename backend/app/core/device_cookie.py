@@ -39,6 +39,7 @@ def keyed_digest(purpose: str, value: str) -> str:
 
 
 def _signature(user_id: UUID, device_id: str) -> str:
+    """Authenticate the account/device pair with a purpose-derived key."""
     mac = hmac.new(
         _key("device-cookie"), f"{user_id}:{device_id}".encode(), hashlib.sha256
     ).digest()
@@ -47,11 +48,18 @@ def _signature(user_id: UUID, device_id: str) -> str:
 
 @dataclass(frozen=True)
 class DeviceClaim:
+    """Identify a previously successful browser/account pair for throttle-source
+    selection only.
+    """
+
     user_id: UUID
     device_id: str
 
 
 def issue_device_cookie(user_id: UUID) -> str:
+    """Generate a fresh random device ID and sign it; this value does not grant account
+    access.
+    """
     device_id = secrets.token_urlsafe(16)
     return f"{user_id}.{device_id}.{_signature(user_id, device_id)}"
 

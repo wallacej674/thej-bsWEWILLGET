@@ -1,3 +1,11 @@
+/**
+ * Application composition and page orchestration. App installs the router and toast host;
+ * SecureIntegratedApp builds the cookie-aware client; AuthenticatedApp restores identity
+ * and selects a workspace; AppShell hosts the signed-in routes. Dashboard, list, detail,
+ * form, and workspace page controllers also live here. Feature folders contain their
+ * reusable views and pure rules.
+ */
+
 import {
   AlertCircle,
   ArrowLeft,
@@ -50,6 +58,7 @@ import { DarkSelect } from "./components/DarkSelect";
 import { SignedOutRoutes } from "./SignedOutRoutes";import { ThemeToggle } from "./theme/ThemeToggle";
 import { useTheme } from "./theme/themeStore";
 import { CompanyWall } from "../features/applications/wall/CompanyWall";
+import { JobPostingCompensation, JobPostingReview } from "../features/applications/JobPostingReview";
 import { ProfileHub } from "../features/profile/ProfileHub";
 import {
   applicationsApi,
@@ -70,6 +79,8 @@ import type {
   EmploymentType,
   JobApplication,
   JobPostingAutofillFields,
+  JobPostingSalaryOption,
+  JobPostingDetails,
   PaginatedApplications,
   SalaryPeriod,
   SortField,
@@ -170,6 +181,10 @@ const defaultFilters: ApplicationFilters = {
   pageSize: 10,
 };
 
+/**
+ * Format date-only values at local noon so a UTC conversion cannot move the displayed
+ * application date to the previous day.
+ */
 function formatDate(value: string): string {
   const date = new Date(value.includes("T") ? value : `${value}T12:00:00`);
   return new Intl.DateTimeFormat("en-US", {
@@ -179,6 +194,10 @@ function formatDate(value: string): string {
   }).format(date);
 }
 
+/**
+ * Render the saved decimal salary bounds as currency and append the saved pay period when
+ * present. Missing bounds produce the explicit empty-state label.
+ */
 function formatSalary(application: JobApplication): string {
   if (!application.salary_min && !application.salary_max) return "Not provided";
   const currency = application.salary_currency ?? "USD";
@@ -196,6 +215,10 @@ function formatSalary(application: JobApplication): string {
     : range;
 }
 
+/**
+ * Render initials with a deterministic member color; the same ID keeps the same color
+ * across the shell and dashboard.
+ */
 function Avatar({
   id,
   name,
@@ -221,6 +244,9 @@ function Avatar({
   );
 }
 
+/**
+ * Map the API status enum to a visible label and theme-aware badge colors.
+ */
 function StatusPill({ status }: { status: ApplicationStatus }) {
   const colors: Record<ApplicationStatus, string> = {
     applied: "border-primary/30 bg-primary/[0.12] text-primary",
@@ -237,6 +263,9 @@ function StatusPill({ status }: { status: ApplicationStatus }) {
   );
 }
 
+/**
+ * Align a page title and description with an optional caller-supplied action.
+ */
 function PageHeader({
   title,
   description,
@@ -257,6 +286,9 @@ function PageHeader({
   );
 }
 
+/**
+ * Explain a successful query with no records and optionally offer the next useful action.
+ */
 function EmptyState({
   title,
   description,
@@ -280,6 +312,10 @@ function EmptyState({
   );
 }
 
+/**
+ * Announce pending data separately from an empty result so a slow request does not look
+ * like missing records.
+ */
 function LoadingState({ label = "Loading…" }: { label?: string }) {
   return (
     <div className="flex min-h-52 items-center justify-center gap-2 text-sm text-muted-foreground">
@@ -289,6 +325,10 @@ function LoadingState({ label = "Loading…" }: { label?: string }) {
   );
 }
 
+/**
+ * Present an unknown failure safely, using an Error message when available and a retry
+ * control only when the caller provides one.
+ */
 function ErrorState({
   error,
   onRetry,
@@ -324,6 +364,10 @@ function ErrorState({
   );
 }
 
+/**
+ * Shared page action styling; defaults to a non-submit button to avoid submitting
+ * enclosing forms accidentally.
+ */
 function PrimaryButton({
   children,
   disabled,
@@ -347,6 +391,10 @@ function PrimaryButton({
   );
 }
 
+/**
+ * Choose among explicitly configured seeded identities in the legacy development flow. It
+ * does not verify a password or grant server authorization.
+ */
 function IdentityGate({
   identities,
   onSelect,
@@ -402,6 +450,7 @@ function IdentityGate({
   );
 }
 
+/** Signed-in navigation and route composition for the active workspace. */
 function AppShell({ context }: { context: AppContext }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const nav = [
@@ -611,6 +660,7 @@ const DASHBOARD_TEAM_SAMPLE = 50;
 // Loads the overview data and hands it to the Bento dashboard. The full,
 // searchable team table renders under the tiles and re-pulls whenever the
 // member saves a new weekly goal.
+/** Load workspace aggregates and personal progress, then pass them to the dashboard. */
 function DashboardPage({ context }: { context: AppContext }) {
   const [data, setData] = useState<DashboardData | null>(null);
   const [goalRefresh, setGoalRefresh] = useState(0);
@@ -702,6 +752,7 @@ const teamAccountabilityColumns: {
   { key: "rejected", label: "Rejected", align: "center" },
 ];
 
+/** Paginated team table; request sequencing keeps older searches from winning. */
 export function TeamAccountabilityCard({ context }: { context: AppContext }) {
   const [rows, setRows] = useState<TeamAccountabilityRow[]>([]);
   const [pagination, setPagination] = useState<
@@ -931,6 +982,10 @@ export function TeamAccountabilityCard({ context }: { context: AppContext }) {
   );
 }
 
+/**
+ * Restore shareable list state from the URL. Bounds page/page size and defaults ordering;
+ * enum-like strings still require server validation.
+ */
 function filtersFromSearchParams(params: URLSearchParams): ApplicationFilters {
   const page = Number(params.get("page") ?? "1");
   const pageSize = Number(params.get("page_size") ?? "10");
@@ -951,6 +1006,10 @@ function filtersFromSearchParams(params: URLSearchParams): ApplicationFilters {
   };
 }
 
+/**
+ * Serialize UI filters to the URL contract, keeping empty optional values out while
+ * preserving sort and pagination state.
+ */
 function searchParamsFromFilters(filters: ApplicationFilters): URLSearchParams {
   const params = new URLSearchParams();
   if (filters.search) params.set("search", filters.search);
@@ -970,6 +1029,7 @@ function searchParamsFromFilters(filters: ApplicationFilters): URLSearchParams {
 // Loads the workspace's applications for the URL's filters and renders them
 // as the company wall. Deleting asks first and moves the record to the
 // member's Recently deleted bin (on their Profile).
+/** Keep list filters in the URL and connect loaded records to the company wall. */
 function ApplicationsPage({ context }: { context: AppContext }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const filters = useMemo(
@@ -1071,6 +1131,10 @@ function ApplicationsPage({ context }: { context: AppContext }) {
   );
 }
 
+/**
+ * Show server-reported pagination and emit page/page-size changes. The parent reloads
+ * records; this component never slices the current page locally.
+ */
 function PaginationBar({
   pagination,
   onPage,
@@ -1133,6 +1197,7 @@ function PaginationBar({
   );
 }
 
+/** Load one workspace record and compose details, permitted actions, and tailoring. */
 function ApplicationDetailPage({ context }: { context: AppContext }) {
   const { applicationId = "" } = useParams();
   const navigate = useNavigate();
@@ -1273,6 +1338,10 @@ function ApplicationDetailPage({ context }: { context: AppContext }) {
   );
 }
 
+/**
+ * Render labeled detail rows supplied by the record page without owning fetch or
+ * permission state.
+ */
 function DetailCard({
   title,
   items,
@@ -1303,6 +1372,10 @@ function DetailCard({
 
 // A full-width detail box (matching DetailCard's surface) whose body is a
 // collapsible text snippet — used to stack Job description over Personal notes.
+/**
+ * Display optional saved prose with an explicit missing-value state and expandable long
+ * text.
+ */
 function NoteCard({ title, text }: { title: string; text: string | null }) {
   return (
     <section className="rounded-xl border border-border bg-card p-5">
@@ -1323,6 +1396,10 @@ function NoteCard({ title, text }: { title: string; text: string | null }) {
 // eases to the measured full height for a smooth open/close.
 const EXPANDABLE_COLLAPSED_PX = 136;
 
+/**
+ * Measure rendered text and offer expansion only when it exceeds the collapsed height.
+ * ResizeObserver remeasures after responsive wrapping changes.
+ */
 export function ExpandableText({ text }: { text: string }) {
   const [expanded, setExpanded] = useState(false);
   const [overflows, setOverflows] = useState(false);
@@ -1398,7 +1475,7 @@ const emptyForm: FormValues = {
   location: "",
   work_arrangement: "unknown",
   employment_type: "unknown",
-  application_date: new Date().toISOString().slice(0, 10),
+  application_date: "",
   status: "applied",
   salary_min: "",
   salary_max: "",
@@ -1408,6 +1485,27 @@ const emptyForm: FormValues = {
   notes: "",
 };
 
+/**
+ * Build the browser-local calendar date without toISOString, which can cross midnight in
+ * a different timezone.
+ */
+function localToday(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
+
+/**
+ * Create a new form snapshot with a fresh local date each time; a module-level default
+ * would become stale after midnight.
+ */
+function createEmptyForm(): FormValues {
+  return { ...emptyForm, application_date: localToday() };
+}
+
+/**
+ * Convert nullable API fields into controlled-input strings. The submit handler later
+ * converts empty optional values back to null.
+ */
 function applicationToForm(application: JobApplication): FormValues {
   return {
     company_name: application.company_name,
@@ -1427,53 +1525,64 @@ function applicationToForm(application: JobApplication): FormValues {
   };
 }
 
+const autofillKeys = [
+  "company_name",
+  "job_title",
+  "location",
+  "work_arrangement",
+  "employment_type",
+  "salary_min",
+  "salary_max",
+  "salary_currency",
+  "salary_period",
+  "job_description",
+] as const;
+type AutofillKey = (typeof autofillKeys)[number];
+
+/**
+ * Merge suggestions using field provenance, not just whether a value is empty.
+ * A manual edit, including deliberate clearing, wins over later suggestions.
+ * Untouched earlier suggestions may be replaced or cleared by the new result.
+ * Salary fields stay together when any part of the compensation was edited.
+ */
 function mergeAutofillFields(
   current: FormValues,
   fields: JobPostingAutofillFields,
-): FormValues {
-  const next = { ...current };
-  type TextAutofillKey =
-    | "company_name"
-    | "job_title"
-    | "location"
-    | "salary_min"
-    | "salary_max"
-    | "job_description";
-  const fillText = (key: TextAutofillKey, value: string | null | undefined) => {
-    if (value !== undefined && value !== null && !String(current[key]).trim()) {
-      next[key] = String(value);
+  edited: ReadonlySet<keyof FormValues>,
+  previous: ReadonlySet<AutofillKey>,
+) {
+  let values = { ...current };
+  const autofilled = new Set<AutofillKey>();
+  let appliedCount = 0;
+  const manualSalary = autofillKeys.some(
+    (key) => key.startsWith("salary_") && edited.has(key),
+  );
+  for (const key of autofillKeys) {
+    if (edited.has(key)) continue;
+    if (key.startsWith("salary_") && manualSalary) {
+      if (previous.has(key)) autofilled.add(key);
+      continue;
     }
-  };
-
-  fillText("company_name", fields.company_name);
-  fillText("job_title", fields.job_title);
-  fillText("location", fields.location);
-  fillText("salary_min", fields.salary_min);
-  fillText("salary_max", fields.salary_max);
-  fillText("job_description", fields.job_description);
-
-  if (fields.work_arrangement && current.work_arrangement === "unknown") {
-    next.work_arrangement = fields.work_arrangement;
+    if (!previous.has(key) && current[key] !== emptyForm[key]) continue;
+    const value = fields[key];
+    if (value !== undefined && value !== null && String(value).trim()) {
+      if (String(value) !== current[key]) appliedCount += 1;
+      values = { ...values, [key]: String(value) };
+      autofilled.add(key);
+    } else if (previous.has(key)) {
+      values = { ...values, [key]: emptyForm[key] };
+    }
   }
-  if (fields.employment_type && current.employment_type === "unknown") {
-    next.employment_type = fields.employment_type;
-  }
-  if (fields.salary_period && !current.salary_period) {
-    next.salary_period = fields.salary_period;
-  }
-  if (
-    fields.salary_currency &&
-    (!current.salary_currency.trim() ||
-      (current.salary_currency === "USD" &&
-        !current.salary_min.trim() &&
-        !current.salary_max.trim()))
-  ) {
-    next.salary_currency = fields.salary_currency;
-  }
-
-  return next;
+  return { values, autofilled, appliedCount };
 }
 
+function applicationErrorMessage(error: ApiError): string {
+  return error.code === "deleted_application_exists"
+    ? "A deleted application already uses this posting URL. Restore it from Profile → Recently deleted."
+    : error.message;
+}
+
+/** Create/edit controller: maintains form values, suggestion provenance, and save errors. */
 export function ApplicationFormPage({
   context,
   mode,
@@ -1483,10 +1592,23 @@ export function ApplicationFormPage({
 }) {
   const { applicationId = "" } = useParams();
   const navigate = useNavigate();
-  const [form, setForm] = useState<FormValues>(emptyForm);
+  const [form, setForm] = useState<FormValues>(createEmptyForm);
+  // Async autofill must merge into values edited since the request began.
+  // The ref holds that latest snapshot; React state drives rendering.
+  const formRef = useRef<FormValues>(form);
+  const editedFields = useRef(new Set<keyof FormValues>());
+  const autofilledFields = useRef(new Set<AutofillKey>());
+  // Changing URL, workspace, identity, or page invalidates outstanding suggestions.
+  const autofillRequest = useRef(0);
+  const updateForm = useCallback((values: FormValues) => {
+    formRef.current = values;
+    setForm(values);
+  }, []);
   const [loading, setLoading] = useState(mode === "edit");
   const [submitting, setSubmitting] = useState(false);
   const [autofilling, setAutofilling] = useState(false);
+  const [salaryOptions, setSalaryOptions] = useState<JobPostingSalaryOption[]>([]);
+  const [postingDetails, setPostingDetails] = useState<JobPostingDetails | null>(null);
   const [autofillNotice, setAutofillNotice] = useState<{
     kind: "success" | "warning";
     message: string;
@@ -1496,6 +1618,26 @@ export function ApplicationFormPage({
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
+    autofillRequest.current += 1;
+    setAutofilling(false);
+    setAutofillNotice(undefined);
+    setSalaryOptions([]);
+    setPostingDetails(null);
+    updateForm(mode === "create" ? createEmptyForm() : formRef.current);
+    editedFields.current.clear();
+    autofilledFields.current.clear();
+    return () => {
+      autofillRequest.current += 1;
+    };
+  }, [
+    context.session.workspace.id,
+    context.session.user.id,
+    mode,
+    applicationId,
+    updateForm,
+  ]);
+
+  useEffect(() => {
     if (mode !== "edit") return;
     applicationsApi
       .get(context.client, context.session.workspace.id, applicationId)
@@ -1503,7 +1645,7 @@ export function ApplicationFormPage({
         if (application.owner.id !== context.session.user.id) {
           throw new Error("Only the application owner may edit this record.");
         }
-        setForm(applicationToForm(application));
+        updateForm(applicationToForm(application));
       })
       .catch((error: unknown) =>
         setFormError(error instanceof Error ? error.message : "Load failed."),
@@ -1515,10 +1657,33 @@ export function ApplicationFormPage({
     context.session.user.id,
     context.session.workspace.id,
     mode,
+    updateForm,
   ]);
 
-  const set = (key: keyof FormValues, value: string) =>
-    setForm((current) => ({ ...current, [key]: value }));
+  const set = (key: keyof FormValues, value: string) => {
+    let values = formRef.current;
+    if (key === "job_posting_url" && value.trim() !== values.job_posting_url.trim()) {
+      autofillRequest.current += 1;
+      setAutofilling(false);
+      setAutofillNotice(undefined);
+      setSalaryOptions([]);
+      setPostingDetails(null);
+      setFormError(undefined);
+      setFieldErrors((current) => {
+        const next = { ...current };
+        delete next.job_posting_url;
+        return next;
+      });
+      for (const field of autofilledFields.current) {
+        if (!editedFields.current.has(field)) {
+          values = { ...values, [field]: emptyForm[field] };
+        }
+      }
+      autofilledFields.current.clear();
+    }
+    editedFields.current.add(key);
+    updateForm({ ...values, [key]: value });
+  };
 
   const autofill = async () => {
     setFormError(undefined);
@@ -1545,32 +1710,70 @@ export function ApplicationFormPage({
     }
 
     setAutofilling(true);
+    const requestId = ++autofillRequest.current;
     try {
       const response = await applicationsApi.autofill(
         context.client,
         context.session.workspace.id,
         url,
       );
-      const suggestedCount = Object.keys(response.fields).length;
-      setForm((current) => mergeAutofillFields(current, response.fields));
+      // The URL/workspace may have changed while the request was in flight.
+      if (requestId !== autofillRequest.current) return;
+      const suggestedCount = Object.values(response.fields).filter(
+        (value) => value !== null && value !== undefined && String(value).trim(),
+      ).length;
+      const merged = mergeAutofillFields(
+        formRef.current,
+        response.fields,
+        editedFields.current,
+        autofilledFields.current,
+      );
+      if (response.posting_details && (response.fields.salary_min || response.fields.salary_max) &&
+          !response.fields.salary_currency && !editedFields.current.has("salary_currency")) {
+        merged.values.salary_currency = "";
+      }
+      updateForm({
+        ...merged.values,
+        application_date: editedFields.current.has("application_date")
+          ? merged.values.application_date
+          : localToday(),
+      });
+      setSalaryOptions(response.salary_options ?? []);
+      setPostingDetails(response.posting_details ?? null);
+      autofilledFields.current = merged.autofilled;
       setAutofillNotice({
-        kind: response.warnings.length > 0 || suggestedCount === 0 ? "warning" : "success",
+        kind:
+          response.warnings.length > 0 || suggestedCount === 0
+            ? "warning"
+            : "success",
         message:
-          suggestedCount > 0
-            ? "Autofill added the details it could find. Review everything before saving."
-            : "We could not find job details on this page. You can still fill the form manually.",
+          merged.appliedCount > 0
+            ? `Autofill updated ${merged.appliedCount} ${merged.appliedCount === 1 ? "field" : "fields"}. Review everything before saving.`
+            : suggestedCount > 0
+              ? "No fields changed. Your entries were kept."
+              : "We could not find job details on this page. You can still fill the form manually.",
         warnings: response.warnings,
       });
     } catch (error) {
+      if (requestId !== autofillRequest.current) return;
+      if (
+        error instanceof ApiError &&
+        ["duplicate_application", "deleted_application_exists"].includes(error.code)
+      ) {
+        setFieldErrors((current) => ({
+          ...current,
+          job_posting_url: applicationErrorMessage(error),
+        }));
+      }
       setFormError(
         error instanceof ApiError
-          ? error.message
+          ? applicationErrorMessage(error)
           : error instanceof Error
             ? error.message
             : "Autofill failed.",
       );
     } finally {
-      setAutofilling(false);
+      if (requestId === autofillRequest.current) setAutofilling(false);
     }
   };
 
@@ -1605,6 +1808,8 @@ export function ApplicationFormPage({
       return;
     }
 
+    // Controlled inputs hold strings. Optional blank values become explicit
+    // nulls here; the backend assigns ownership and validates cross-field rules.
     const payload: ApplicationPayload = {
       company_name: form.company_name.trim(),
       job_title: form.job_title.trim(),
@@ -1641,11 +1846,7 @@ export function ApplicationFormPage({
       navigate(`/applications/${saved.id}`);
     } catch (error) {
       if (error instanceof ApiError) {
-        setFormError(
-          error.code === "deleted_application_exists"
-            ? "A deleted application already uses this posting URL. Restore it from Profile → Recently deleted."
-            : error.message,
-        );
+        setFormError(applicationErrorMessage(error));
         setFieldErrors(validationFieldErrors(error.details));
       } else {
         setFormError(error instanceof Error ? error.message : "Save failed.");
@@ -1791,6 +1992,38 @@ export function ApplicationFormPage({
           </div>
         </FormSection>
         <FormSection title="Salary">
+          {postingDetails && <JobPostingCompensation details={postingDetails} onSelect={(range) => {
+            set("salary_min", range.salary_min ?? "");
+            set("salary_max", range.salary_max ?? "");
+            set("salary_currency", range.salary_currency ?? "");
+            set("salary_period", range.salary_period ?? "");
+          }} />}
+          {!postingDetails && salaryOptions.length > 1 && (
+            <div role="group" aria-label="Posted salary ranges" className="mb-4 space-y-2">
+              <p className="text-sm text-muted-foreground">
+                This posting lists multiple pay ranges. Choose the one for your location to fill the salary fields.
+              </p>
+              {salaryOptions.map((option, index) => (
+                <button
+                  key={`${index}-${option.label}`}
+                  type="button"
+                  aria-pressed={form.salary_min === option.salary_min && form.salary_max === option.salary_max && form.salary_currency === option.salary_currency && form.salary_period === option.salary_period}
+                  onClick={() => {
+                    set("salary_min", option.salary_min);
+                    set("salary_max", option.salary_max);
+                    set("salary_currency", option.salary_currency);
+                    set("salary_period", option.salary_period);
+                  }}
+                  className="block w-full rounded-lg border border-border p-3 text-left text-sm hover:border-primary aria-pressed:border-primary aria-pressed:bg-primary/10"
+                >
+                  <span className="block font-medium">{option.label}</span>
+                  <span className="text-muted-foreground">
+                    {option.salary_currency} {Number(option.salary_min).toLocaleString()}–{Number(option.salary_max).toLocaleString()} / {salaryPeriodLabels[option.salary_period]}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <FormField
               label="Minimum"
@@ -1834,6 +2067,7 @@ export function ApplicationFormPage({
         </FormSection>
         <FormSection title="Context">
           <div className="grid gap-4">
+            {postingDetails && <JobPostingReview details={postingDetails} />}
             <FormTextarea
               label="Job description"
               name="job_description"
@@ -1866,6 +2100,10 @@ export function ApplicationFormPage({
   );
 }
 
+/**
+ * Map Pydantic error locations to their final field name, tolerating malformed details so
+ * an unexpected response cannot break error rendering.
+ */
 function validationFieldErrors(details: unknown): Record<string, string> {
   if (!Array.isArray(details)) return {};
   return Object.fromEntries(
@@ -1879,6 +2117,10 @@ function validationFieldErrors(details: unknown): Record<string, string> {
   );
 }
 
+/**
+ * Group related form controls under one labeled section while leaving their values with
+ * ApplicationFormPage.
+ */
 function FormSection({
   title,
   children,
@@ -1896,6 +2138,10 @@ function FormSection({
   );
 }
 
+/**
+ * Bind a controlled scalar input to its visible label and field error, including
+ * aria-invalid and the error description ID.
+ */
 function FormField({
   label,
   name,
@@ -1950,6 +2196,10 @@ function FormField({
   );
 }
 
+/**
+ * Adapt form option tuples to the themed dropdown and display the field-level validation
+ * message.
+ */
 function FormSelect({
   label,
   name,
@@ -1985,6 +2235,10 @@ function FormSelect({
   );
 }
 
+/**
+ * Render a labeled controlled multiline input for descriptions or notes; callers supply
+ * the string state.
+ */
 function FormTextarea({
   label,
   name,
@@ -2012,6 +2266,7 @@ function FormTextarea({
   );
 }
 
+/** Workspace administration UI; service-side role checks decide permitted changes. */
 export function WorkspacePage({ context }: { context: AppContext }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const [members, setMembers] = useState<WorkspaceMember[]>([]);
@@ -2538,6 +2793,10 @@ export function WorkspacePage({ context }: { context: AppContext }) {
 
 // The profile hub. Deleted applications live here too (the old /deleted page
 // redirects to this page with the bin open).
+/**
+ * Pass the active identity/workspace and account actions to ProfileHub, including
+ * development-only identity controls when enabled.
+ */
 function ProfilePage({ context }: { context: AppContext }) {
   const identity = context.developmentIdentity;
   return (
@@ -2578,6 +2837,9 @@ function ProfilePage({ context }: { context: AppContext }) {
 }
 
 
+/**
+ * Provide recovery navigation when no signed-in browser route matches.
+ */
 function NotFoundPage() {
   return (
     <div className="mx-auto max-w-3xl px-4 py-20">
@@ -2594,6 +2856,7 @@ function NotFoundPage() {
   );
 }
 
+/** Older seeded-identity entry retained for development; App uses SecureIntegratedApp. */
 export function LegacyDevelopmentIdentityApp() {
   const identities = useMemo(configuredDevelopmentIdentities, []);
   const identityStore = useMemo(
@@ -2609,7 +2872,7 @@ export function LegacyDevelopmentIdentityApp() {
   const client = useMemo(
     () =>
       createApiClient({
-        baseUrl: import.meta.env.VITE_API_BASE_URL ?? (import.meta.env.PROD ? "/api" : "http://localhost:8000"),
+        baseUrl: import.meta.env.VITE_API_BASE_URL ?? "/api",
         developmentIdentity: { enabled: true, getUserId: () => selectedUserId },
       }),
     [selectedUserId],
@@ -2722,6 +2985,10 @@ export function LegacyDevelopmentIdentityApp() {
   );
 }
 
+/**
+ * Read one URL-encoded, JavaScript-readable cookie by name. This is used for CSRF proofs;
+ * HTTP-only JWT cookies remain inaccessible here.
+ */
 function readCookie(name: string): string | null {
   const encodedName = `${encodeURIComponent(name)}=`;
   const value = document.cookie
@@ -2731,6 +2998,10 @@ function readCookie(name: string): string | null {
   return value ? decodeURIComponent(value) : null;
 }
 
+/**
+ * Translate auth state into public routes, recovery screens, or the signed-in shell.
+ * Maintains workspace selection separately from the restored session.
+ */
 function AuthenticatedApp({
   client,
   developmentIdentity,
@@ -2871,6 +3142,7 @@ function AuthenticatedApp({
   );
 }
 
+/** Assemble cookie/CSRF transport and the optional development identity adapter. */
 function SecureIntegratedApp() {
   const developmentIdentityEnabled =
     import.meta.env.DEV &&
@@ -2893,7 +3165,7 @@ function SecureIntegratedApp() {
   const client = useMemo(
     () =>
       createApiClient({
-        baseUrl: import.meta.env.VITE_API_BASE_URL ?? (import.meta.env.PROD ? "/api" : "http://localhost:8000"),
+        baseUrl: import.meta.env.VITE_API_BASE_URL ?? "/api",
         csrf: {
           cookieName: import.meta.env.VITE_CSRF_COOKIE_NAME ?? "applytogether_csrf",
           headerName: import.meta.env.VITE_CSRF_HEADER_NAME ?? "X-CSRF-Token",
@@ -2935,6 +3207,10 @@ function SecureIntegratedApp() {
   );
 }
 
+/**
+ * Install the browser router, theme-aware toast host, and secure application boundary
+ * once at the root.
+ */
 export default function App() {
   const theme = useTheme();
   return (

@@ -1,7 +1,17 @@
+/**
+ * Shared UI primitive: Card layout parts: header, title, description, actions, content,
+ * and footer. Feature code supplies business data and callbacks; see
+ * docs/codebase/frontend.md for the component layer.
+ */
+
 import * as React from "react";
 
 import { cn } from "./utils";
 
+/**
+ * Shared card surface and layout container. Header/content/footer parts supply consistent
+ * spacing without fetching or transforming feature data.
+ */
 function Card({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
@@ -15,6 +25,9 @@ function Card({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
+/**
+ * Provide the title/description/action grid used by card subparts.
+ */
 function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
@@ -48,6 +61,9 @@ function CardDescription({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
+/**
+ * Place a caller-owned action in the card header action slot.
+ */
 function CardAction({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div

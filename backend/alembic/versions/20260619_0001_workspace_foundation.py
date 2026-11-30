@@ -1,8 +1,13 @@
 """Create workspace foundation tables.
 
+
+
 Revision ID: 20260619_0001
+
 Revises:
+
 Create Date: 2026-06-19
+
 """
 
 import sqlalchemy as sa
@@ -10,12 +15,21 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "20260619_0001"
+
 down_revision = None
+
 branch_labels = None
+
 depends_on = None
 
 
 def upgrade() -> None:
+    """Apply this revision: create workspace foundation tables."""
+
+    # Create referenced identity/container tables before memberships establish their
+
+    # foreign keys.
+
     op.create_table(
         "users",
         sa.Column("id", sa.Uuid(), nullable=False),
@@ -43,6 +57,7 @@ def upgrade() -> None:
         sa.UniqueConstraint("email", name="uq_users_email"),
         sa.UniqueConstraint("google_subject", name="uq_users_google_subject"),
     )
+
     op.create_table(
         "workspaces",
         sa.Column("id", sa.Uuid(), nullable=False),
@@ -61,6 +76,7 @@ def upgrade() -> None:
         ),
         sa.PrimaryKeyConstraint("id"),
     )
+
     op.create_table(
         "workspace_memberships",
         sa.Column("id", sa.Uuid(), nullable=False),
@@ -90,6 +106,7 @@ def upgrade() -> None:
             "user_id", "workspace_id", name="uq_membership_user_workspace"
         ),
     )
+
     op.create_index(
         "ix_memberships_active_user_workspace",
         "workspace_memberships",
@@ -98,7 +115,12 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    """Reverse this revision; dependent data/schema may be removed."""
+
     op.drop_index("ix_memberships_active_user_workspace", "workspace_memberships")
+
     op.drop_table("workspace_memberships")
+
     op.drop_table("workspaces")
+
     op.drop_table("users")

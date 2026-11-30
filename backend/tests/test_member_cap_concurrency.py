@@ -1,3 +1,8 @@
+"""Exercise serialized concurrent invitation acceptance at the workspace member limit.
+
+Read the test names as behavioral examples; shared database and API fixtures live in
+tests/conftest.py."""
+
 import time
 from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
@@ -18,6 +23,9 @@ from app.services.workspace_service import WorkspaceService
 def test_concurrent_acceptances_never_exceed_the_member_cap(
     monkeypatch,
 ) -> None:
+    """Use independently committed setup and competing sessions to expose admission races
+    hidden by a single test transaction.
+    """
     session_factory = get_session_factory()
     suffix = uuid4().hex
     workspace_id = None

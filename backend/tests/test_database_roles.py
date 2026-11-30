@@ -34,6 +34,9 @@ def _denied(connection, statement: str) -> bool:
 
 
 def test_the_app_role_can_use_data_but_not_change_the_schema(roles) -> None:
+    """Switch to the runtime role and execute actual SQL so permissions are enforced by
+    PostgreSQL, not only service code.
+    """
     connection, _migrator, app_role = roles
     connection.execute(text(f'SET LOCAL ROLE "{app_role}"'))
 

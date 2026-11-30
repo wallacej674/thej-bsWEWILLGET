@@ -1,3 +1,9 @@
+/**
+ * Shared UI primitive: Radix confirmation-dialog parts, including separate action and
+ * cancel controls. Feature code supplies business data and callbacks; see
+ * docs/codebase/frontend.md for the component layer.
+ */
+
 "use client";
 
 import * as React from "react";
@@ -6,6 +12,10 @@ import * as AlertDialogPrimitive from "@radix-ui/react-alert-dialog";
 import { cn } from "./utils";
 import { buttonVariants } from "./button";
 
+/**
+ * Own the Radix confirmation-dialog context. Callers supply the destructive action and
+ * any controlled open state.
+ */
 function AlertDialog({
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Root>) {
@@ -44,6 +54,10 @@ function AlertDialogOverlay({
   );
 }
 
+/**
+ * Portal the confirmation surface with its overlay so it appears outside the containing
+ * layout.
+ */
 function AlertDialogContent({
   className,
   ...props
@@ -118,6 +132,10 @@ function AlertDialogDescription({
   );
 }
 
+/**
+ * Style the Radix confirmation action as a primary button; callers still own the
+ * operation it triggers.
+ */
 function AlertDialogAction({
   className,
   ...props
@@ -130,6 +148,9 @@ function AlertDialogAction({
   );
 }
 
+/**
+ * Provide the cancel/close action with the non-primary button treatment.
+ */
 function AlertDialogCancel({
   className,
   ...props

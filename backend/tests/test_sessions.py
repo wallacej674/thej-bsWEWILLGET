@@ -1,9 +1,17 @@
+"""Exercise current-user scoping of session listings and revocation.
+
+Read the test names as behavioral examples; shared database and API fixtures live in
+tests/conftest.py."""
+
 from app.core.auth import get_authx
 
 
 def test_session_list_and_revocation_are_scoped_to_the_signed_in_user(
     api_client, database_session, active_member, second_active_member
 ) -> None:
+    """Create sessions for two users so revocation/listing assertions can detect cross-
+    account leakage.
+    """
     from app.core.passwords import hash_password
     from app.services.auth_service import AuthenticationService
 

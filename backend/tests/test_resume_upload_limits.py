@@ -17,6 +17,9 @@ from tests.test_resume_profile import resume_pdf_bytes
 
 
 def pdf_with_pages(count: int) -> bytes:
+    """Create controlled page counts/text so extraction limits can be tested
+    reproducibly.
+    """
     page = PdfReader(BytesIO(resume_pdf_bytes())).pages[0]
     writer = PdfWriter()
     for _ in range(count):
@@ -29,6 +32,7 @@ def pdf_with_pages(count: int) -> bytes:
 def upload(
     api_client, member, content: bytes, name="resume.pdf", kind="application/pdf"
 ):
+    """Use the real multipart endpoint with an authenticated fixture identity."""
     return api_client.post(
         "/api/v1/profile/resume",
         headers={"X-User-Id": str(member.id)},
@@ -39,6 +43,9 @@ def upload(
 def test_bodies_over_the_api_limit_are_refused_before_reading(
     api_client, active_member
 ) -> None:
+    """An API-wide oversized body should fail at middleware before per-PDF validation
+    decides file-specific errors.
+    """
     response = upload(api_client, active_member, b"%PDF-" + b"0" * (8 * 1024 * 1024))
     assert response.status_code == 413
     assert response.json()["error"]["code"] == "request_too_large"

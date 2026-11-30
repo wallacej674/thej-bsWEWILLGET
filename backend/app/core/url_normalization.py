@@ -1,3 +1,7 @@
+"""Validate and canonicalize job posting URLs for duplicate detection, removing fragments
+and known tracking parameters. Autofill adds its own network-address restrictions
+before fetching."""
+
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 TRACKING_PARAMETER_NAMES = {
@@ -26,6 +30,8 @@ def normalize_job_posting_url(value: str) -> str:
     except ValueError as error:
         raise ValueError("Job posting URL has an invalid port.") from error
 
+    # Keep unknown query parameters: they may be the posting's identity, such as an
+    # Indeed job key.
     parameters = [
         (key, parameter_value)
         for key, parameter_value in parse_qsl(parsed.query, keep_blank_values=True)

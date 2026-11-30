@@ -1,3 +1,7 @@
+"""Map shared fixed-window request counters keyed by a hashed identity.
+services/rate_limit.py performs atomic updates rather than keeping worker-local
+counters."""
+
 from __future__ import annotations
 
 from datetime import datetime
@@ -17,6 +21,7 @@ class RateLimitCounter(Base):
     )
 
     key_digest: Mapped[str] = mapped_column(String(64), primary_key=True)
+    # Pair the key with its clock-aligned window so a new period gets a fresh counter.
     window_start: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), primary_key=True, index=True
     )

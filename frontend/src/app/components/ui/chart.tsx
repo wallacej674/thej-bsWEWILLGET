@@ -1,3 +1,9 @@
+/**
+ * Shared UI primitive: Recharts container, per-series theme variables, tooltips, and
+ * legends from chart configuration. Feature code supplies business data and callbacks; see
+ * docs/codebase/frontend.md for the component layer.
+ */
+
 "use client";
 
 import * as React from "react";
@@ -6,6 +12,8 @@ import * as RechartsPrimitive from "recharts";
 import { cn } from "./utils";
 
 // Format: { THEME_NAME: CSS_SELECTOR }
+// Each chart receives its own CSS variable scope; light/dark values share
+// series keys, allowing tooltip/legend and plot colors to stay aligned.
 const THEMES = { light: "", dark: ".dark" } as const;
 
 export type ChartConfig = {
@@ -24,6 +32,10 @@ type ChartContextProps = {
 
 const ChartContext = React.createContext<ChartContextProps | null>(null);
 
+/**
+ * Read series metadata from the containing ChartContainer so tooltips and legends use the
+ * same names/colors.
+ */
 function useChart() {
   const context = React.useContext(ChartContext);
 
@@ -34,6 +46,10 @@ function useChart() {
   return context;
 }
 
+/**
+ * Scope generated color variables to a unique chart ID, provide series metadata, and
+ * supply the responsive Recharts sizing boundary.
+ */
 function ChartContainer({
   id,
   className,
@@ -69,6 +85,10 @@ function ChartContainer({
   );
 }
 
+/**
+ * Generate per-series CSS variables for light/dark themes from developer-supplied chart
+ * config. The chart ID limits those variables to this container.
+ */
 const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
   const colorConfig = Object.entries(config).filter(
     ([, config]) => config.theme || config.color,
@@ -104,6 +124,10 @@ ${colorConfig
 
 const ChartTooltip = RechartsPrimitive.Tooltip;
 
+/**
+ * Resolve payload keys into configured labels/colors, then render active data with
+ * optional caller formatters.
+ */
 function ChartTooltipContent({
   active,
   payload,
@@ -250,6 +274,9 @@ function ChartTooltipContent({
 
 const ChartLegend = RechartsPrimitive.Legend;
 
+/**
+ * Render the returned series payload using shared chart labels and optional icons.
+ */
 function ChartLegendContent({
   className,
   hideIcon = false,
@@ -305,6 +332,10 @@ function ChartLegendContent({
 }
 
 // Helper to extract item config from a payload.
+/**
+ * Resolve a series config from either the payload wrapper or its nested data object,
+ * accommodating Recharts payload shapes.
+ */
 function getPayloadConfigFromPayload(
   config: ChartConfig,
   payload: unknown,

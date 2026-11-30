@@ -1,3 +1,8 @@
+/**
+ * Resume profile controls: loads the current parsed resume, uploads a replacement PDF,
+ * deletes it, and presents parsing/ATS diagnostics returned by the backend.
+ */
+
 import { ChangeEvent, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -5,12 +10,20 @@ import { ApiError } from "../../api/client";
 import { profileApi, type ApiClient } from "../applications/api";
 import type { ResumeProfile } from "../applications/types";
 
+/**
+ * Translate parser status into the user-facing ATS-readability label without treating a
+ * warning as a missing upload.
+ */
 function statusLabel(status: ResumeProfile["parser_status"]): string {
   if (status === "ready") return "ATS readable";
   if (status === "warning") return "Review formatting";
   return "Unreadable";
 }
 
+/**
+ * Load, replace, or delete the current user resume and display backend parser
+ * diagnostics. Uploads use FormData through the shared API client.
+ */
 export function ResumeProfilePanel({ client }: { client: ApiClient }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [resume, setResume] = useState<ResumeProfile | null>(null);
@@ -53,6 +66,7 @@ export function ResumeProfilePanel({ client }: { client: ApiClient }) {
       );
     } finally {
       setUploading(false);
+      // Clear the native file input so selecting the same PDF fires change again.
       if (inputRef.current) inputRef.current.value = "";
     }
   };

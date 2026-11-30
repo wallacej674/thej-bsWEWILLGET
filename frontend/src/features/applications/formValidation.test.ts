@@ -1,3 +1,8 @@
+/**
+ * Check that empty or valid salary inputs pass while amounts outside PostgreSQL
+ * NUMERIC(12,2) fail before submission.
+ */
+
 import { describe, expect, it } from "vitest";
 
 import { validateSalaryAmount } from "./formValidation";

@@ -19,6 +19,10 @@ const TONE_COLOR: Record<RingTone, string> = {
   destructive: "var(--destructive)",
 };
 
+/**
+ * Animate the completion check as a decorative confirmation; surrounding page text
+ * communicates the actual result.
+ */
 function DrawnCheck() {
   return (
     <svg width={40} height={40} viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -36,6 +40,10 @@ function DrawnCheck() {
   );
 }
 
+/**
+ * Translate form progress and phase into a clamped circular fill, pending arc, or
+ * completed check. Credential validity comes from the parent state.
+ */
 export function AuthGoalRing({
   progress,
   tone,

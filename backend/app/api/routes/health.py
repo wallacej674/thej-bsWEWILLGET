@@ -1,3 +1,6 @@
+"""Expose process liveness and database readiness outside the versioned API. Database
+failures are mapped to the standard application error envelope."""
+
 from fastapi import APIRouter
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
@@ -11,11 +14,15 @@ router = APIRouter(tags=["health"])
 
 @router.get("/health", response_model=HealthResponse)
 def health() -> HealthResponse:
+    """Report process liveness without requiring account authentication."""
     return HealthResponse()
 
 
 @router.get("/health/db", response_model=HealthResponse)
 def database_health() -> HealthResponse:
+    """Probe database reachability while hiding connection/driver details from the
+    response.
+    """
     try:
         with get_engine().connect() as connection:
             connection.execute(text("SELECT 1"))

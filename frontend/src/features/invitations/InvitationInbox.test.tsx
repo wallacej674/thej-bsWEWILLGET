@@ -1,3 +1,8 @@
+/**
+ * Check inviter display names and explicit invitation acceptance. The inbox should
+ * load through its interaction flow rather than repeatedly polling in the background.
+ */
+
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 

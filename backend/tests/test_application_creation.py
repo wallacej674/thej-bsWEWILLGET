@@ -1,6 +1,16 @@
+"""Exercise authenticated ownership, required application data, and database-safe salary
+values.
+
+Read the test names as behavioral examples; shared database and API fixtures live in
+tests/conftest.py."""
+
+
 def test_active_member_can_create_an_owned_application(
     api_client, active_member, shared_workspace
 ) -> None:
+    """Prove the API derives author identity and default status from server state rather
+    than client-controlled ownership fields.
+    """
     response = api_client.post(
         f"/api/v1/workspaces/{shared_workspace.id}/applications",
         headers={"X-User-Id": str(active_member.id)},

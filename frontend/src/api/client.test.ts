@@ -1,3 +1,9 @@
+/**
+ * Check credentialed requests, CSRF headers, shared refresh/retry behavior, and error
+ * handling with a fake fetch. Seeded identity headers are allowed only through the
+ * explicit development adapter.
+ */
+
 import { describe, expect, it, vi } from "vitest";
 
 import { createApiClient } from "./client";

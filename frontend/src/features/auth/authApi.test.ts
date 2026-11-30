@@ -1,3 +1,8 @@
+/**
+ * Check that credential and public signup/verification requests use the intended CSRF
+ * and refresh-retry options.
+ */
+
 import { describe, expect, it, vi } from "vitest";
 
 import { authApi, type AuthClient } from "./authApi";

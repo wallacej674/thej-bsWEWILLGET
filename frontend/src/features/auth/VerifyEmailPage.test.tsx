@@ -1,9 +1,18 @@
+/**
+ * Check verification from a URL token, removal of that token from the address bar, and
+ * recovery when no token was supplied.
+ */
+
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 
 import { VerifyEmailPage } from "./VerifyEmailPage";
 
+/**
+ * Expose the current path/query to verify the captured token is removed from the address
+ * bar.
+ */
 function LocationProbe() {
   const location = useLocation();
   return <output data-testid="location">{`${location.pathname}${location.search}`}</output>;

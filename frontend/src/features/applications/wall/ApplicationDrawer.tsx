@@ -1,3 +1,9 @@
+/**
+ * Expanded application preview opened from the company wall. Shows posting details and
+ * permitted actions using the wall permission helpers; the parent performs mutations and
+ * updates the list.
+ */
+
 import { type ReactNode, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { ExternalLink, Pencil, Trash2, X } from "lucide-react";
@@ -58,6 +64,7 @@ export function ApplicationDrawer({
     if (!application || deleting) return;
     setDeleting(true);
     try {
+      // A false result includes cancelled confirmation; keep the preview open.
       if (await onDelete(application)) onClose();
     } finally {
       setDeleting(false);

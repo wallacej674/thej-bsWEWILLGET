@@ -1,8 +1,14 @@
+<#
+.SYNOPSIS
+Stop processes listening on local development ports 8000 and 5173, then recheck port availability. This stops the owning listeners, so check those ports belong to this project before running it.
+#>
+
 $ErrorActionPreference = "Stop"
 
 $Ports = @(8000, 5173)
 $StillBusy = @()
 
+# Probe a loopback port and release the temporary listener in both outcomes.
 function Test-PortAvailable {
     param([int]$Port)
 
@@ -38,6 +44,7 @@ foreach ($Port in $Ports) {
         continue
     }
 
+    # IPv4/IPv6 entries can share one process; stop each owning PID only once.
     foreach ($Listener in ($Listeners | Sort-Object -Property OwningProcess -Unique)) {
         $Process = Get-Process -Id $Listener.OwningProcess -ErrorAction SilentlyContinue
         if (-not $Process) {
@@ -49,6 +56,7 @@ foreach ($Port in $Ports) {
         Stop-Process -Id $Listener.OwningProcess -Force -ErrorAction Stop
     }
 
+    # Process exit and socket release are not instantaneous; re-probe afterward.
     Start-Sleep -Milliseconds 500
     if (Test-PortAvailable -Port $Port) {
         Write-Host "Port $Port is clear."

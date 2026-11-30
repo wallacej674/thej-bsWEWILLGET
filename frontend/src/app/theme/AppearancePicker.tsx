@@ -1,3 +1,8 @@
+/**
+ * Profile appearance control: previews the light and dark palettes and writes the same
+ * themeStore setting as the compact ThemeToggle.
+ */
+
 import type { ReactNode } from "react";
 import { Check, Moon, Sun } from "lucide-react";
 

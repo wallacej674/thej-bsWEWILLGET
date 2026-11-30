@@ -15,6 +15,10 @@ const PROMISES = [
   "Miss a week? Start again the next",
 ];
 
+/**
+ * Keep a visitor-selected weekly pledge in local component state and visualize its
+ * projected effort; it does not save a member goal or create an account.
+ */
 export function Pledge() {
   const [goal, setGoal] = useState(5);
   const sliderId = useId();

@@ -20,6 +20,7 @@ depends_on = None
 
 
 def upgrade() -> None:
+    """Apply this revision: throttle sign-in failures per source instead of locking whole accounts."""
     op.create_table(
         "login_throttle_buckets",
         sa.Column("id", postgresql.UUID(as_uuid=True), nullable=False),
@@ -58,6 +59,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    """Reverse this revision; dependent data/schema may be removed."""
     op.add_column(
         "users",
         sa.Column(

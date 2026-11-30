@@ -1,3 +1,8 @@
+/**
+ * Compact appearance control for the shell and public pages. Reads the shared themeStore
+ * and saves the opposite mode on click.
+ */
+
 import { Moon, Sun } from "lucide-react";
 
 import { setTheme, useTheme } from "./themeStore";

@@ -55,6 +55,10 @@ export const SIGNUP_STEPS: SignupStep[] = [
 /** The stepper's stages: the three form steps, then checking your email. */
 export const SIGNUP_STAGES = [...SIGNUP_STEPS.map((step) => step.label), "Verify"];
 
+/**
+ * Return all field-level problems for the full signup draft without mutating it.
+ * Step-specific validation filters this result before advancing.
+ */
 export function validateSignup(fields: SignupFields): SignupErrors {
   const errors: SignupErrors = {};
   if (!fields.displayName.trim()) errors.displayName = "Enter your name.";
@@ -83,10 +87,17 @@ export function firstStepWithError(errors: SignupErrors): number {
   return SIGNUP_STEPS.findIndex((step) => step.fields.some((name) => errors[name]));
 }
 
+/**
+ * Use the same minimum length as the backend policy for immediate form feedback.
+ */
 export function passwordLongEnough(password: string): boolean {
   return password.length >= MIN_PASSWORD_LENGTH;
 }
 
+/**
+ * Require a nonempty confirmation in addition to exact equality so two blank fields do
+ * not appear complete.
+ */
 export function passwordsMatch(password: string, confirmPassword: string): boolean {
   return confirmPassword.length > 0 && confirmPassword === password;
 }
@@ -106,6 +117,10 @@ export function passwordMeter(length: number): number[] {
   ];
 }
 
+/**
+ * Explain the remaining minimum length, then encourage longer passwords using the same
+ * thresholds as the visual meter.
+ */
 export function passwordHint(length: number): string {
   if (length === 0) return `At least ${MIN_PASSWORD_LENGTH} characters.`;
   const short = MIN_PASSWORD_LENGTH - length;

@@ -17,6 +17,10 @@ EMAIL = "jonathan@example.test"
 
 
 class RecordingEmailSender:
+    """Retain reset tokens and notices so tests can exercise single-use links without
+    SMTP.
+    """
+
     def __init__(self) -> None:
         self.reset_tokens: list[str] = []
         self.changed_notices: list[str] = []
@@ -37,6 +41,7 @@ class RecordingEmailSender:
 
 @pytest.fixture
 def mail(api_client):
+    """Override outbound delivery and restore the normal dependency after each case."""
     sender = RecordingEmailSender()
     api_client.app.dependency_overrides[get_email_sender] = lambda: sender
     return sender
@@ -66,6 +71,9 @@ def login(api_client, password):
 
 
 def test_a_reset_link_sets_a_new_password(api_client, member, mail) -> None:
+    """Prove the secret changed by rejecting the old password and accepting the new one
+    after consuming the emailed token.
+    """
     response = forgot(api_client)
     assert response.status_code == 202
     [token] = mail.reset_tokens

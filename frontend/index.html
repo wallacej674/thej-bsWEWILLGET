@@ -1,5 +1,7 @@
 
   <!DOCTYPE html>
+  <!-- Browser shell: the pre-paint theme script runs before the React entry.
+       Vite resolves the module script and replaces %BASE_URL% when building. -->
   <html lang="en">
     <head>
       
@@ -17,6 +19,7 @@
 
     <body>
       
+      <!-- main.tsx mounts exactly one React root here. -->
       <div id="root"></div>
       <script type="module" src="/src/main.tsx"></script>
       

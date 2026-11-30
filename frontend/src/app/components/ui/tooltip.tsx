@@ -1,3 +1,9 @@
+/**
+ * Shared UI primitive: Radix tooltip provider, trigger, and positioned content. Feature
+ * code supplies business data and callbacks; see docs/codebase/frontend.md for the
+ * component layer.
+ */
+
 "use client";
 
 import * as React from "react";
@@ -5,6 +11,9 @@ import * as TooltipPrimitive from "@radix-ui/react-tooltip";
 
 import { cn } from "./utils";
 
+/**
+ * Share tooltip timing with the composed subtree, using zero delay unless overridden.
+ */
 function TooltipProvider({
   delayDuration = 0,
   ...props
@@ -34,6 +43,9 @@ function TooltipTrigger({
   return <TooltipPrimitive.Trigger data-slot="tooltip-trigger" {...props} />;
 }
 
+/**
+ * Portal the tooltip and its arrow with the shared anchor spacing and open/close styling.
+ */
 function TooltipContent({
   className,
   sideOffset = 0,

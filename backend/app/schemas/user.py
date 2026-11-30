@@ -1,3 +1,6 @@
+"""Describe the safe current-user response, personal data export, and password-confirmed
+deletion request. Secret authentication fields are excluded from the public profile."""
+
 from typing import Any
 from uuid import UUID
 
@@ -7,10 +10,14 @@ from app.models.user import User
 
 
 class DeleteAccountRequest(BaseModel):
+    """Require the current password before irreversible account anonymization."""
+
     password: str = Field(min_length=1, max_length=1024)
 
 
 class AccountExport(BaseModel):
+    """Package the requester's personal records without embedding teammate profiles."""
+
     id: UUID
     email: str
     display_name: str
@@ -20,12 +27,17 @@ class AccountExport(BaseModel):
 
 
 class CurrentUserResponse(BaseModel):
+    """Return the safe account identity used by the browser's authenticated session
+    state.
+    """
+
     id: UUID
     display_name: str
     avatar_url: str | None
 
     @classmethod
     def from_user(cls, user: User) -> "CurrentUserResponse":
+        """Select public fields explicitly instead of dumping authentication columns."""
         return cls(
             id=user.id,
             display_name=user.display_name,

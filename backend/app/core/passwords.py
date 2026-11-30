@@ -1,3 +1,7 @@
+"""Enforce local password length rules and hash/verify passwords with pwdlib Argon2.
+Dummy verification reduces unknown-account timing differences; successful verification
+may return an upgraded hash."""
+
 from pwdlib import PasswordHash
 
 MINIMUM_PASSWORD_LENGTH = 12
@@ -24,6 +28,7 @@ def validate_password(password: str) -> None:
 
 
 def hash_password(password: str) -> str:
+    """Enforce length/UTF-8 limits before computing the recommended salted password hash."""
     validate_password(password)
     return password_hasher.hash(password)
 

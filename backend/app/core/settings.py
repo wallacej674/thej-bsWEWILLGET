@@ -1,3 +1,7 @@
+"""Load typed environment settings, cache them per process, and reject unsafe startup
+configuration. This is the complete list of runtime settings; .env.example is the
+editable setup template."""
+
 import os
 from functools import lru_cache
 from typing import Literal
@@ -8,6 +12,14 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
+    """Load typed server configuration and centralize deployment/runtime bounds.
+
+    Process-local settings are cached by get_settings. VITE_ values belong to the
+    public browser build; server secrets do not.
+    """
+
+    # Tests must use explicit process configuration rather than accidentally loading a
+    # developer's .env.
     model_config = SettingsConfigDict(
         env_file=None if os.getenv("ENVIRONMENT") == "test" else ".env",
         extra="ignore",
@@ -88,6 +100,19 @@ class Settings(BaseSettings):
     breached_password_check_enabled: bool = True
     breached_password_timeout_seconds: float = 3.0
     openai_api_key: str | None = None
+    # The retained legacy parser is an explicit mode; missing LLM credentials do not
+    # silently select it.
+    job_posting_extraction_mode: Literal["legacy", "llm"] = "llm"
+    openai_job_posting_model: str = "gpt-5.4"
+    openai_job_posting_max_input_tokens: int = Field(default=60_000, ge=1000)
+    openai_job_posting_max_output_tokens: int = Field(default=12_000, ge=1000, le=30000)
+    openai_job_posting_timeout_seconds: int = Field(default=45, ge=1, le=120)
+    job_posting_document_max_characters: int = Field(default=50_000, ge=1000, le=200000)
+    job_posting_ai_concurrency: int = Field(default=3, ge=1, le=20)
+    job_posting_ai_cache_seconds: int = Field(default=300, ge=0, le=3600)
+    ai_autofill_daily_user_limit: int = Field(default=30, ge=0)
+    ai_autofill_daily_workspace_limit: int = Field(default=150, ge=0)
+    ai_autofill_monthly_request_limit: int = Field(default=1000, ge=0)
     openai_resume_tailor_model: str = "gpt-5.4-nano"
     openai_resume_tailor_max_input_tokens: int = 30_000
     openai_resume_tailor_max_output_tokens: int = 1_800
@@ -125,6 +150,9 @@ class Settings(BaseSettings):
             self._validate_production()
 
     def _validate_production(self) -> None:
+        """Reject unsafe transport, host, signing, and email configuration before serving
+        requests.
+        """
         if not self.auth_cookie_secure:
             raise RuntimeError("AUTH_COOKIE_SECURE must be enabled in production.")
         if not jwt_secret_is_strong(self.auth_jwt_secret_key):
@@ -177,10 +205,14 @@ def jwt_secret_is_strong(secret: str) -> bool:
 
 
 def database_ssl_mode(url: str) -> str | None:
+    """Read the effective final sslmode query value for production connection checks."""
     values = parse_qs(urlsplit(url).query).get("sslmode")
     return values[-1] if values else None
 
 
 @lru_cache
 def get_settings() -> Settings:
+    """Cache one validated settings object per process; clear the cache when overriding
+    in tests.
+    """
     return Settings()  # type: ignore[call-arg]

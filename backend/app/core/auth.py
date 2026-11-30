@@ -1,3 +1,7 @@
+"""Configure the cached AuthX JWT/cookie integration from Settings. This defines token
+lifetimes, cookie behavior, and CSRF cookie/header names shared with the frontend
+client."""
+
 from datetime import timedelta
 from functools import lru_cache
 
@@ -16,6 +20,8 @@ def get_authx() -> AuthX[None]:
         JWT_ACCESS_TOKEN_EXPIRES=timedelta(minutes=settings.auth_access_token_minutes),
         JWT_REFRESH_TOKEN_EXPIRES=timedelta(days=settings.auth_refresh_token_days),
         JWT_ACCESS_COOKIE_NAME="applytogether_access",
+        # Access is needed throughout the API; refresh credentials are sent only to
+        # auth routes.
         JWT_ACCESS_COOKIE_PATH="/api/v1",
         JWT_REFRESH_COOKIE_NAME="applytogether_refresh",
         JWT_REFRESH_COOKIE_PATH="/api/v1/auth",
@@ -23,6 +29,7 @@ def get_authx() -> AuthX[None]:
         JWT_COOKIE_SAMESITE=settings.auth_cookie_samesite,
         JWT_COOKIE_HTTP_ONLY=True,
         JWT_COOKIE_CSRF_PROTECT=True,
+        # CSRF cookies are readable by the browser at /; JWT cookies remain HTTP-only.
         JWT_ACCESS_CSRF_COOKIE_NAME="applytogether_csrf",
         JWT_ACCESS_CSRF_COOKIE_PATH="/",
         JWT_ACCESS_CSRF_HEADER_NAME="X-CSRF-Token",

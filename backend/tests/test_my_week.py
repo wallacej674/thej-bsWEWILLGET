@@ -1,3 +1,9 @@
+"""Exercise weekly goals, day/week streak boundaries, oldest open application, and
+personal totals.
+
+Read the test names as behavioral examples; shared database and API fixtures live in
+tests/conftest.py."""
+
 from datetime import UTC, date, datetime, timedelta
 
 from app.core.enums import (
@@ -21,6 +27,9 @@ def _make_application(
     status: ApplicationStatus = ApplicationStatus.APPLIED,
     slug: str | None = None,
 ) -> JobApplication:
+    """Build dated active records with explicit identity so week/day boundaries are under
+    test control.
+    """
     key = slug or application_date.isoformat()
     url = f"https://jobs.example.test/my-week/{owner.id}/{key}"
     return JobApplication(
@@ -39,6 +48,7 @@ def _make_application(
 
 
 def _my_week(api_client, workspace: Workspace, user: User) -> dict:
+    """Read the personal snapshot for a selected fixture membership."""
     response = api_client.get(
         f"/api/v1/workspaces/{workspace.id}/applications/my-week",
         headers={"X-User-Id": str(user.id)},
@@ -48,6 +58,9 @@ def _my_week(api_client, workspace: Workspace, user: User) -> dict:
 
 
 def _set_goal(api_client, workspace: Workspace, user: User, goal: int):
+    """Set the target through its API so validation and persistence participate in the
+    test.
+    """
     return api_client.patch(
         f"/api/v1/workspaces/{workspace.id}/applications/weekly-goal",
         headers={"X-User-Id": str(user.id)},
@@ -56,12 +69,16 @@ def _set_goal(api_client, workspace: Workspace, user: User, goal: int):
 
 
 def _week_start(reference: date) -> date:
+    """Match the product's Monday-start definition when constructing history."""
     return reference - timedelta(days=reference.weekday())
 
 
 def test_my_week_reports_this_week_count_and_unset_goal(
     api_client, database_session, active_member, shared_workspace
 ) -> None:
+    """An unset weekly target is distinct from zero; a current application still
+    contributes to day activity.
+    """
     database_session.add(
         _make_application(
             shared_workspace, active_member, application_date=application_today()

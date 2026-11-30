@@ -1,3 +1,9 @@
+"""Exercise pending signup, challenge/email budgets, verification, idempotency, resend
+cooldowns, and retryable mail failures.
+
+Read the test names as behavioral examples; shared database and API fixtures live in
+tests/conftest.py."""
+
 from datetime import timedelta
 
 from sqlalchemy import select
@@ -11,6 +17,10 @@ from app.services.email_delivery import EmailDeliveryError
 
 
 class RecordingEmailSender:
+    """Capture verification secrets in memory so tests can consume the exact emailed
+    link.
+    """
+
     def __init__(self) -> None:
         self.messages: list[tuple[str, str, str]] = []
 
@@ -21,6 +31,10 @@ class RecordingEmailSender:
 
 
 class FailingEmailSender:
+    """Simulate provider refusal after pending-registration persistence to exercise
+    resend recovery.
+    """
+
     def send_verification_email(
         self, *, recipient: str, display_name: str, token: str
     ) -> None:
@@ -30,6 +44,9 @@ class FailingEmailSender:
 def test_verification_limits_share_ip_budget_between_signup_and_resend(
     api_client, monkeypatch
 ) -> None:
+    """One source must not double its hourly mail-request budget by alternating signup
+    and resend endpoints.
+    """
     monkeypatch.setattr(get_settings(), "verification_email_hourly_ip_limit", 1)
     assert (
         api_client.post(

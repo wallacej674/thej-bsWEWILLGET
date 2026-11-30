@@ -11,6 +11,10 @@ import { Avatar, CtaButtons, GoalRing, Kicker } from "./landingParts";
 
 const WORDS = ["accountable", "present", "active"];
 
+/**
+ * Cycle the mission adjective through a small local list with transition timing supplied
+ * by useRotation.
+ */
 function RotatingWord() {
   const index = useRotation(WORDS.length, 2400);
   return (
@@ -42,6 +46,10 @@ const ORBIT_START = 17;
 // loop up with the eight members taking turns.
 const ORBIT_STEPS = 56;
 
+/**
+ * Place one sample member on a rotating ring and counter-rotate the avatar to keep it
+ * upright.
+ */
 function Orbiter({
   id,
   angle,
@@ -86,6 +94,10 @@ function Orbiter({
   );
 }
 
+/**
+ * Coordinate sample member pings and a looping shared goal from one animation step, with
+ * separate inner/outer ring rotations.
+ */
 function Orbit() {
   const ref = useRef<HTMLDivElement>(null);
   const step = useStepper(ref, ORBIT_STEPS, 1600);
@@ -145,6 +157,10 @@ function Orbit() {
 
 const HEADLINE = ["Stay", <RotatingWord key="word" />, "together."];
 
+/**
+ * Pair the readable mission headline with the decorative crew/goal animation and signup
+ * navigation.
+ */
 export function LandingHero() {
   return (
     <section className="relative overflow-hidden pt-28 sm:pt-32">

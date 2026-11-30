@@ -1,3 +1,8 @@
+/**
+ * Check email-shape hints and how input plus request phase choose ring progress,
+ * color, and coaching text. These hints do not authenticate an account.
+ */
+
 import { describe, expect, it } from "vitest";
 
 import { coachingLine, looksLikeEmail, ringTone, signInProgress } from "./signInModel";

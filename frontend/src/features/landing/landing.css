@@ -40,6 +40,7 @@
   .landing-orbit {
     animation: landing-spin var(--orbit-duration, 48s) linear infinite;
   }
+  /* Equal duration with reversed direction keeps ring contents visually upright. */
   .landing-orbit-counter {
     animation: landing-spin var(--orbit-duration, 48s) linear infinite reverse;
   }
@@ -80,6 +81,7 @@
   background-size: 200% 100%;
 }
 
+/* Static decorative texture; unlike the demo keyframes it requires no timer. */
 .landing-dots {
   background-image: radial-gradient(
     color-mix(in srgb, var(--primary) 18%, transparent) 1px,

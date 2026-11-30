@@ -17,6 +17,9 @@ depends_on = None
 
 
 def upgrade() -> None:
+    """Apply this revision: single-use password reset tokens (SEC-10)."""
+    # Store only token digests and lifecycle timestamps; plaintext reset secrets stay
+    # in delivered links.
     op.create_table(
         "password_reset_tokens",
         sa.Column("id", postgresql.UUID(as_uuid=True), nullable=False),
@@ -41,6 +44,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    """Reverse this revision; dependent data/schema may be removed."""
     op.drop_index(
         "ix_password_reset_tokens_user_id", table_name="password_reset_tokens"
     )

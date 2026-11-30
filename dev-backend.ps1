@@ -1,9 +1,15 @@
+<#
+.SYNOPSIS
+Prepare and run the local API: start the development database, sync locked Python dependencies, apply migrations, check port 8000, and run Uvicorn. Run from a development checkout; this script performs setup and database migrations.
+#>
+
 $ErrorActionPreference = "Stop"
 
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $BackendDir = Join-Path $Root "backend"
 $BackendPort = 8000
 
+# Print a labeled step and run its script block in this foreground terminal.
 function Invoke-Step {
     param(
         [string]$Label,
@@ -15,6 +21,8 @@ function Invoke-Step {
     & $Command
 }
 
+# Successful binding returns without output; two failed probes report listeners
+# and throw. Always dispose probes so the check itself does not hold the port.
 function Test-PortAvailable {
     param([int]$Port)
 
@@ -33,6 +41,7 @@ function Test-PortAvailable {
         $Probe.Stop()
     }
 
+    # Give a recently stopped listener a brief chance to release its socket.
     Start-Sleep -Milliseconds 500
     $RetryProbe = [System.Net.Sockets.TcpListener]::new(
         [System.Net.IPAddress]::Loopback,
@@ -75,6 +84,7 @@ try {
     Invoke-Step "Preparing backend" {
         Set-Location $BackendDir
         uv sync --locked
+        # Bring the local database schema to the checked-out revision before serving.
         uv run alembic upgrade head
     }
 
@@ -84,5 +94,6 @@ try {
     }
 }
 finally {
+    # Return to the repository after Uvicorn exits or setup raises an error.
     Set-Location $Root
 }

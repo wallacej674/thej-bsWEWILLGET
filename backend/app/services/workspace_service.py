@@ -1,3 +1,7 @@
+"""Enforce workspace ownership, invitation lifecycle, member caps, role management, email
+visibility, and soft deletion. Membership admission locks the workspace before
+counting or inserting members."""
+
 from uuid import UUID
 
 from sqlalchemy import select
@@ -37,6 +41,7 @@ from app.schemas.workspace import (
 
 
 def _pagination(page: int, page_size: int, total: int) -> Pagination:
+    """Keep empty-result page counts consistent with other list responses."""
     return Pagination(
         page=page,
         page_size=page_size,
@@ -46,10 +51,16 @@ def _pagination(page: int, page_size: int, total: int) -> Pagination:
 
 
 class WorkspaceService:
+    """Coordinate workspace authority, invitation admission, and safe member visibility."""
+
     def __init__(self, repository: WorkspaceRepository | None = None) -> None:
+        """Inject query behavior for tests while keeping admission/management rules here."""
         self._repository = repository or WorkspaceRepository()
 
     def _enforce_member_cap(self, session: Session, workspace_id: UUID) -> None:
+        """Lock before counting so simultaneous admissions cannot each claim the same
+        last slot.
+        """
         cap = get_settings().workspace_member_cap
         if self._repository.count_active_members(session, workspace_id) >= cap:
             raise AppError(
@@ -61,6 +72,7 @@ class WorkspaceService:
     def list_accessible_workspaces(
         self, session: Session, user_id: UUID
     ) -> WorkspaceListResponse:
+        """Project active memberships into browser workspace choices."""
         memberships = self._repository.list_active_for_user(session, user_id)
         return WorkspaceListResponse(
             items=[
@@ -76,6 +88,9 @@ class WorkspaceService:
     def get_accessible_workspace(
         self, session: Session, workspace_id: UUID, user_id: UUID
     ) -> WorkspaceSummary:
+        """Require one accessible live workspace without exposing unrelated membership
+        rows.
+        """
         membership = self._repository.get_active_for_user(
             session, workspace_id, user_id
         )
@@ -91,6 +106,7 @@ class WorkspaceService:
     def create_workspace(
         self, session: Session, owner_id: UUID, payload: WorkspaceCreate
     ) -> WorkspaceSummary:
+        """Enforce the owner allowance, create the workspace/owner membership, and commit."""
         limit = get_settings().max_workspaces_per_user
         if self._repository.count_owned_workspaces(session, owner_id) >= limit:
             raise AppError(
@@ -179,6 +195,7 @@ class WorkspaceService:
         invited_by_user_id: UUID,
         payload: WorkspaceInvitationCreate,
     ) -> WorkspaceInvitationResponse:
+        """Require owner privileges and record a pending invitation without admitting the guest."""
         self._require_owner(actor_membership)
         self._enforce_member_cap(session, workspace_id)
         pending_limit = get_settings().max_pending_invitations_per_workspace
@@ -242,6 +259,7 @@ class WorkspaceService:
     def list_invitation_inbox(
         self, session: Session, user: User
     ) -> InvitationInboxResponse:
+        """Return pending invitations matching this authenticated user's email."""
         return InvitationInboxResponse(
             items=[
                 InvitationInboxItem(
@@ -264,6 +282,7 @@ class WorkspaceService:
     def accept_invitation(
         self, session: Session, invitation_id: UUID, user: User
     ) -> WorkspaceSummary:
+        """Lock the workspace, recheck the pending invite/cap, admit the recipient, and commit."""
         set_workspace_actor(session, user.id)
         invitation = self._repository.get_pending_invitation_for_email(
             session, invitation_id, user.email, lock=False
@@ -306,6 +325,7 @@ class WorkspaceService:
     def decline_invitation(
         self, session: Session, invitation_id: UUID, user: User
     ) -> None:
+        """Consume the recipient's pending invitation without granting membership."""
         invitation = self._repository.get_pending_invitation_for_email(
             session, invitation_id, user.email
         )
@@ -329,6 +349,7 @@ class WorkspaceService:
         page: int = 1,
         page_size: int = 20,
     ) -> WorkspaceInvitationListResponse:
+        """Require owner authority before exposing recipient email search or pagination."""
         self._require_owner(actor_membership)
         invitations, total = self._repository.list_pending_invitations(
             session, workspace_id, search=search, page=page, page_size=page_size
@@ -353,6 +374,9 @@ class WorkspaceService:
         actor_membership: WorkspaceMembership,
         invitation_id: UUID,
     ) -> None:
+        """Mark the scoped pending invitation declined so it no longer grants an
+        admission path.
+        """
         self._require_owner(actor_membership)
         invitation = self._repository.get_pending_invitation(
             session, workspace_id, invitation_id
@@ -373,6 +397,7 @@ class WorkspaceService:
         actor_membership: WorkspaceMembership,
         user_id: UUID,
     ) -> None:
+        """Require owner management privileges and remove eligible non-owner membership."""
         self._require_owner(actor_membership)
         membership = self._repository.get_active_membership(
             session, workspace_id, user_id
@@ -397,6 +422,7 @@ class WorkspaceService:
         user_id: UUID,
         payload: WorkspaceMemberRoleUpdate,
     ) -> WorkspaceMember:
+        """Require owner privileges to change a non-owner member/admin role."""
         self._require_owner(actor_membership)
         membership = self._repository.get_active_membership(
             session, workspace_id, user_id
@@ -432,6 +458,7 @@ class WorkspaceService:
         workspace_id: UUID,
         actor_membership: WorkspaceMembership,
     ) -> None:
+        """Require owner privileges and soft-delete the workspace with attribution."""
         self._require_owner(actor_membership)
         workspace = self._repository.get_workspace(session, workspace_id)
         if workspace is None:
@@ -472,6 +499,9 @@ class WorkspaceService:
         membership.updated_at = utc_now()
 
     def _require_owner(self, membership: WorkspaceMembership) -> None:
+        """Keep workspace management exclusive to owners, even when admins may moderate
+        applications.
+        """
         if membership.role != MembershipRole.OWNER:
             raise AppError(
                 403,

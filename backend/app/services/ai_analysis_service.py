@@ -1,3 +1,7 @@
+"""Generate or retrieve per-user resume analysis for a visible application. Validate
+resume/job-description readiness, reserve durable quota before provider work, validate
+output, and save provider/model provenance."""
+
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -26,6 +30,10 @@ PROMPT_VERSION = "resume-tailor-v1"
 
 @dataclass
 class ResumeTailorPrompt:
+    """Collect the current application and requesting user's private resume into provider
+    input.
+    """
+
     company_name: str
     job_title: str
     job_description: str
@@ -34,6 +42,8 @@ class ResumeTailorPrompt:
 
 
 class AiAnalysisService:
+    """Own readiness, private result identity, quotas, and provider-result persistence."""
+
     def __init__(
         self,
         *,
@@ -41,6 +51,9 @@ class AiAnalysisService:
         resume_repository: ResumeRepository | None = None,
         analysis_repository: AiAnalysisRepository | None = None,
     ) -> None:
+        """Accept replaceable query objects so tests can control application, resume, and
+        saved-analysis lookups.
+        """
         self._applications = application_repository or ApplicationRepository()
         self._resumes = resume_repository or ResumeRepository()
         self._analyses = analysis_repository or AiAnalysisRepository()
@@ -52,6 +65,7 @@ class AiAnalysisService:
         application_id: UUID,
         current_user: User,
     ) -> ResumeTailorAnalysisResponse:
+        """Read this user's saved analysis after confirming application visibility."""
         application = self._require_active_application(
             session, workspace_id, application_id
         )
@@ -74,6 +88,7 @@ class AiAnalysisService:
         current_user: User,
         provider: AiProvider,
     ) -> ResumeTailorAnalysisResponse:
+        """Reserve durable quota, validate provider output, and save this user's analysis."""
         application = self._require_active_application(
             session, workspace_id, application_id
         )
@@ -160,6 +175,9 @@ class AiAnalysisService:
         # visible application. The analysis is keyed per (application, user), so
         # it is the requesting member's own artifact and never mutates the
         # application or another member's analysis.
+        """Require a visible active job; analysis ownership follows the requester, not
+        its author.
+        """
         application = self._applications.get_in_workspace(
             session, workspace_id, application_id
         )

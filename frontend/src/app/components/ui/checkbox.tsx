@@ -1,3 +1,9 @@
+/**
+ * Shared UI primitive: Styled Radix checkbox and checked-state indicator. Feature code
+ * supplies business data and callbacks; see docs/codebase/frontend.md for the component
+ * layer.
+ */
+
 "use client";
 
 import * as React from "react";
@@ -6,6 +12,10 @@ import { CheckIcon } from "lucide-react";
 
 import { cn } from "./utils";
 
+/**
+ * Style Radix checked/indeterminate/disabled states and the check indicator; the caller
+ * chooses controlled or default state.
+ */
 function Checkbox({
   className,
   ...props

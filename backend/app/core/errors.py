@@ -1,3 +1,7 @@
+"""Represent domain failures as AppError and install consistent HTTP/validation exception
+handlers. The frontend ApiError consumes the resulting error code, message, and
+details envelope."""
+
 import logging
 from collections.abc import Awaitable, Callable
 from typing import Any
@@ -11,6 +15,12 @@ from app.core.security_events import security_event
 
 
 class AppError(Exception):
+    """Carry a deliberate public HTTP failure with a stable machine-readable code.
+
+    Only put browser-safe information in message/details. Internal exceptions and
+    credentials must not be copied into this envelope.
+    """
+
     def __init__(
         self,
         status_code: int,
@@ -27,10 +37,14 @@ class AppError(Exception):
 
 
 def error_payload(code: str, message: str, details: Any = None) -> dict[str, Any]:
+    """Build the one envelope consumed by the browser client and middleware errors."""
     return {"error": {"code": code, "message": message, "details": details}}
 
 
 async def app_error_handler(request: Request, error: Exception) -> JSONResponse:
+    """Serialize domain failures and record refused access without exposing internal
+    exceptions.
+    """
     if not isinstance(error, AppError):
         raise TypeError("Expected AppError")
     if error.status_code in {401, 403}:
@@ -54,6 +68,7 @@ async def app_error_handler(request: Request, error: Exception) -> JSONResponse:
 
 
 async def validation_error_handler(_request: Request, error: Exception) -> JSONResponse:
+    """Translate FastAPI request validation into the same structured error contract."""
     if not isinstance(error, RequestValidationError):
         raise TypeError("Expected RequestValidationError")
     return JSONResponse(
@@ -70,5 +85,6 @@ ExceptionHandler = Callable[[Request, Exception], Awaitable[JSONResponse]]
 
 
 def install_error_handlers(app: FastAPI) -> None:
+    """Register domain/validation handlers without changing unrelated exception behavior."""
     app.add_exception_handler(AppError, app_error_handler)
     app.add_exception_handler(RequestValidationError, validation_error_handler)

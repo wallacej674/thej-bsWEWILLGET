@@ -1,3 +1,7 @@
+"""Share signup/resend budgets across workers and validate the Turnstile signup
+challenge. IP request limits and recipient-domain delivery limits protect distinct
+parts of the email flow."""
+
 from datetime import timedelta
 from hmac import digest
 from urllib.parse import urlsplit
@@ -21,6 +25,9 @@ _buckets = table(
 
 
 def limit_verification_request(session: Session, request: Request) -> None:
+    """Persist one IP-budget reservation shared by signup and resend before downstream
+    work.
+    """
     host = request.client.host if request.client is not None else "unknown"
     settings = get_settings()
     retry_after = _reserve_email_budget(
@@ -38,6 +45,9 @@ def limit_verification_request(session: Session, request: Request) -> None:
 
 
 def reserve_verification_delivery(session: Session, email: str) -> bool:
+    """Reserve the recipient domain's email budget without committing the caller's
+    registration.
+    """
     domain = email.rsplit("@", 1)[-1]
     settings = get_settings()
     return (
@@ -49,6 +59,9 @@ def reserve_verification_delivery(session: Session, email: str) -> bool:
 
 
 def _reserve_email_budget(session: Session, value: str, limit: int) -> int | None:
+    """Atomically increment a keyed hourly bucket; return retry seconds when no capacity
+    remains.
+    """
     settings = get_settings()
     now = utc_now()
     hour = now.replace(minute=0, second=0, microsecond=0)
@@ -70,6 +83,9 @@ def _reserve_email_budget(session: Session, value: str, limit: int) -> int | Non
 
 
 def verify_signup_challenge(token: str | None) -> None:
+    """Require successful signup action and expected frontend hostname from the challenge
+    provider.
+    """
     settings = get_settings()
     if not settings.turnstile_secret_key:
         if settings.environment == "production":
@@ -99,12 +115,18 @@ def verify_signup_challenge(token: str | None) -> None:
 
 
 def _challenge_failed() -> AppError:
+    """Distinguish rejected/missing challenge proof from temporary provider
+    unavailability.
+    """
     return AppError(
         422, "signup_challenge_failed", "Complete the security check and try again."
     )
 
 
 def _challenge_unavailable() -> AppError:
+    """Return a retryable failure when challenge configuration/transport cannot validate
+    signup.
+    """
     return AppError(
         503,
         "signup_challenge_unavailable",

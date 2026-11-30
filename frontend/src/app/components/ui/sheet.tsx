@@ -1,3 +1,9 @@
+/**
+ * Shared UI primitive: Side-positioned modal panel variants built on Radix Dialog. Feature
+ * code supplies business data and callbacks; see docs/codebase/frontend.md for the
+ * component layer.
+ */
+
 "use client";
 
 import * as React from "react";
@@ -6,6 +12,9 @@ import { XIcon } from "lucide-react";
 
 import { cn } from "./utils";
 
+/**
+ * Provide Radix Dialog state for a panel placed against a viewport edge.
+ */
 function Sheet({ ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
   return <SheetPrimitive.Root data-slot="sheet" {...props} />;
 }
@@ -44,6 +53,10 @@ function SheetOverlay({
   );
 }
 
+/**
+ * Portal the overlay and edge-positioned panel, defaulting to the right, with a shared
+ * close control.
+ */
 function SheetContent({
   className,
   children,

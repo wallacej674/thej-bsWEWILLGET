@@ -32,6 +32,8 @@ EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 
 @dataclass(frozen=True)
 class Rate:
+    """Represent an allowed count and clock-window duration after parsing configuration."""
+
     limit: int
     seconds: int
 
@@ -46,11 +48,13 @@ def parse_rate(value: str) -> Rate:
 
 
 def window_start(now: datetime, seconds: int) -> datetime:
+    """Align a UTC timestamp to a fixed epoch-based window shared across workers."""
     elapsed = int((now - EPOCH).total_seconds())
     return EPOCH + timedelta(seconds=elapsed - elapsed % seconds)
 
 
 def rate_limited(retry_after_seconds: int) -> AppError:
+    """Build consistent retry details and Retry-After while ensuring a positive wait."""
     wait = max(1, retry_after_seconds)
     if wait < 60:
         when = f"{wait} second{'' if wait == 1 else 's'}"

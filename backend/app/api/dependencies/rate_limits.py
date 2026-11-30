@@ -1,3 +1,6 @@
+"""Build route dependencies that count requests against a signed-in user. Each dependency
+reads its rate from Settings and delegates shared counters to services/rate_limit.py."""
+
 from collections.abc import Callable
 
 from app.api.dependencies.current_user import CurrentUser, DatabaseSession
@@ -13,6 +16,9 @@ def limit_per_user(rule: str, setting: str) -> Callable[..., None]:
     """
 
     def dependency(current_user: CurrentUser, session: DatabaseSession) -> None:
+        """Count by the verified user ID rather than a caller-supplied body/header
+        identifier.
+        """
         enforce(session, rule, str(current_user.id), getattr(get_settings(), setting))
 
     return dependency

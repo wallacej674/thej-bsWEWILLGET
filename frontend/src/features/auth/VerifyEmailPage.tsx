@@ -1,3 +1,9 @@
+/**
+ * Consumes the emailed verification token, shows pending/success/invalid states, and
+ * offers resend recovery. useUrlToken removes the secret from the address bar after
+ * capturing it.
+ */
+
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 
@@ -18,6 +24,10 @@ interface VerifyEmailPageProps {
 
 type VerificationState = "loading" | "verified" | "invalid";
 
+/**
+ * Attempt verification once for the captured token, then show success or email-resend
+ * recovery. Verifying an email does not itself sign the visitor in.
+ */
 export function VerifyEmailPage({
   onVerify,
   onResend,
@@ -34,6 +44,7 @@ export function VerifyEmailPage({
   const attemptedToken = useRef<string>(undefined);
 
   useEffect(() => {
+    // Effect reruns must not resubmit the one-time token when callbacks change.
     if (!token || attemptedToken.current === token) return;
     attemptedToken.current = token;
     void onVerify(token)

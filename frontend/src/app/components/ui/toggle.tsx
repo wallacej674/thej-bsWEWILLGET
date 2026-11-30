@@ -1,3 +1,9 @@
+/**
+ * Shared UI primitive: Radix pressed/unpressed button with shared size and style variants.
+ * Feature code supplies business data and callbacks; see docs/codebase/frontend.md for the
+ * component layer.
+ */
+
 "use client";
 
 import * as React from "react";
@@ -28,6 +34,10 @@ const toggleVariants = cva(
   },
 );
 
+/**
+ * Apply the shared variant/size contract to a Radix pressed-state button; it is separate
+ * from a form checkbox.
+ */
 function Toggle({
   className,
   variant,

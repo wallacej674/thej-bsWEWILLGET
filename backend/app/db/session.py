@@ -1,3 +1,7 @@
+"""Cache the SQLAlchemy engine/session factory and yield one request session with
+guaranteed close. PostgreSQL statement and idle-transaction timeouts constrain long-
+running work."""
+
 from collections.abc import Generator
 from functools import lru_cache
 
@@ -9,6 +13,9 @@ from app.core.settings import get_settings
 
 @lru_cache
 def get_engine() -> Engine:
+    """Build the pooled runtime connection using restricted credentials and server-side
+    timeouts.
+    """
     settings = get_settings()
     # A runaway query or a transaction left open can't hold a connection (or
     # locks) for long: Postgres cancels them server-side (SEC-12).
@@ -28,10 +35,14 @@ def get_engine() -> Engine:
 
 @lru_cache
 def get_session_factory() -> sessionmaker[Session]:
+    """Reuse engine-bound factories while retaining loaded fields after service commits."""
     return sessionmaker(bind=get_engine(), expire_on_commit=False)
 
 
 def get_db() -> Generator[Session, None, None]:
+    """Yield a request session and always close it; commit/rollback decisions belong to
+    callers.
+    """
     session = get_session_factory()()
     try:
         yield session

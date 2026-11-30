@@ -1,9 +1,17 @@
 # ApplyHuddle
 
+## Understand the codebase
+
+Start with the [codebase reading guide](docs/codebase/README.md). It explains
+the vocabulary, follows requests through the frontend and backend, and links
+to a [file-by-file index](docs/codebase/file-index.md), including tests,
+migrations, configuration, and assets. Source-file introductions explain local
+responsibilities; the guides explain how those responsibilities fit together.
+
 ApplyHuddle is a shared job-application accountability workspace for Jonathan
 and Kareem. Milestone 1, the FastAPI/PostgreSQL foundation, is complete.
 Milestone 2 integrates the React/Vite frontend with that API for shared
-visibility, owner-only changes, soft deletion, restoration, filtering, and
+visibility, owner-only editing, moderated soft deletion, restoration, filtering, and
 pagination. Milestone 3 replaces the normal development identity flow with
 secure email/password authentication. Google login remains a future enhancement
 that can link to the existing `users` records.
@@ -62,8 +70,9 @@ rotation, and password-change revocation.
 
 New accounts are created through `/signup` and remain in
 `pending_registrations` until the email owner follows a one-time verification
-link. Only the token digest is stored. Verification creates the user, claims
-matching workspace invitations, or creates the requested fallback workspace.
+link. Only the token digest is stored. Verification creates the user and the
+requested workspace with an owner membership. Incoming workspace invitations
+are accepted separately through the invitation inbox after signing in.
 
 Verification email is sent by the backend through Google SMTP. Configure
 `SMTP_USERNAME`, `SMTP_APP_PASSWORD`, `SMTP_FROM_EMAIL`, and
@@ -155,7 +164,7 @@ Copy-Item .env.example .env.local
 Set the seeded UUID values in `frontend/.env.local`:
 
 ```dotenv
-VITE_API_BASE_URL=http://localhost:8000
+VITE_API_BASE_URL=/api
 VITE_JONATHAN_USER_ID=<Jonathan UUID printed by the seed command>
 VITE_KAREEM_USER_ID=<Kareem UUID printed by the seed command>
 ```
@@ -174,9 +183,10 @@ Open `http://localhost:5173`. The backend permits that origin through
 
 ## Development identity
 
-The Milestone 2 frontend is not production authentication. It lets the user
-choose one of the configured seeded identities, stores that selection in local
-storage, and sends its UUID as `X-User-Id` on API requests. The backend resolves
+The optional development identity adapter lets the user choose one of the
+configured seeded identities, stores that selection in local storage, and
+sends its UUID as `X-User-Id` on API requests. Normal authentication uses
+email/password sessions instead. The backend resolves
 the user and workspace; request bodies never choose application ownership.
 `DEV_IDENTITY_HEADER_ENABLED=true` is valid only in development or test, and
 the header is honoured only for requests from the same machine.

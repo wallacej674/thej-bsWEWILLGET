@@ -8,6 +8,7 @@ import { LoaderCircle } from "lucide-react";
 import { AnimatePresence, MotionConfig, motion, useAnimate, useReducedMotion } from "motion/react";
 
 import { ThemeToggle } from "../../app/theme/ThemeToggle";
+import { ApiError } from "../../api/client";
 import { EASE_OUT } from "../dashboard/dashboardStyles";
 import type { LoginCredentials } from "./authApi";
 import { AuthGoalRing } from "./AuthGoalRing";
@@ -40,17 +41,25 @@ function isWaitError(error: unknown): boolean {
   return code === "login_throttled" || code === "rate_limited";
 }
 
+/**
+ * Separate network/server failures from rejected credentials so the coaching text does
+ * not blame a password for an outage.
+ */
+function isUnavailableError(error: unknown): boolean {
+  return errorCode(error) === "network_error" ||
+    (error instanceof ApiError && (error.status === 0 || error.status >= 500));
+}
+
+/**
+ * Keep credential failures generic, preserve server-supplied wait instructions, and give
+ * a distinct recovery message for unavailability.
+ */
 function loginErrorMessage(error: unknown): string {
   // The server says how long to wait, e.g. "Try again in 4 minutes."
   if (isWaitError(error) && error instanceof Error && error.message) {
     return error.message;
   }
-  if (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    error.code === "network_error"
-  ) {
+  if (isUnavailableError(error)) {
     return "ApplyHuddle is unavailable. Check the connection and try again.";
   }
 
@@ -127,8 +136,9 @@ export function LoginPage({ onLogin }: LoginPageProps) {
       setPhase("idle");
     } catch (caught) {
       setError(loginErrorMessage(caught));
-      setPhase(isWaitError(caught) ? "throttled" : "error");
-      if (!reduceMotion && column.current) {
+      const unavailable = isUnavailableError(caught);
+      setPhase(isWaitError(caught) ? "throttled" : unavailable ? "unavailable" : "error");
+      if (!unavailable && !reduceMotion && column.current) {
         void animate(column.current, SHAKE, { duration: 0.45, ease: "easeOut" });
       }
     } finally {

@@ -59,4 +59,9 @@ describe("coachingLine", () => {
     expect(coachingLine("throttled", "maya@example.test", "")).toBe("Too many tries. Take a short break.");
     expect(ringTone("throttled", "")).toBe("destructive");
   });
+
+  it("distinguishes a connection failure from a password rejection", () => {
+    expect(coachingLine("unavailable", "maya@example.test", "")).toBe("We couldn't connect. Try again.");
+    expect(ringTone("unavailable", "")).toBe("primary");
+  });
 });

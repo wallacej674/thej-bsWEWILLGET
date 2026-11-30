@@ -7,7 +7,8 @@ $ErrorActionPreference = "Stop"
 
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $FrontendDir = Join-Path $Root "frontend"
-$env:VITE_API_BASE_URL = "http://localhost:8000"
+# This process setting overrides env-file routing for the local launch.
+$env:VITE_API_BASE_URL = "/api"
 
 # Keep npm output attached to this terminal, with a visible setup/start label.
 function Invoke-Step {

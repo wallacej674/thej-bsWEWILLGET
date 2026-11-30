@@ -1,3 +1,9 @@
+/**
+ * Shared UI primitive: Radix trigger-based dropdown menus with submenus and selectable
+ * items. Feature code supplies business data and callbacks; see docs/codebase/frontend.md
+ * for the component layer.
+ */
+
 "use client";
 
 import * as React from "react";
@@ -6,6 +12,9 @@ import { CheckIcon, ChevronRightIcon, CircleIcon } from "lucide-react";
 
 import { cn } from "./utils";
 
+/**
+ * Provide Radix menu state around the trigger/content composition.
+ */
 function DropdownMenu({
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
@@ -31,6 +40,10 @@ function DropdownMenuTrigger({
   );
 }
 
+/**
+ * Portal the menu with a default gap from its anchor; caller positioning props can
+ * override defaults.
+ */
 function DropdownMenuContent({
   className,
   sideOffset = 4,
@@ -59,6 +72,10 @@ function DropdownMenuGroup({
   );
 }
 
+/**
+ * Render a selectable item with optional destructive/inset styling; the caller owns the
+ * selected action.
+ */
 function DropdownMenuItem({
   className,
   inset,
@@ -198,6 +215,9 @@ function DropdownMenuSub({
   return <DropdownMenuPrimitive.Sub data-slot="dropdown-menu-sub" {...props} />;
 }
 
+/**
+ * Keep the nested-menu chevron with the submenu activation element.
+ */
 function DropdownMenuSubTrigger({
   className,
   inset,

@@ -1,27 +1,41 @@
 # ApplyHuddle frontend
 
-The Milestone 2 frontend is a React, TypeScript, Vite application integrated
+The frontend is a React, TypeScript, Vite application integrated
 with the ApplyHuddle FastAPI backend. npm is the package manager; use the
 committed `package-lock.json` and `npm ci`.
 
+Start with the [codebase reading guide](../docs/codebase/README.md) and
+[frontend file guide](../docs/codebase/frontend.md) to understand how pages,
+API adapters, authentication, shared components, and styling fit together.
+
 ## Configure and run
 
-First migrate, seed, and start the backend as described in the repository
-README. Copy the frontend environment example:
+First configure, migrate, and start the backend as described in the repository
+README. Seeding is optional development data; normal signup uses verified
+email accounts. Copy the frontend environment example:
 
 ```powershell
 Copy-Item .env.example .env.local
 ```
 
-Set:
+Normal email/password authentication needs only the API base for local routing:
 
 ```dotenv
-VITE_API_BASE_URL=http://localhost:8000
+VITE_API_BASE_URL=/api
+```
+
+For the optional development identity adapter, additionally configure:
+
+```dotenv
+VITE_API_BASE_URL=/api
+VITE_ENABLE_DEV_IDENTITY_SWITCHER=true
 VITE_JONATHAN_USER_ID=<Jonathan UUID printed by backend seed>
 VITE_KAREEM_USER_ID=<Kareem UUID printed by backend seed>
 ```
 
-The backend development configuration must allow the Vite origin:
+Vite forwards `/api` to the backend at `http://127.0.0.1:8000`. This keeps
+browser requests and authentication cookies on the frontend origin. If you
+explicitly configure a separate API origin, allow the Vite origin in the backend:
 
 ```dotenv
 CORS_ORIGINS=["http://localhost:5173","http://127.0.0.1:5173"]
@@ -47,9 +61,10 @@ Open `http://localhost:5173`.
   responses, and converts backend error envelopes into `ApiError`.
 - Browser routes cover the dashboard, applications list, create, detail, edit,
   current-user deleted records, workspace, profile, and not-found pages.
-- Active applications are shared across workspace members. Edit, delete, and
-  restore actions are owner-only. The UI hides owner mutations where
-  appropriate, but backend authorization is still definitive.
+- Active applications are shared across workspace members. Editing requires
+  application ownership. Authors and workspace owners/admins can soft-delete;
+  the deleting user controls restoration and permanent deletion. Backend
+  authorization is definitive.
 - Backend validation details are mapped to form fields when possible. Network,
   access, and unexpected-response failures use page or toast error states.
 
@@ -70,16 +85,16 @@ npm alias. The `typescript` dependency supplies the TypeScript 6.0.3 API for
 typescript-eslint, whose supported range is currently below 6.1. Use the npm
 script so type checks consistently run the version 7 compiler.
 
-## Known limitations
+## Implementation notes and limits
 
-- Identity selection is a development aid, not authentication.
-- Only the seeded Jonathan and Kareem identities are configured by default.
-- The first discovered workspace is used; workspace switching and
-  administration are not implemented.
-- There is no production deployment or end-to-end browser test suite.
-- Direct navigation to a client route requires a host configured to fall back
-  to `index.html`; Vite development mode already does this.
-
-See
-[../docs/frontend-backend-integration.md](../docs/frontend-backend-integration.md)
-for setup details and honest manual smoke steps.
+- `src/app/App.tsx` contains routing, workspace selection, page controllers,
+  and the application form. Feature folders hold reusable views and rules.
+- Workspace switching, administration, invitations, weekly goals, resume
+  upload/tailoring, profile controls, and the deleted bin are implemented.
+- The old `/deleted` URL redirects to the profile bin.
+- The seeded identity adapter requires development mode and explicit opt-in.
+- Hosting configuration is in `vercel.json`; client routes need the SPA
+  fallback and API requests need a correctly configured backend destination.
+- There is no browser end-to-end test suite. See the
+  [integration guide](../docs/frontend-backend-integration.md) for manual smoke
+  checks, cookie behavior, local routing, and backend authorization rules.

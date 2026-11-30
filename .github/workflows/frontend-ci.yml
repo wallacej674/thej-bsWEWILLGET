@@ -1,5 +1,8 @@
+# Exercise the same lint/type/test/build scripts documented for local development.
 name: Frontend CI
 
+
+# Documentation outside frontend does not trigger this path-filtered job.
 on:
   pull_request:
     paths:
@@ -33,6 +36,7 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
+      # npm ci reproduces package-lock.json instead of resolving a new tree.
       - name: Install locked dependencies
         run: npm ci
 
@@ -48,5 +52,6 @@ jobs:
       - name: Test
         run: npm test
 
+      # Type checks and tests do not replace verifying the actual Vite bundle.
       - name: Build
         run: npm run build

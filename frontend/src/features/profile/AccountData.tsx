@@ -1,8 +1,18 @@
+/**
+ * Account export and deletion controls. Calls account-data endpoints and asks the parent
+ * to clear the session after deletion; backend code owns the actual export and
+ * anonymization rules.
+ */
+
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { ApiError } from "../../api/client";
 import type { ApiClient } from "../applications/api";
 
+/**
+ * Expose account export and password-confirmed deletion. The backend supplies the
+ * export/anonymization behavior; onDeleted clears the parent session afterward.
+ */
 export function AccountData({ client, onDeleted }: {
   client: ApiClient;
   onDeleted(): Promise<void>;
@@ -23,6 +33,7 @@ export function AccountData({ client, onDeleted }: {
       link.href = url;
       link.download = "applyhuddle-data.json";
       link.click();
+      // Release the temporary blob only after the click has initiated download.
       setTimeout(() => URL.revokeObjectURL(url), 0);
     } catch {
       setError("Could not download your data. Try again.");
@@ -38,6 +49,7 @@ export function AccountData({ client, onDeleted }: {
     try {
       await client.delete("/users/me", { password });
       setPassword("");
+      // The API operation succeeded; now remove the local authenticated view.
       await onDeleted();
     } catch (failure) {
       setError(failure instanceof ApiError ? failure.message : "Could not delete your account.");

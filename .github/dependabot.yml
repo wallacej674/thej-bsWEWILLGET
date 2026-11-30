@@ -7,6 +7,7 @@ updates:
     directory: /frontend
     schedule:
       interval: weekly
+    # Group compatible updates while leaving major-version reviews distinct.
     groups:
       frontend-minor-and-patch:
         update-types: [minor, patch]

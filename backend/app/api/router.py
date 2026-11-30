@@ -1,3 +1,7 @@
+"""Combine authentication, applications, resume analysis, profile, users, invitations,
+and workspaces routers. app/main.py mounts this collection under the configured API
+version prefix."""
+
 from fastapi import APIRouter
 
 from app.api.routes.ai_analysis import router as ai_analysis_router
@@ -8,6 +12,8 @@ from app.api.routes.profile import router as profile_router
 from app.api.routes.users import router as users_router
 from app.api.routes.workspaces import router as workspaces_router
 
+# main.py mounts this collection under the version prefix; health routes are mounted
+# separately.
 api_router = APIRouter()
 api_router.include_router(auth_router)
 api_router.include_router(invitations_router)

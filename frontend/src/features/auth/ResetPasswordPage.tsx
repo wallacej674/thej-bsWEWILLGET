@@ -19,12 +19,19 @@ interface ResetPasswordPageProps {
 
 type Phase = "form" | "done" | "invalid";
 
+/**
+ * Read server error codes without assuming a particular thrown class.
+ */
 function errorCode(error: unknown): string | undefined {
   return typeof error === "object" && error !== null && "code" in error
     ? String(error.code)
     : undefined;
 }
 
+/**
+ * Capture and remove the emailed token from the URL, validate the new password locally,
+ * and distinguish an unusable link from a retryable submission failure.
+ */
 export function ResetPasswordPage({ onReset }: ResetPasswordPageProps) {
   const token = useUrlToken();
   const passwordId = useId();

@@ -1,3 +1,9 @@
+/**
+ * Pure presentation rules for resume-tailoring output: score labels, ordered nonempty
+ * result sections, and job-description readiness. The backend provider creates and
+ * validates the analysis.
+ */
+
 import type { JobApplication, ResumeTailorResult } from "../applications/types";
 
 export interface MatchVerdict {
@@ -6,6 +12,10 @@ export interface MatchVerdict {
   color: string;
 }
 
+/**
+ * Translate a validated 0-100 score into the shared strong/good/weak display bands and
+ * theme colors.
+ */
 export function matchVerdict(score: number): MatchVerdict {
   if (score >= 75) return { label: "Strong match", color: "var(--success)" };
   if (score >= 50) return { label: "Good match", color: "var(--primary)" };
@@ -75,6 +85,9 @@ export function tailorSections(result: ResumeTailorResult): TailorSection[] {
   return sections;
 }
 
+/**
+ * Treat null, empty, and whitespace-only descriptions as unavailable for analysis.
+ */
 export function hasJobDescription(application: Pick<JobApplication, "job_description">): boolean {
   return Boolean(application.job_description?.trim());
 }

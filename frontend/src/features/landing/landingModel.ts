@@ -47,6 +47,10 @@ export interface PledgeStats {
   barPct: number;
 }
 
+/**
+ * Clamp and round a visitor pledge, then calculate a five-weekday pace, multiweek total,
+ * and bounded chart height for the interactive illustration.
+ */
 export function pledgeStats(goal: number, weeks = PLEDGE_WEEKS): PledgeStats {
   const clamped = Math.min(PLEDGE_MAX, Math.max(PLEDGE_MIN, Math.round(goal)));
   return {

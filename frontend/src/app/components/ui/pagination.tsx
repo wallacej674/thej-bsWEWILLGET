@@ -1,3 +1,9 @@
+/**
+ * Shared UI primitive: Pagination navigation links and ellipsis; data loading and page
+ * state belong to the caller. Feature code supplies business data and callbacks; see
+ * docs/codebase/frontend.md for the component layer.
+ */
+
 import * as React from "react";
 import {
   ChevronLeftIcon,
@@ -8,6 +14,10 @@ import {
 import { cn } from "./utils";
 import { Button, buttonVariants } from "./button";
 
+/**
+ * Provide the pagination navigation landmark; callers supply destinations or page-change
+ * handlers.
+ */
 function Pagination({ className, ...props }: React.ComponentProps<"nav">) {
   return (
     <nav
@@ -42,6 +52,9 @@ type PaginationLinkProps = {
 } & Pick<React.ComponentProps<typeof Button>, "size"> &
   React.ComponentProps<"a">;
 
+/**
+ * Apply button styling to a page anchor and expose the active page with aria-current.
+ */
 function PaginationLink({
   className,
   isActive,
@@ -65,6 +78,9 @@ function PaginationLink({
   );
 }
 
+/**
+ * Compose the preceding-page link with its accessible label and left chevron.
+ */
 function PaginationPrevious({
   className,
   ...props
@@ -82,6 +98,9 @@ function PaginationPrevious({
   );
 }
 
+/**
+ * Compose the next-page link with its accessible label and right chevron.
+ */
 function PaginationNext({
   className,
   ...props

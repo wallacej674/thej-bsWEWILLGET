@@ -1,6 +1,8 @@
 /* Ambient keyframes for the auth pages. Every animation is opt-in under
    prefers-reduced-motion: no-preference. */
 
+/* Backdrop columns repeat their cards; half-height movement meets the copy
+   at the loop boundary instead of visibly jumping a full column. */
 @keyframes auth-column-up {
   from {
     transform: translateY(0);
@@ -25,6 +27,7 @@
   }
 }
 
+/* Keyframe definitions alone do not run; opt in only for motion-permitting users. */
 @media (prefers-reduced-motion: no-preference) {
   .auth-column-up {
     animation: auth-column-up var(--column-duration, 70s) linear infinite;

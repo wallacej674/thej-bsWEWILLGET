@@ -15,6 +15,9 @@ depends_on = None
 
 
 def upgrade() -> None:
+    """Apply this revision: persist AI usage reservations."""
+    # The composite window key makes concurrent quota reservations converge on one
+    # durable row.
     op.create_table(
         "ai_quota_buckets",
         sa.Column("scope", sa.String(16), primary_key=True),
@@ -25,4 +28,5 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    """Reverse this revision; dependent data/schema may be removed."""
     op.drop_table("ai_quota_buckets")

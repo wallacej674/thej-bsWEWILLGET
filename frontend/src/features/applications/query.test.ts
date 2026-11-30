@@ -1,3 +1,8 @@
+/**
+ * Check the translation from browser filter names to API query parameters, including
+ * omission of empty values.
+ */
+
 import { describe, expect, it } from "vitest";
 
 import { buildApplicationQuery } from "./query";

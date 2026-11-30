@@ -1,3 +1,8 @@
+/**
+ * Shared public authentication layout with brand navigation, theme control, title,
+ * content, and footer slots. Form behavior belongs to the page rendered inside it.
+ */
+
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 
@@ -6,6 +11,10 @@ import logoUrl from "../../assets/applyhuddle-logo.png";
 
 const VALUES = ["Shared pipeline", "Weekly goals", "Team accountability"];
 
+/**
+ * Compose brand navigation, appearance control, heading, content, and footer around
+ * authentication pages. Callers own form submission and state.
+ */
 export function AuthLayout({
   title,
   description,

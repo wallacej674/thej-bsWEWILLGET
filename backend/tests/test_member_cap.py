@@ -1,3 +1,8 @@
+"""Exercise capacity enforcement when inviting and accepting.
+
+Read the test names as behavioral examples; shared database and API fixtures live in
+tests/conftest.py."""
+
 from app.core.enums import MembershipRole
 from app.core.settings import get_settings
 from app.models.invitation import WorkspaceInvitation
@@ -9,6 +14,9 @@ def test_invite_is_blocked_when_member_cap_is_reached(
     api_client, monkeypatch, active_member, shared_workspace
 ) -> None:
     # Owner alone already meets a cap of one.
+    """The existing owner consumes capacity, so issuing an invite at a cap of one must
+    already be rejected.
+    """
     monkeypatch.setattr(get_settings(), "workspace_member_cap", 1)
 
     response = api_client.post(

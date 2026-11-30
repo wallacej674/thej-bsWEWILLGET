@@ -1,3 +1,10 @@
+/**
+ * Frontend contracts for backend JSON: users, workspace roles, applications, pagination,
+ * dashboard aggregates, autofill suggestions, and resume analyses. Date and decimal salary
+ * fields retain the API string representation; changing these types alone does not
+ * validate server responses.
+ */
+
 export type ApplicationStatus = "applied" | "rejected" | "withdrawn" | "closed";
 export type WorkArrangement = "remote" | "hybrid" | "onsite" | "unknown";
 export type EmploymentType =
@@ -15,24 +22,39 @@ export type SortField =
   | "company_name"
   | "job_title";
 
+/**
+ * Public identity returned by /users/me; account credentials and private fields are
+ * intentionally absent.
+ */
 export interface CurrentUser {
   id: string;
   display_name: string;
   avatar_url: string | null;
 }
 
+/**
+ * Public author profile embedded in shared application and activity responses.
+ */
 export interface OwnerSummary {
   id: string;
   display_name: string;
   avatar_url: string | null;
 }
 
+/**
+ * Accessible workspace plus the current user role in that workspace; it is not the
+ * application-author identity.
+ */
 export interface Workspace {
   id: string;
   name: string;
   role: "owner" | "admin" | "member";
 }
 
+/**
+ * Membership row for administration. Other-member email visibility is decided by the
+ * backend and may be null.
+ */
 export interface WorkspaceMember {
   // The API only shares other members' emails with owners and admins.
   user: CurrentUser & { email: string | null };
@@ -40,6 +62,9 @@ export interface WorkspaceMember {
   joined_at: string;
 }
 
+/**
+ * Pending invitation in a workspace-owner view; creating it does not grant membership.
+ */
 export interface WorkspaceInvitation {
   id: string;
   email: string;
@@ -48,6 +73,10 @@ export interface WorkspaceInvitation {
   invited_at: string;
 }
 
+/**
+ * Incoming invitation addressed to the signed-in account, with workspace and inviter
+ * context for accepting or declining.
+ */
 export interface InvitationInboxItem {
   id: string;
   workspace: {
@@ -60,6 +89,10 @@ export interface InvitationInboxItem {
   invited_at: string;
 }
 
+/**
+ * Saved active application representation. Calendar dates and timestamps are ISO strings;
+ * decimal salary amounts remain strings until presentation.
+ */
 export interface JobApplication {
   id: string;
   workspace_id: string;
@@ -82,6 +115,10 @@ export interface JobApplication {
   owner: OwnerSummary;
 }
 
+/**
+ * Safe upload/parser metadata and a short extracted-text preview. The browser does not
+ * receive the original stored PDF through this contract.
+ */
 export interface ResumeProfile {
   id: string;
   original_filename: string;
@@ -93,6 +130,10 @@ export interface ResumeProfile {
   updated_at: string;
 }
 
+/**
+ * Validated analysis output for one user resume and application description; suggestions
+ * remain text for review and do not edit the application.
+ */
 export interface ResumeTailorResult {
   match_score: number;
   matched_keywords: string[];
@@ -104,6 +145,10 @@ export interface ResumeTailorResult {
   ats_warnings: string[];
 }
 
+/**
+ * Persisted personal analysis with provider/model and prompt-version provenance for the
+ * returned result.
+ */
 export interface ResumeTailorAnalysis {
   id: string;
   application_id: string;
@@ -115,12 +160,20 @@ export interface ResumeTailorAnalysis {
   updated_at: string;
 }
 
+/**
+ * Application with separate deletion attribution. The deleting user may differ from the
+ * author when workspace moderation was used.
+ */
 export interface DeletedApplication extends JobApplication {
   deleted_at: string;
   deleted_by: OwnerSummary;
   moderated: boolean;
 }
 
+/**
+ * Server pagination metadata. Pages are one-based; total_pages may be zero for an empty
+ * result.
+ */
 export interface Pagination {
   page: number;
   page_size: number;
@@ -128,11 +181,19 @@ export interface Pagination {
   total_pages: number;
 }
 
+/**
+ * Shared paginated envelope, parameterized so the deleted bin can retain deletion
+ * metadata.
+ */
 export interface PaginatedApplications<T = JobApplication> {
   items: T[];
   pagination: Pagination;
 }
 
+/**
+ * Editable application fields sent to create/update. Workspace and owner IDs come from
+ * the URL/session, not client-supplied ownership fields.
+ */
 export interface ApplicationPayload {
   company_name: string;
   job_title: string;
@@ -150,8 +211,16 @@ export interface ApplicationPayload {
   notes?: string | null;
 }
 
+/**
+ * PATCH contract: omitted fields remain unchanged; an explicit null clears supported
+ * optional fields.
+ */
 export type ApplicationUpdate = Partial<ApplicationPayload>;
 
+/**
+ * Only fields that posting extraction may propose. User application date, status, and
+ * personal notes are outside that suggestion surface.
+ */
 export type JobPostingAutofillFields = Partial<
   Pick<
     ApplicationPayload,
@@ -168,6 +237,10 @@ export type JobPostingAutofillFields = Partial<
   >
 >;
 
+/**
+ * Reviewable extraction result. Warnings and provenance accompany partial fields; no
+ * application is saved by receiving this response.
+ */
 export interface JobPostingAutofillResponse {
   fields: JobPostingAutofillFields;
   source: "greenhouse" | "lever" | "ashby" | "workday" | "linkedin" | "indeed" | "json_ld" | "html" | "none";
@@ -232,11 +305,18 @@ export interface OwnerApplicationCount {
   count: number;
 }
 
+/**
+ * Application count for a Monday-based week, keyed by the server week-start date.
+ */
 export interface ApplicationsOverTimePoint {
   week_start: string;
   total: number;
 }
 
+/**
+ * Bounded workspace dashboard snapshot, not a complete activity log or an unpaginated
+ * member list.
+ */
 export interface ApplicationSummary {
   total_active: number;
   current_week: number;
@@ -257,6 +337,10 @@ export interface ApplicationSummary {
   }[];
 }
 
+/**
+ * Backend-supported member-rollup sort keys; these differ from application-list sort
+ * keys.
+ */
 export type TeamAccountabilitySort =
   | "active"
   | "this_week"
@@ -264,6 +348,10 @@ export type TeamAccountabilitySort =
   | "last_applied"
   | "name";
 
+/**
+ * Per-member activity rollup. A null goal means no target is configured; null
+ * last_applied means no qualifying date was found.
+ */
 export interface TeamAccountabilityRow {
   owner: OwnerSummary;
   active: number;
@@ -273,17 +361,27 @@ export interface TeamAccountabilityRow {
   weekly_goal: number | null;
 }
 
+/**
+ * Paginated member rollup so large workspaces do not require loading every member into
+ * the browser.
+ */
 export interface TeamAccountabilityResponse {
   items: TeamAccountabilityRow[];
   pagination: Pagination;
 }
 
+/**
+ * Personal weekly-history point with the server assessment of whether the goal was met.
+ */
 export interface MyWeekPoint {
   week_start: string;
   total: number;
   met_goal: boolean;
 }
 
+/**
+ * Small reference to the oldest open application, used as a follow-up prompt.
+ */
 export interface MyWeekOldestOpen {
   application_id: string;
   company_name: string;
@@ -291,6 +389,10 @@ export interface MyWeekOldestOpen {
   application_date: string;
 }
 
+/**
+ * Personal progress computed by the server, including streaks from more history than the
+ * bounded recent_weeks chart.
+ */
 export interface MyWeek {
   weekly_goal: number | null;
   applied_this_week: number;
@@ -303,17 +405,28 @@ export interface MyWeek {
   total_applied_all_time: number;
 }
 
+/**
+ * Member page plus the workspace member count, which may exceed the
+ * visible/search-matched page.
+ */
 export interface WorkspaceMemberListResponse {
   items: WorkspaceMember[];
   pagination: Pagination;
   member_count: number;
 }
 
+/**
+ * Server-paginated pending invitations for workspace administration.
+ */
 export interface WorkspaceInvitationListResponse {
   items: WorkspaceInvitation[];
   pagination: Pagination;
 }
 
+/**
+ * Browser filter state. Empty strings represent no optional filter; query.ts translates
+ * camelCase names to the HTTP parameter contract.
+ */
 export interface ApplicationFilters {
   search: string;
   ownerId: string;

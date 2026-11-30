@@ -1,3 +1,7 @@
+"""Expose workspace discovery/creation, member search, role changes, invitations,
+removals, and soft deletion. WorkspaceService decides which management actions require
+owner privileges."""
+
 import logging
 from typing import Annotated
 from uuid import UUID
@@ -30,6 +34,7 @@ def create_workspace(
     current_user: CurrentUser,
     session: DatabaseSession,
 ) -> WorkspaceSummary:
+    """Use the authenticated creator as owner; ownership cannot be assigned by the body."""
     return workspace_service.create_workspace(session, current_user.id, payload)
 
 
@@ -37,6 +42,7 @@ def create_workspace(
 def list_workspaces(
     current_user: CurrentUser, session: DatabaseSession
 ) -> WorkspaceListResponse:
+    """Return workspace choices from active memberships, excluding deleted containers."""
     return workspace_service.list_accessible_workspaces(session, current_user.id)
 
 
@@ -44,6 +50,7 @@ def list_workspaces(
 def get_workspace(
     workspace_id: UUID, current_user: CurrentUser, session: DatabaseSession
 ) -> WorkspaceSummary:
+    """Confirm access to one workspace and expose the caller's role."""
     return workspace_service.get_accessible_workspace(
         session, workspace_id, current_user.id
     )
@@ -58,6 +65,7 @@ def list_workspace_members(
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
 ) -> WorkspaceMemberListResponse:
+    """Pass viewer authority so the service can hide/search member emails consistently."""
     return workspace_service.list_members(
         session,
         workspace_id,
@@ -79,6 +87,9 @@ def update_workspace_member_role(
     membership: WorkspaceAccess,
     session: DatabaseSession,
 ) -> WorkspaceMember:
+    """Restrict accepted role values at the schema and management authority in the
+    service.
+    """
     updated = workspace_service.update_member_role(
         session, workspace_id, membership, user_id, payload
     )
@@ -105,6 +116,7 @@ def invite_workspace_member(
     membership: WorkspaceAccess,
     session: DatabaseSession,
 ) -> WorkspaceInvitationResponse:
+    """Create a pending recipient invitation rather than silently granting membership."""
     invitation = workspace_service.invite_member(
         session,
         workspace_id,
@@ -134,6 +146,7 @@ def list_workspace_invitations(
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
 ) -> WorkspaceInvitationListResponse:
+    """Expose paginated pending invitations only after owner authorization."""
     return workspace_service.list_pending_invitations(
         session,
         workspace_id,
@@ -154,6 +167,7 @@ def revoke_workspace_invitation(
     membership: WorkspaceAccess,
     session: DatabaseSession,
 ) -> Response:
+    """Revoke an unanswered invitation within this authorized workspace."""
     workspace_service.revoke_invitation(
         session,
         workspace_id,
@@ -180,6 +194,7 @@ def remove_workspace_member(
     membership: WorkspaceAccess,
     session: DatabaseSession,
 ) -> Response:
+    """Record a membership removal while retaining authored application history."""
     workspace_service.remove_member(session, workspace_id, membership, user_id)
     security_event(
         "workspace.member_removed",
@@ -197,6 +212,7 @@ def delete_workspace(
     membership: WorkspaceAccess,
     session: DatabaseSession,
 ) -> Response:
+    """Soft-delete the shared container through the owner-only service rule."""
     workspace_service.delete_workspace(session, workspace_id, membership)
     security_event(
         "workspace.deleted",

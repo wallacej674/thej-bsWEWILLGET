@@ -1,3 +1,7 @@
+"""Load typed environment settings, cache them per process, and reject unsafe startup
+configuration. This is the complete list of runtime settings; .env.example is the
+editable setup template."""
+
 import os
 from functools import lru_cache
 from typing import Literal
@@ -8,6 +12,14 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
+    """Load typed server configuration and centralize deployment/runtime bounds.
+
+    Process-local settings are cached by get_settings. VITE_ values belong to the
+    public browser build; server secrets do not.
+    """
+
+    # Tests must use explicit process configuration rather than accidentally loading a
+    # developer's .env.
     model_config = SettingsConfigDict(
         env_file=None if os.getenv("ENVIRONMENT") == "test" else ".env",
         extra="ignore",
@@ -138,6 +150,9 @@ class Settings(BaseSettings):
             self._validate_production()
 
     def _validate_production(self) -> None:
+        """Reject unsafe transport, host, signing, and email configuration before serving
+        requests.
+        """
         if not self.auth_cookie_secure:
             raise RuntimeError("AUTH_COOKIE_SECURE must be enabled in production.")
         if not jwt_secret_is_strong(self.auth_jwt_secret_key):
@@ -190,10 +205,14 @@ def jwt_secret_is_strong(secret: str) -> bool:
 
 
 def database_ssl_mode(url: str) -> str | None:
+    """Read the effective final sslmode query value for production connection checks."""
     values = parse_qs(urlsplit(url).query).get("sslmode")
     return values[-1] if values else None
 
 
 @lru_cache
 def get_settings() -> Settings:
+    """Cache one validated settings object per process; clear the cache when overriding
+    in tests.
+    """
     return Settings()  # type: ignore[call-arg]

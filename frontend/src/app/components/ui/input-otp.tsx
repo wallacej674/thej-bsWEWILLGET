@@ -1,3 +1,9 @@
+/**
+ * Shared UI primitive: Segmented one-time-code input using input-otp context for active
+ * slots and caret state. Feature code supplies business data and callbacks; see
+ * docs/codebase/frontend.md for the component layer.
+ */
+
 "use client";
 
 import * as React from "react";
@@ -6,6 +12,10 @@ import { MinusIcon } from "lucide-react";
 
 import { cn } from "./utils";
 
+/**
+ * Style the one-time-code input container while delegating character management to
+ * input-otp.
+ */
 function InputOTP({
   className,
   containerClassName,
@@ -36,6 +46,10 @@ function InputOTPGroup({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
+/**
+ * Read one indexed character/caret state from OTPInputContext; this visual slot belongs
+ * under an InputOTP root.
+ */
 function InputOTPSlot({
   index,
   className,

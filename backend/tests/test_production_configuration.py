@@ -31,6 +31,9 @@ def production(**overrides: Any) -> Settings:
 
 
 def test_a_safe_production_configuration_starts() -> None:
+    """Validate a complete safe baseline before varying individual unsafe settings in
+    neighboring cases.
+    """
     production().validate_configuration()
 
 

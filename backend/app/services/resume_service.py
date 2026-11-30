@@ -1,3 +1,7 @@
+"""Validate capped PDF uploads, extract bounded text, report parser/ATS warnings, and
+replace a user's private resume profile. Parsing checks pages, text length, and a
+cooperative time budget; original PDF bytes are not persisted."""
+
 import time
 from io import BytesIO
 
@@ -29,12 +33,22 @@ REQUIRED_SECTIONS = {
 
 
 class ResumeService:
+    """Own private text-profile validation, PDF parsing, and replacement/deletion
+    commits.
+    """
+
     def __init__(self, repository: ResumeRepository | None = None) -> None:
+        """Inject the user-scoped lookup while retaining parsing/persistence decisions
+        here.
+        """
         self._repository = repository or ResumeRepository()
 
     def get_resume(
         self, session: Session, current_user: User
     ) -> ResumeProfileResponse | None:
+        """Return metadata for this user only; extracted text stays private on the
+        server.
+        """
         resume = self._repository.get_for_user(session, current_user.id)
         return ResumeProfileResponse.from_resume(resume) if resume else None
 
@@ -47,6 +61,7 @@ class ResumeService:
         content_type: str | None,
         data: bytes,
     ) -> ResumeProfileResponse:
+        """Validate/parse PDF bytes, then replace the user's extracted-text profile and commit."""
         self._validate_upload(filename, content_type, data)
         parsed = self.extract_pdf_text(data)
         if parsed.parser_status == "unreadable":
@@ -79,12 +94,14 @@ class ResumeService:
         return ResumeProfileResponse.from_resume(resume)
 
     def delete_resume(self, session: Session, current_user: User) -> None:
+        """Make removal idempotent when no current resume exists."""
         resume = self._repository.get_for_user(session, current_user.id)
         if resume is not None:
             session.delete(resume)
             session.commit()
 
     def extract_pdf_text(self, data: bytes) -> ResumeUploadResult:
+        """Extract bounded PDF text with parser warnings; never persist the uploaded bytes here."""
         limits: list[str] = []
         try:
             reader = PdfReader(BytesIO(data))
@@ -143,6 +160,9 @@ class ResumeService:
     def _validate_upload(
         self, filename: str, content_type: str | None, data: bytes
     ) -> None:
+        """Check extension/media type/signature and size before invoking an untrusted PDF
+        parser.
+        """
         if not filename.lower().endswith(".pdf") or content_type not in {
             "application/pdf",
             "application/x-pdf",
@@ -161,6 +181,7 @@ class ResumeService:
             raise AppError(422, "resume_empty", "The uploaded resume was empty.")
 
     def _ats_warnings(self, text: str) -> list[str]:
+        """Report heuristic missing/short sections without claiming a formal ATS score."""
         lower = text.lower()
         warnings: list[str] = []
         if len(text) < MIN_USEFUL_TEXT_LENGTH:

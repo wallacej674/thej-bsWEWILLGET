@@ -1,3 +1,8 @@
+/**
+ * Check score labels, ordered nonempty analysis sections, and rejection of whitespace-
+ * only job descriptions.
+ */
+
 import { describe, expect, it } from "vitest";
 
 import type { ResumeTailorResult } from "../applications/types";

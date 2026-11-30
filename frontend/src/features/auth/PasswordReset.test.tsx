@@ -1,3 +1,8 @@
+/**
+ * Check forgot/reset-password interactions, retry feedback, local password checks, and
+ * removal of the emailed token from the browser address bar.
+ */
+
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { describe, expect, it, vi } from "vitest";
@@ -8,11 +13,18 @@ import { ResetPasswordPage } from "./ResetPasswordPage";
 
 const NEW = "a brand new passphrase";
 
+/**
+ * Expose the memory-router URL so assertions can verify removal of the one-time token,
+ * not merely the rendered page text.
+ */
 function LocationProbe() {
   const location = useLocation();
   return <output data-testid="location">{`${location.pathname}${location.search}`}</output>;
 }
 
+/**
+ * Seed optional email navigation state exactly as a login-to-recovery transition would.
+ */
 function renderForgot(onRequestReset = vi.fn(() => Promise.resolve({ message: "ok" })), email?: string) {
   render(
     <MemoryRouter initialEntries={[{ pathname: "/forgot-password", state: email ? { email } : null }]}>
@@ -22,6 +34,9 @@ function renderForgot(onRequestReset = vi.fn(() => Promise.resolve({ message: "o
   return onRequestReset;
 }
 
+/**
+ * Mount the token-link route and a location observer alongside a fake reset callback.
+ */
 function renderReset(onReset = vi.fn(() => Promise.resolve()), url = "/reset-password?token=abc123") {
   render(
     <MemoryRouter initialEntries={[url]}>

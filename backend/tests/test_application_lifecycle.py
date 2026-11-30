@@ -1,6 +1,16 @@
+"""Exercise owner edits, owner/admin moderation, deleting-user restoration, and scoped
+permanent deletion.
+
+Read the test names as behavioral examples; shared database and API fixtures live in
+tests/conftest.py."""
+
+
 def test_only_the_owner_can_change_and_restore_an_application(
     api_client, active_member, second_active_member, shared_workspace
 ) -> None:
+    """Shared workspace authority does not grant edit authorship; later moderation tests
+    cover the distinct deletion permission.
+    """
     create_response = api_client.post(
         f"/api/v1/workspaces/{shared_workspace.id}/applications",
         headers={"X-User-Id": str(active_member.id)},

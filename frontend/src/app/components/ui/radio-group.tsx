@@ -1,3 +1,9 @@
+/**
+ * Shared UI primitive: Radix mutually exclusive choices with styled circular indicators.
+ * Feature code supplies business data and callbacks; see docs/codebase/frontend.md for the
+ * component layer.
+ */
+
 "use client";
 
 import * as React from "react";
@@ -6,6 +12,10 @@ import { CircleIcon } from "lucide-react";
 
 import { cn } from "./utils";
 
+/**
+ * Arrange Radix mutually exclusive choices; the root value/onValueChange control
+ * selection.
+ */
 function RadioGroup({
   className,
   ...props
@@ -19,6 +29,10 @@ function RadioGroup({
   );
 }
 
+/**
+ * Render one radio choice and its selected indicator while forwarding its value/disabled
+ * props.
+ */
 function RadioGroupItem({
   className,
   ...props

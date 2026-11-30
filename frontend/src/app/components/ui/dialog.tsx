@@ -1,3 +1,9 @@
+/**
+ * Shared UI primitive: Radix modal dialog parts with overlay, close button, title, and
+ * description. Feature code supplies business data and callbacks; see
+ * docs/codebase/frontend.md for the component layer.
+ */
+
 "use client";
 
 import * as React from "react";
@@ -6,6 +12,10 @@ import { XIcon } from "lucide-react";
 
 import { cn } from "./utils";
 
+/**
+ * Provide Radix modal state and interaction context; controlled open state can be
+ * supplied by callers.
+ */
 function Dialog({
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Root>) {
@@ -46,6 +56,10 @@ function DialogOverlay({
   );
 }
 
+/**
+ * Combine a portal, overlay, content surface, and close affordance while forwarding
+ * dialog props.
+ */
 function DialogContent({
   className,
   children,
@@ -95,6 +109,9 @@ function DialogFooter({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
+/**
+ * Supply the semantic dialog title that Radix associates with the dialog content.
+ */
 function DialogTitle({
   className,
   ...props

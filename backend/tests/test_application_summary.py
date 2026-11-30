@@ -1,3 +1,8 @@
+"""Exercise active workspace dashboard totals and breakdowns.
+
+Read the test names as behavioral examples; shared database and API fixtures live in
+tests/conftest.py."""
+
 from datetime import timedelta
 
 from app.core.enums import (
@@ -19,6 +24,9 @@ def test_workspace_member_can_view_active_application_summary(
     second_active_member,
     shared_workspace,
 ) -> None:
+    """Include retained former-member history in totals while keeping active-member
+    rankings and bounded dashboard data separate.
+    """
     today = application_today()
     # Monday of the previous week — reliably outside the current week regardless
     # of where today falls in the month (a fixed "last day of prior month" lands

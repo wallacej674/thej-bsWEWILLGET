@@ -16,6 +16,7 @@ depends_on = None
 
 
 def upgrade() -> None:
+    """Apply this revision: add local-password and revocable authentication-session state."""
     op.add_column(
         "users", sa.Column("password_hash", sa.String(length=512), nullable=True)
     )
@@ -71,6 +72,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    """Reverse this revision; dependent data/schema may be removed."""
     op.drop_index("ix_auth_sessions_expires_at", table_name="authentication_sessions")
     op.drop_index("ix_auth_sessions_user_revoked", table_name="authentication_sessions")
     op.drop_table("authentication_sessions")

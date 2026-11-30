@@ -29,7 +29,8 @@ nullable `deleted_at` timestamp. The initial seeded workspace is named
 
 A workspace membership joins one user to one workspace and records a
 workspace-level role, `owner`, `admin`, or `member`. It has a nullable `removed_at`
-timestamp and creation and update timestamps.
+timestamp, an optional personal `weekly_goal`, and creation and update timestamps.
+An unset goal is distinct from a target of zero; goal updates accept 1–100.
 
 There is at most one membership record for a `(user_id, workspace_id)` pair.
 Only a record with `removed_at IS NULL` is active and grants access. Removal is
@@ -40,9 +41,11 @@ owner invitation may reactivate the membership as a general member.
 
 A workspace invitation targets one normalized email and belongs to one
 workspace. It records the inviting user, creation time, and optional acceptance
-time. Invitations grant the `member` role. Existing users join immediately;
-unknown emails remain pending and are claimed when a matching user account
-later discovers its workspaces.
+time and decline time. Invitations grant the `member` role only after the
+recipient explicitly accepts. Existing accounts see matching pending invitations
+in their inbox; unknown emails can register and verify first, then answer the
+invitation. Signup verification creates the requested fallback owner workspace
+without automatically accepting invitations.
 
 ### Job application
 
@@ -88,8 +91,9 @@ manage membership, invitations, roles, or workspace deletion.
 
 The last rule allows Jonathan and Kareem to record the same posting separately,
 but prevents either person from creating a second record in the same workspace.
-When a matching record is deleted, the owner must restore it instead of making
-a replacement record.
+When a matching record is deleted, it must be restored instead of creating a
+replacement. Restoration belongs to the user who performed deletion, which may
+be a moderator rather than the original application author.
 
 ## Soft removal and retention
 
@@ -112,6 +116,9 @@ The Deleted tab also supports explicit permanent deletion. A user may
 permanently delete only applications whose `deleted_by_user_id` matches their
 identity, including applications they removed through owner moderation.
 Permanent deletion removes the database row and cannot be restored.
+The current bulk `delete_all` path narrows this further to records both authored
+and deleted by the requester; explicitly selected IDs can include that user's
+moderation deletions.
 
 ## Controlled values
 

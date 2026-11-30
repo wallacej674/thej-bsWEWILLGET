@@ -1,3 +1,11 @@
+/**
+ * Application composition and page orchestration. App installs the router and toast host;
+ * SecureIntegratedApp builds the cookie-aware client; AuthenticatedApp restores identity
+ * and selects a workspace; AppShell hosts the signed-in routes. Dashboard, list, detail,
+ * form, and workspace page controllers also live here. Feature folders contain their
+ * reusable views and pure rules.
+ */
+
 import {
   AlertCircle,
   ArrowLeft,
@@ -173,6 +181,10 @@ const defaultFilters: ApplicationFilters = {
   pageSize: 10,
 };
 
+/**
+ * Format date-only values at local noon so a UTC conversion cannot move the displayed
+ * application date to the previous day.
+ */
 function formatDate(value: string): string {
   const date = new Date(value.includes("T") ? value : `${value}T12:00:00`);
   return new Intl.DateTimeFormat("en-US", {
@@ -182,6 +194,10 @@ function formatDate(value: string): string {
   }).format(date);
 }
 
+/**
+ * Render the saved decimal salary bounds as currency and append the saved pay period when
+ * present. Missing bounds produce the explicit empty-state label.
+ */
 function formatSalary(application: JobApplication): string {
   if (!application.salary_min && !application.salary_max) return "Not provided";
   const currency = application.salary_currency ?? "USD";
@@ -199,6 +215,10 @@ function formatSalary(application: JobApplication): string {
     : range;
 }
 
+/**
+ * Render initials with a deterministic member color; the same ID keeps the same color
+ * across the shell and dashboard.
+ */
 function Avatar({
   id,
   name,
@@ -224,6 +244,9 @@ function Avatar({
   );
 }
 
+/**
+ * Map the API status enum to a visible label and theme-aware badge colors.
+ */
 function StatusPill({ status }: { status: ApplicationStatus }) {
   const colors: Record<ApplicationStatus, string> = {
     applied: "border-primary/30 bg-primary/[0.12] text-primary",
@@ -240,6 +263,9 @@ function StatusPill({ status }: { status: ApplicationStatus }) {
   );
 }
 
+/**
+ * Align a page title and description with an optional caller-supplied action.
+ */
 function PageHeader({
   title,
   description,
@@ -260,6 +286,9 @@ function PageHeader({
   );
 }
 
+/**
+ * Explain a successful query with no records and optionally offer the next useful action.
+ */
 function EmptyState({
   title,
   description,
@@ -283,6 +312,10 @@ function EmptyState({
   );
 }
 
+/**
+ * Announce pending data separately from an empty result so a slow request does not look
+ * like missing records.
+ */
 function LoadingState({ label = "Loading…" }: { label?: string }) {
   return (
     <div className="flex min-h-52 items-center justify-center gap-2 text-sm text-muted-foreground">
@@ -292,6 +325,10 @@ function LoadingState({ label = "Loading…" }: { label?: string }) {
   );
 }
 
+/**
+ * Present an unknown failure safely, using an Error message when available and a retry
+ * control only when the caller provides one.
+ */
 function ErrorState({
   error,
   onRetry,
@@ -327,6 +364,10 @@ function ErrorState({
   );
 }
 
+/**
+ * Shared page action styling; defaults to a non-submit button to avoid submitting
+ * enclosing forms accidentally.
+ */
 function PrimaryButton({
   children,
   disabled,
@@ -350,6 +391,10 @@ function PrimaryButton({
   );
 }
 
+/**
+ * Choose among explicitly configured seeded identities in the legacy development flow. It
+ * does not verify a password or grant server authorization.
+ */
 function IdentityGate({
   identities,
   onSelect,
@@ -405,6 +450,7 @@ function IdentityGate({
   );
 }
 
+/** Signed-in navigation and route composition for the active workspace. */
 function AppShell({ context }: { context: AppContext }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const nav = [
@@ -614,6 +660,7 @@ const DASHBOARD_TEAM_SAMPLE = 50;
 // Loads the overview data and hands it to the Bento dashboard. The full,
 // searchable team table renders under the tiles and re-pulls whenever the
 // member saves a new weekly goal.
+/** Load workspace aggregates and personal progress, then pass them to the dashboard. */
 function DashboardPage({ context }: { context: AppContext }) {
   const [data, setData] = useState<DashboardData | null>(null);
   const [goalRefresh, setGoalRefresh] = useState(0);
@@ -705,6 +752,7 @@ const teamAccountabilityColumns: {
   { key: "rejected", label: "Rejected", align: "center" },
 ];
 
+/** Paginated team table; request sequencing keeps older searches from winning. */
 export function TeamAccountabilityCard({ context }: { context: AppContext }) {
   const [rows, setRows] = useState<TeamAccountabilityRow[]>([]);
   const [pagination, setPagination] = useState<
@@ -934,6 +982,10 @@ export function TeamAccountabilityCard({ context }: { context: AppContext }) {
   );
 }
 
+/**
+ * Restore shareable list state from the URL. Bounds page/page size and defaults ordering;
+ * enum-like strings still require server validation.
+ */
 function filtersFromSearchParams(params: URLSearchParams): ApplicationFilters {
   const page = Number(params.get("page") ?? "1");
   const pageSize = Number(params.get("page_size") ?? "10");
@@ -954,6 +1006,10 @@ function filtersFromSearchParams(params: URLSearchParams): ApplicationFilters {
   };
 }
 
+/**
+ * Serialize UI filters to the URL contract, keeping empty optional values out while
+ * preserving sort and pagination state.
+ */
 function searchParamsFromFilters(filters: ApplicationFilters): URLSearchParams {
   const params = new URLSearchParams();
   if (filters.search) params.set("search", filters.search);
@@ -973,6 +1029,7 @@ function searchParamsFromFilters(filters: ApplicationFilters): URLSearchParams {
 // Loads the workspace's applications for the URL's filters and renders them
 // as the company wall. Deleting asks first and moves the record to the
 // member's Recently deleted bin (on their Profile).
+/** Keep list filters in the URL and connect loaded records to the company wall. */
 function ApplicationsPage({ context }: { context: AppContext }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const filters = useMemo(
@@ -1074,6 +1131,10 @@ function ApplicationsPage({ context }: { context: AppContext }) {
   );
 }
 
+/**
+ * Show server-reported pagination and emit page/page-size changes. The parent reloads
+ * records; this component never slices the current page locally.
+ */
 function PaginationBar({
   pagination,
   onPage,
@@ -1136,6 +1197,7 @@ function PaginationBar({
   );
 }
 
+/** Load one workspace record and compose details, permitted actions, and tailoring. */
 function ApplicationDetailPage({ context }: { context: AppContext }) {
   const { applicationId = "" } = useParams();
   const navigate = useNavigate();
@@ -1276,6 +1338,10 @@ function ApplicationDetailPage({ context }: { context: AppContext }) {
   );
 }
 
+/**
+ * Render labeled detail rows supplied by the record page without owning fetch or
+ * permission state.
+ */
 function DetailCard({
   title,
   items,
@@ -1306,6 +1372,10 @@ function DetailCard({
 
 // A full-width detail box (matching DetailCard's surface) whose body is a
 // collapsible text snippet — used to stack Job description over Personal notes.
+/**
+ * Display optional saved prose with an explicit missing-value state and expandable long
+ * text.
+ */
 function NoteCard({ title, text }: { title: string; text: string | null }) {
   return (
     <section className="rounded-xl border border-border bg-card p-5">
@@ -1326,6 +1396,10 @@ function NoteCard({ title, text }: { title: string; text: string | null }) {
 // eases to the measured full height for a smooth open/close.
 const EXPANDABLE_COLLAPSED_PX = 136;
 
+/**
+ * Measure rendered text and offer expansion only when it exceeds the collapsed height.
+ * ResizeObserver remeasures after responsive wrapping changes.
+ */
 export function ExpandableText({ text }: { text: string }) {
   const [expanded, setExpanded] = useState(false);
   const [overflows, setOverflows] = useState(false);
@@ -1734,6 +1808,8 @@ export function ApplicationFormPage({
       return;
     }
 
+    // Controlled inputs hold strings. Optional blank values become explicit
+    // nulls here; the backend assigns ownership and validates cross-field rules.
     const payload: ApplicationPayload = {
       company_name: form.company_name.trim(),
       job_title: form.job_title.trim(),
@@ -2024,6 +2100,10 @@ export function ApplicationFormPage({
   );
 }
 
+/**
+ * Map Pydantic error locations to their final field name, tolerating malformed details so
+ * an unexpected response cannot break error rendering.
+ */
 function validationFieldErrors(details: unknown): Record<string, string> {
   if (!Array.isArray(details)) return {};
   return Object.fromEntries(
@@ -2037,6 +2117,10 @@ function validationFieldErrors(details: unknown): Record<string, string> {
   );
 }
 
+/**
+ * Group related form controls under one labeled section while leaving their values with
+ * ApplicationFormPage.
+ */
 function FormSection({
   title,
   children,
@@ -2054,6 +2138,10 @@ function FormSection({
   );
 }
 
+/**
+ * Bind a controlled scalar input to its visible label and field error, including
+ * aria-invalid and the error description ID.
+ */
 function FormField({
   label,
   name,
@@ -2108,6 +2196,10 @@ function FormField({
   );
 }
 
+/**
+ * Adapt form option tuples to the themed dropdown and display the field-level validation
+ * message.
+ */
 function FormSelect({
   label,
   name,
@@ -2143,6 +2235,10 @@ function FormSelect({
   );
 }
 
+/**
+ * Render a labeled controlled multiline input for descriptions or notes; callers supply
+ * the string state.
+ */
 function FormTextarea({
   label,
   name,
@@ -2170,6 +2266,7 @@ function FormTextarea({
   );
 }
 
+/** Workspace administration UI; service-side role checks decide permitted changes. */
 export function WorkspacePage({ context }: { context: AppContext }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const [members, setMembers] = useState<WorkspaceMember[]>([]);
@@ -2696,6 +2793,10 @@ export function WorkspacePage({ context }: { context: AppContext }) {
 
 // The profile hub. Deleted applications live here too (the old /deleted page
 // redirects to this page with the bin open).
+/**
+ * Pass the active identity/workspace and account actions to ProfileHub, including
+ * development-only identity controls when enabled.
+ */
 function ProfilePage({ context }: { context: AppContext }) {
   const identity = context.developmentIdentity;
   return (
@@ -2736,6 +2837,9 @@ function ProfilePage({ context }: { context: AppContext }) {
 }
 
 
+/**
+ * Provide recovery navigation when no signed-in browser route matches.
+ */
 function NotFoundPage() {
   return (
     <div className="mx-auto max-w-3xl px-4 py-20">
@@ -2752,6 +2856,7 @@ function NotFoundPage() {
   );
 }
 
+/** Older seeded-identity entry retained for development; App uses SecureIntegratedApp. */
 export function LegacyDevelopmentIdentityApp() {
   const identities = useMemo(configuredDevelopmentIdentities, []);
   const identityStore = useMemo(
@@ -2880,6 +2985,10 @@ export function LegacyDevelopmentIdentityApp() {
   );
 }
 
+/**
+ * Read one URL-encoded, JavaScript-readable cookie by name. This is used for CSRF proofs;
+ * HTTP-only JWT cookies remain inaccessible here.
+ */
 function readCookie(name: string): string | null {
   const encodedName = `${encodeURIComponent(name)}=`;
   const value = document.cookie
@@ -2889,6 +2998,10 @@ function readCookie(name: string): string | null {
   return value ? decodeURIComponent(value) : null;
 }
 
+/**
+ * Translate auth state into public routes, recovery screens, or the signed-in shell.
+ * Maintains workspace selection separately from the restored session.
+ */
 function AuthenticatedApp({
   client,
   developmentIdentity,
@@ -3029,6 +3142,7 @@ function AuthenticatedApp({
   );
 }
 
+/** Assemble cookie/CSRF transport and the optional development identity adapter. */
 function SecureIntegratedApp() {
   const developmentIdentityEnabled =
     import.meta.env.DEV &&
@@ -3093,6 +3207,10 @@ function SecureIntegratedApp() {
   );
 }
 
+/**
+ * Install the browser router, theme-aware toast host, and secure application boundary
+ * once at the root.
+ */
 export default function App() {
   const theme = useTheme();
   return (

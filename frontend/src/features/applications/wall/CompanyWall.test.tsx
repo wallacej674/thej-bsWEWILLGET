@@ -1,3 +1,10 @@
+/**
+ * Check the application list, the wide-screen posting preview, filters, drawer
+ * interactions, and author/moderator action controls using supplied application data and
+ * callbacks. jsdom has no matchMedia, so tests run in the narrow (no preview) layout unless
+ * they opt into a wide screen.
+ */
+
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
@@ -8,6 +15,10 @@ import { CompanyWall } from "./CompanyWall";
 const jonathan = { id: "jonathan-id", display_name: "Jonathan Wallace", avatar_url: null };
 const kareem = { id: "kareem-id", display_name: "Kareem Ali", avatar_url: null };
 
+/**
+ * Create a complete wall record with configurable ownership so presentation and
+ * permission feedback can be tested independently.
+ */
 function application(id: string, company: string, owner = jonathan): JobApplication {
   return {
     id,
@@ -44,6 +55,10 @@ const filters: ApplicationFilters = {
   pageSize: 10,
 };
 
+/**
+ * Render the real wall with default data/actions and allow focused prop overrides for
+ * loading, filters, and permissions.
+ */
 function renderWall(
   overrides: Partial<Parameters<typeof CompanyWall>[0]> = {},
 ) {
@@ -81,7 +96,7 @@ describe("CompanyWall", () => {
     renderWall();
 
     expect(screen.getByRole("heading", { name: /Applications/ })).toBeInTheDocument();
-    // Tiles fade in, so assert presence rather than visibility.
+    // Rows fade in, so assert presence rather than visibility.
     expect(
       screen.getByRole("button", { name: /^Lakefront Health, Product Analyst/ }),
     ).toBeInTheDocument();

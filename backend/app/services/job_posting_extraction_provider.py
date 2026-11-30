@@ -83,9 +83,7 @@ and empty evidence_ids. Never extract the user's application date from the posti
 
 
 class JobPostingExtractionProvider(Protocol):
-    """Define an asynchronous structured extraction seam replaceable by fake/replay
-    providers.
-    """
+    """Let real, fake, or replay providers supply the same async extract(document) call."""
 
     model: str
 

@@ -1,5 +1,12 @@
 # ApplyHuddle milestones
 
+This roadmap retains delivery history and earlier implementation plans. It is
+not a current feature-status checklist: the checkout already includes later
+authentication, moderation, weekly goals, paginated accountability, and security
+work described below. Read [the current codebase guide](codebase/README.md) for
+shipped behavior and compare source/tests before treating a planning item as an
+unimplemented gap.
+
 ## Milestone 1 — complete: backend foundation
 
 Milestone 1 delivered FastAPI, PostgreSQL, Alembic migrations, typed

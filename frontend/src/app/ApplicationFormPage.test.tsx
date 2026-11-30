@@ -1,8 +1,7 @@
 /**
- * Regression tests for application form autofill. Covers cases such as: defaults to the
- * current local calendar date rather than tomorrow in UTC; calculates a fresh default date
- * when a new form is opened. Read the individual test names for the full behavior
- * contract.
+ * Check application dates, reviewable autofill results, salary-band selection, and
+ * protection of manual edits. Delayed responses must not replace fields for a newer
+ * URL or overwrite newer user input.
  */
 
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";

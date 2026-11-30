@@ -1,3 +1,7 @@
+"""Choose the resume-tailoring provider from server configuration. Route dependency
+injection makes a fake provider replaceable in tests without changing the analysis
+service."""
+
 from typing import Annotated
 
 from fastapi import Depends
@@ -11,6 +15,9 @@ from app.services.ai_provider import (
 
 
 def get_ai_provider() -> AiProvider:
+    """Choose a configured adapter or an explicit unavailable provider; tests can
+    override this dependency.
+    """
     settings = get_settings()
     if settings.openai_api_key:
         return OpenAiResumeTailorProvider(

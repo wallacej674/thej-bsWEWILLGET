@@ -1,3 +1,9 @@
+/**
+ * Shared UI primitive: Radix progress track and fill based on the supplied value. Feature
+ * code supplies business data and callbacks; see docs/codebase/frontend.md for the
+ * component layer.
+ */
+
 "use client";
 
 import * as React from "react";
@@ -5,6 +11,10 @@ import * as ProgressPrimitive from "@radix-ui/react-progress";
 
 import { cn } from "./utils";
 
+/**
+ * Render the Radix progress track and translate the fill from the supplied percentage.
+ * Callers own progress calculation.
+ */
 function Progress({
   className,
   value,

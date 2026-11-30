@@ -1,9 +1,18 @@
+/**
+ * Check the public message, signup/login links, section navigation, product
+ * explanation, and interactive weekly pledge.
+ */
+
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { LandingPage } from "./LandingPage";
 
+/**
+ * Mount public navigation in a memory router; the landing demos use local illustrative
+ * data.
+ */
 function renderLanding() {
   return render(
     <MemoryRouter>

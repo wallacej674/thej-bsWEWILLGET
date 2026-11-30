@@ -1,3 +1,8 @@
+/**
+ * Tailwind v4 entry point. Explicitly scans source JavaScript/TypeScript files for utility
+ * classes and loads the animation utility extension.
+ */
+
 @import 'tailwindcss' source(none);
 @source '../**/*.{js,ts,jsx,tsx}';
 

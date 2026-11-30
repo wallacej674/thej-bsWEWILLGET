@@ -35,10 +35,13 @@ class InvalidResetTokenError(Exception):
 
 
 def _digest(token: str) -> str:
+    """Look up a reset record without storing or querying the plaintext bearer token."""
     return sha256(token.encode("utf-8")).hexdigest()
 
 
 class PasswordResetService:
+    """Coordinate generic link issuance and single-use password replacement."""
+
     def request_reset(
         self, session: Session, email: str, email_sender: EmailSender
     ) -> bool:
@@ -101,6 +104,9 @@ class PasswordResetService:
 
     @staticmethod
     def _use_up_links(session: Session, user: User, now: datetime) -> None:
+        """Consume every outstanding link for the account after replacement/new link
+        issuance.
+        """
         session.execute(
             update(PasswordResetToken)
             .where(

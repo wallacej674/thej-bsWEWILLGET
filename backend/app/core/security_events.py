@@ -45,7 +45,12 @@ _SAFE_REQUEST_ID = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 
 
 class SecurityJsonFormatter(logging.Formatter):
+    """Write each structured security event as one JSON log record for
+    collection/correlation.
+    """
+
     def format(self, record: logging.LogRecord) -> str:
+        """Add UTC time and severity around the explicitly supplied safe event fields."""
         payload = {
             "time": datetime.fromtimestamp(record.created, UTC).isoformat(),
             "level": record.levelname.lower(),
@@ -77,6 +82,9 @@ def security_event(
     level: int = logging.INFO,
     **fields: Any,
 ) -> None:
+    """Merge request-local context with safe action metadata; callers must omit secrets
+    and private text.
+    """
     payload = {
         "event": event,
         "outcome": outcome,
@@ -101,6 +109,9 @@ class RequestContextMiddleware:
         self.app = app
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        """Bind context variables for one request and restore them afterward to avoid
+        context leakage.
+        """
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
@@ -111,6 +122,8 @@ class RequestContextMiddleware:
         )
         request_id = incoming if _SAFE_REQUEST_ID.match(incoming) else uuid.uuid4().hex
         client = scope.get("client")
+        # Remember ContextVar tokens so nested/concurrent requests restore their
+        # previous values in finally.
         tokens = (
             _request_id.set(request_id),
             _client_ip.set(client[0] if client else None),

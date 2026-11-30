@@ -1,3 +1,8 @@
+/**
+ * Check salary/date labels, author versus moderator permissions, and filter counts
+ * independently of React rendering.
+ */
+
 import { describe, expect, it } from "vitest";
 
 import type { ApplicationFilters, JobApplication } from "../types";

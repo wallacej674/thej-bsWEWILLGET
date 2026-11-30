@@ -1,3 +1,6 @@
+"""Expose the current user's invitation inbox and explicit accept/decline actions.
+WorkspaceService matches the invitation recipient to the authenticated email."""
+
 from uuid import UUID
 
 from fastapi import APIRouter, Response, status
@@ -16,6 +19,9 @@ def list_invitation_inbox(
     current_user: CurrentUser,
     session: DatabaseSession,
 ) -> InvitationInboxResponse:
+    """Discover invitations by authenticated account email before workspace membership
+    exists.
+    """
     return workspace_service.list_invitation_inbox(session, current_user)
 
 
@@ -25,6 +31,9 @@ def accept_invitation(
     current_user: CurrentUser,
     session: DatabaseSession,
 ) -> WorkspaceSummary:
+    """Admit the verified recipient through locked capacity checks and return the joined
+    workspace.
+    """
     workspace = workspace_service.accept_invitation(
         session, invitation_id, current_user
     )
@@ -47,6 +56,7 @@ def decline_invitation(
     current_user: CurrentUser,
     session: DatabaseSession,
 ) -> Response:
+    """Consume only this recipient's pending invitation and return no body."""
     workspace_service.decline_invitation(session, invitation_id, current_user)
     security_event(
         "workspace.invitation_declined",

@@ -1,3 +1,9 @@
+/**
+ * Signed-in dashboard presentation for personal weekly progress, editable goals, team
+ * activity, and application statistics. Receives loaded data and goal-saving callbacks
+ * from App.tsx.
+ */
+
 import { type ReactNode, useEffect, useId, useState } from "react";
 import { Link } from "react-router";
 import { Check, ChevronRight, Flame, Plus, Target } from "lucide-react";
@@ -36,6 +42,10 @@ import { CountUp, SpotlightTile } from "./motion";
 const MAX_RINGS = 8;
 const ACTIVITY_ROTATE_MS = 4000;
 
+/**
+ * Display the same deterministic initials/color identity used elsewhere, at the size
+ * requested by its dashboard tile.
+ */
 function MemberAvatar({ id, name, size }: { id: string; name: string; size: number }) {
   return (
     <span
@@ -53,12 +63,20 @@ function MemberAvatar({ id, name, size }: { id: string; name: string; size: numb
   );
 }
 
+/**
+ * Distinguish an increase, decrease, and unchanged comparison without relying on color
+ * alone.
+ */
 function Delta({ value }: { value: number }) {
   if (value > 0) return <span className="text-success">▲ {value}</span>;
   if (value < 0) return <span className="text-destructive">▼ {Math.abs(value)}</span>;
   return <span className="text-muted-foreground">— no change</span>;
 }
 
+/**
+ * Hold an editable goal draft, validate the allowed range, and close only after
+ * persistence succeeds so a failed save can be retried.
+ */
 function GoalEditor({
   initial,
   onSave,
@@ -136,6 +154,10 @@ function GoalEditor({
   );
 }
 
+/**
+ * Build the short activity sentence from the server action and owner profile rather than
+ * synthesizing an event.
+ */
 function activityText(activity: ApplicationSummary["recent_activity"][number]) {
   return (
     <>
@@ -314,6 +336,11 @@ function MemberRing({
   );
 }
 
+/**
+ * Compose the personal and team dashboard from an already-loaded snapshot. Derived models
+ * select ring data and labels; onSetGoal persists changes outside this presentation
+ * component.
+ */
 export function BentoDashboard({
   data,
   user,

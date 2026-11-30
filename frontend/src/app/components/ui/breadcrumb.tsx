@@ -1,9 +1,18 @@
+/**
+ * Shared UI primitive: Breadcrumb navigation parts, including separators and collapsed-
+ * path indicators. Feature code supplies business data and callbacks; see
+ * docs/codebase/frontend.md for the component layer.
+ */
+
 import * as React from "react";
 import { Slot } from "@radix-ui/react-slot";
 import { ChevronRight, MoreHorizontal } from "lucide-react";
 
 import { cn } from "./utils";
 
+/**
+ * Expose a navigation landmark for the composed path list.
+ */
 function Breadcrumb({ ...props }: React.ComponentProps<"nav">) {
   return <nav aria-label="breadcrumb" data-slot="breadcrumb" {...props} />;
 }
@@ -31,6 +40,9 @@ function BreadcrumbItem({ className, ...props }: React.ComponentProps<"li">) {
   );
 }
 
+/**
+ * Render an anchor or pass link behavior to a router child through Slot.
+ */
 function BreadcrumbLink({
   asChild,
   className,
@@ -49,6 +61,10 @@ function BreadcrumbLink({
   );
 }
 
+/**
+ * Mark the current noninteractive page with aria-current rather than presenting another
+ * navigable link.
+ */
 function BreadcrumbPage({ className, ...props }: React.ComponentProps<"span">) {
   return (
     <span
@@ -62,6 +78,10 @@ function BreadcrumbPage({ className, ...props }: React.ComponentProps<"span">) {
   );
 }
 
+/**
+ * Render a decorative separator, using the default chevron unless custom children are
+ * supplied.
+ */
 function BreadcrumbSeparator({
   children,
   className,

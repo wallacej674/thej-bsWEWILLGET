@@ -1,3 +1,8 @@
+/**
+ * Check loading, replacing, and removing a resume profile through the fake API,
+ * including multipart PDF upload and displayed parser findings.
+ */
+
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

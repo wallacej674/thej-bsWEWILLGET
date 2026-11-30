@@ -1,3 +1,9 @@
+"""Exercise runtime-role isolation and invitation admission under PostgreSQL row
+security.
+
+Read the test names as behavioral examples; shared database and API fixtures live in
+tests/conftest.py."""
+
 from contextlib import contextmanager
 
 from sqlalchemy import text
@@ -9,6 +15,9 @@ from tests.test_ai_resume_tailor import create_application
 
 @contextmanager
 def runtime_role(session):
+    """Temporarily assume a non-owner role so RLS tests cannot pass through table-owner
+    bypass.
+    """
     session.execute(text("CREATE ROLE applytogether_rls_test NOLOGIN NOBYPASSRLS"))
     session.execute(text("GRANT USAGE ON SCHEMA public TO applytogether_rls_test"))
     session.execute(
@@ -37,6 +46,9 @@ def runtime_role(session):
 def test_runtime_role_cannot_read_another_workspaces_application(
     api_client, database_session, active_member, second_active_member, shared_workspace
 ) -> None:
+    """Run raw SQL as the restricted role to prove row policies hold even outside
+    repository query filters.
+    """
     own = create_application(api_client, shared_workspace.id, active_member.id)
     created = api_client.post(
         "/api/v1/workspaces",

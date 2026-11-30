@@ -16,6 +16,8 @@ PASSWORD = "correct horse battery staple"
 
 
 class Capture(logging.Handler):
+    """Retain real LogRecord objects and rendered JSON for safe-field/context assertions."""
+
     def __init__(self) -> None:
         super().__init__(level=logging.DEBUG)
         self.records: list[logging.LogRecord] = []
@@ -62,6 +64,9 @@ def login(api_client, password=PASSWORD, email="jonathan@example.test"):
 def test_a_successful_sign_in_is_logged_with_request_context(
     api_client, member, log
 ) -> None:
+    """Correlate the JSON event request ID with the response header while preserving
+    user/source context.
+    """
     response = login(api_client)
     assert response.status_code == 204
 

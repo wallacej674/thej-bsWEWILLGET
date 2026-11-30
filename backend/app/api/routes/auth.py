@@ -1,3 +1,7 @@
+"""Handle login, signup, verification, password reset/change, refresh, logout, and
+session management. This HTTP layer sets or clears cookies, applies abuse controls,
+commits authentication state, and records security events."""
+
 import logging
 from ipaddress import ip_address, ip_network
 from uuid import UUID
@@ -75,16 +79,23 @@ password_reset_service = PasswordResetService()
 def _set_auth_cookies(
     response: Response, access_token: str, refresh_token: str
 ) -> None:
+    """Set both JWT cookies and the readable CSRF companions from one issued token pair."""
     authx = get_authx()
     authx.set_access_cookies(access_token, response)
     authx.set_refresh_cookies(refresh_token, response)
 
 
 def _clear_auth_cookies(response: Response) -> None:
+    """Expire access/refresh cookies with their configured paths so both credentials are
+    removed.
+    """
     get_authx().unset_cookies(response)
 
 
 def _set_device_cookie(response: Response, user_id: UUID) -> None:
+    """Remember a successful browser for throttle grouping without granting
+    authentication.
+    """
     settings = get_settings()
     response.set_cookie(
         DEVICE_COOKIE_NAME,
@@ -100,6 +111,9 @@ def _set_device_cookie(response: Response, user_id: UUID) -> None:
 def _notify_login_paused(
     email_sender: EmailSender, recipient: str, paused_for_seconds: int
 ) -> None:
+    """Send a rate-limited owner notice without turning mail failure into a credential
+    leak.
+    """
     try:
         email_sender.send_login_paused_notice(
             recipient=recipient,
@@ -111,6 +125,9 @@ def _notify_login_paused(
 
 
 async def _refresh_token_payload(request: Request) -> TokenPayload:
+    """Verify refresh-cookie claims/CSRF and map token errors into stable public
+    failures.
+    """
     authx = get_authx()
     try:
         token = await authx.get_refresh_token_from_request(request)
@@ -132,6 +149,9 @@ def login(
     session: DatabaseSession,
     email_sender: EmailSenderDependency,
 ) -> Response:
+    """Apply request limits, verify credentials, commit session/failure state, and issue
+    cookies.
+    """
     settings = get_settings()
     # Per-IP across all accounts, so one address can't spray guesses over
     # many emails. Per-email limits live in the throttle (SEC-03), which
@@ -220,6 +240,9 @@ def signup(
     session: DatabaseSession,
     email_sender: EmailSenderDependency,
 ) -> SignupResponse:
+    """Validate challenge and shared verification budget before persisting/sending
+    pending signup.
+    """
     enforce(
         session,
         "signup-ip",
@@ -253,6 +276,7 @@ def verify_email(
     request: Request,
     session: DatabaseSession,
 ) -> VerifyEmailResponse:
+    """Consume a verification link without implicitly signing the browser in."""
     enforce(
         session,
         "verify-ip",
@@ -284,6 +308,7 @@ def resend_verification(
     session: DatabaseSession,
     email_sender: EmailSenderDependency,
 ) -> ResendVerificationResponse:
+    """Apply generic resend controls without disclosing pending/account existence."""
     settings = get_settings()
     enforce(session, "resend-ip", client_ip(request), settings.rate_limit_resend_per_ip)
     enforce(
@@ -342,6 +367,9 @@ def reset_password(
     session: DatabaseSession,
     email_sender: EmailSenderDependency,
 ) -> ResetPasswordResponse:
+    """Apply the one-time reset, notify the user, and leave sign-in to the normal login
+    flow.
+    """
     enforce(
         session,
         "reset-password-ip",
@@ -372,6 +400,9 @@ def reset_password(
 
 @router.post("/refresh", status_code=status.HTTP_204_NO_CONTENT)
 async def refresh(request: Request, session: DatabaseSession) -> Response:
+    """Rotate a verified refresh token and commit replay revocation even on rejected
+    reuse.
+    """
     payload = await _refresh_token_payload(request)
     enforce(
         session,
@@ -412,6 +443,9 @@ async def refresh(request: Request, session: DatabaseSession) -> Response:
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
 async def logout(request: Request, session: DatabaseSession) -> Response:
+    """Revoke server state and clear cookies, including when a live access token is
+    unavailable.
+    """
     response = Response(status_code=status.HTTP_204_NO_CONTENT)
     authx = get_authx()
     try:
@@ -452,6 +486,7 @@ async def logout(request: Request, session: DatabaseSession) -> Response:
 def list_sessions(
     identity: CurrentCookieIdentity, session: DatabaseSession
 ) -> list[SessionInfo]:
+    """Return only this authenticated account's unrevoked, unexpired sessions."""
     sessions = session.scalars(
         select(AuthenticationSession)
         .where(
@@ -478,6 +513,7 @@ def list_sessions(
 def revoke_other_sessions(
     identity: CurrentCookieIdentity, session: DatabaseSession
 ) -> Response:
+    """Revoke the account's other sessions while preserving the current session."""
     now = utc_now()
     session.execute(
         update(AuthenticationSession)
@@ -497,6 +533,7 @@ def revoke_other_sessions(
 def revoke_one_session(
     session_id: UUID, identity: CurrentCookieIdentity, session: DatabaseSession
 ) -> Response:
+    """Scope the requested session revocation to the authenticated account."""
     now = utc_now()
     revoked = session.scalar(
         update(AuthenticationSession)
@@ -524,6 +561,9 @@ def change_password(
     current_user: CurrentUser,
     session: DatabaseSession,
 ) -> Response:
+    """Verify the current secret, revoke old sessions, and clear cookies after the
+    commit.
+    """
     try:
         authentication_service.change_password(
             session,

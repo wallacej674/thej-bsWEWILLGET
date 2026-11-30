@@ -1,3 +1,8 @@
+/**
+ * Small shared wall visuals: company monograms, owner avatars, status badges, and tags.
+ * Uses common avatar and dashboard metadata so names and colors stay consistent.
+ */
+
 import type { ReactNode } from "react";
 
 import { STATUS_META } from "../../dashboard/dashboardModel";
@@ -25,6 +30,10 @@ export function Monogram({ name, size = 40 }: { name: string; size?: number }) {
   );
 }
 
+/**
+ * Use the owner ID for stable color and the display name for initials and accessible
+ * context.
+ */
 export function OwnerAvatar({ owner, size = 22 }: { owner: OwnerSummary; size?: number }) {
   return (
     <span
@@ -42,6 +51,10 @@ export function OwnerAvatar({ owner, size = 22 }: { owner: OwnerSummary; size?: 
   );
 }
 
+/**
+ * Render a status with the same labels/colors as the dashboard to avoid contradictory
+ * presentation.
+ */
 export function StatusBadge({ status }: { status: ApplicationStatus }) {
   const { label, color } = STATUS_META[status];
   return (

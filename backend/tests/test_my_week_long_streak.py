@@ -1,3 +1,8 @@
+"""Exercise complete streak history even when the recent sparkline is bounded.
+
+Read the test names as behavioral examples; shared database and API fixtures live in
+tests/conftest.py."""
+
 from datetime import date, timedelta
 
 from app.core.enums import ApplicationStatus, EmploymentType, WorkArrangement
@@ -6,12 +11,16 @@ from app.models.application import JobApplication
 
 
 def _week_start(day: date) -> date:
+    """Create Monday-aligned history independently of the bounded dashboard response."""
     return day - timedelta(days=day.weekday())
 
 
 def test_incomplete_current_week_preserves_the_full_completed_week_streak(
     api_client, database_session, active_member, shared_workspace
 ) -> None:
+    """Seed more completed weeks than the chart window so exact streaks cannot
+    accidentally use the truncated sparkline.
+    """
     goal_response = api_client.patch(
         f"/api/v1/workspaces/{shared_workspace.id}/applications/weekly-goal",
         headers={"X-User-Id": str(active_member.id)},

@@ -24,7 +24,7 @@ class PostingSection:
 
 @dataclass(frozen=True)
 class PostingDocument:
-    """Keep requested identity, original sections, and the serialized-content cache hash
+    """Keep the requested URL, original sections, and the hash used to cache identical input
     together.
     """
 

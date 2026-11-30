@@ -1,3 +1,10 @@
+/**
+ * Typed feature adapters over api/client.ts. Groups session discovery, workspace
+ * administration, invitations, resume uploads, application lifecycle, dashboard
+ * statistics, autofill, and resume-tailoring endpoints. Backend services remain
+ * responsible for authorization and persistence.
+ */
+
 import type { createApiClient } from "../../api/client";
 import { buildApplicationQuery } from "./query";
 import type {
@@ -25,12 +32,14 @@ import type {
 
 export type ApiClient = ReturnType<typeof createApiClient>;
 
+/** Public session discovery; cookie restoration is handled by the shared client. */
 export const sessionApi = {
   currentUser: (client: ApiClient) => client.get<CurrentUser>("/users/me"),
   workspaces: (client: ApiClient) =>
     client.get<{ items: Workspace[] }>("/workspaces"),
 };
 
+/** Workspace and membership administration. Roles are enforced by the server. */
 export const workspaceApi = {
   create: (client: ApiClient, name: string) =>
     client.post<Workspace>("/workspaces", { name }),
@@ -89,6 +98,7 @@ export const workspaceApi = {
     ),
 };
 
+/** Recipient inbox actions; accepting may add a new accessible workspace. */
 export const invitationApi = {
   list: (client: ApiClient) =>
     client.get<{ items: InvitationInboxItem[] }>("/invitations"),
@@ -98,9 +108,11 @@ export const invitationApi = {
     client.post<void>(`/invitations/${invitationId}/decline`),
 };
 
+/** Private resume profile operations for the authenticated user. */
 export const profileApi = {
   resume: (client: ApiClient) => client.get<ResumeProfile | null>("/profile/resume"),
   uploadResume: (client: ApiClient, file: File) => {
+    // Leave the multipart Content-Type boundary to fetch/the browser.
     const formData = new FormData();
     formData.append("file", file);
     return client.post<ResumeProfile>("/profile/resume", formData);
@@ -108,6 +120,7 @@ export const profileApi = {
   deleteResume: (client: ApiClient) => client.delete("/profile/resume"),
 };
 
+/** Workspace-scoped records, statistics, review suggestions, and personal analysis. */
 export const applicationsApi = {
   list: (client: ApiClient, workspaceId: string, filters: ApplicationFilters) =>
     client.get<PaginatedApplications>(
@@ -159,6 +172,7 @@ export const applicationsApi = {
       `/workspaces/${workspaceId}/applications`,
       payload,
     ),
+  // Suggest values for review; this endpoint never saves a new application.
   autofill: (
     client: ApiClient,
     workspaceId: string,
@@ -196,6 +210,8 @@ export const applicationsApi = {
     client.post<JobApplication>(
       `/workspaces/${workspaceId}/applications/${applicationId}/restore`,
     ),
+  // delete_all delegates eligibility to the server; an ID list requests only
+  // those explicit records. Neither mode relies on the current visible page.
   permanentlyDelete: (
     client: ApiClient,
     workspaceId: string,

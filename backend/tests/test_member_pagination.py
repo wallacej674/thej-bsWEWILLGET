@@ -1,9 +1,17 @@
+"""Exercise member pages, name search, total counts, and page-size bounds.
+
+Read the test names as behavioral examples; shared database and API fixtures live in
+tests/conftest.py."""
+
 from app.core.enums import MembershipRole
 from app.models.membership import WorkspaceMembership
 from app.models.user import User
 
 
 def _add_member(database_session, shared_workspace, *, name, email):
+    """Add a uniquely named membership so stable ordering and filtered totals are easy to
+    assert.
+    """
     user = User(email=email, display_name=name)
     database_session.add(user)
     database_session.flush()
@@ -21,6 +29,9 @@ def _add_member(database_session, shared_workspace, *, name, email):
 def test_members_are_paginated_with_member_count(
     api_client, database_session, active_member, shared_workspace
 ) -> None:
+    """Count the owner plus new teammates while returning only the requested page; page
+    length is not total membership.
+    """
     for index in range(5):
         _add_member(
             database_session,

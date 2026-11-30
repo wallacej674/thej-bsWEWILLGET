@@ -1,3 +1,7 @@
+"""Define application create/patch/read contracts, salary and URL validation, autofill
+proposals, dashboard summaries, pagination, weekly goals, and deletion requests. PATCH
+fields are merged and revalidated by ApplicationService."""
+
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal, Self
@@ -22,6 +26,9 @@ def _trim(value: str) -> str:
 
 
 def _normalize_currency(value: str | None) -> str | None:
+    """Normalize an explicitly supplied three-letter ASCII code without guessing a
+    currency.
+    """
     if value is None:
         return None
     currency = value.upper()
@@ -31,6 +38,13 @@ def _normalize_currency(value: str | None) -> str | None:
 
 
 class ApplicationCreate(BaseModel):
+    """Describe a complete application; ownership/workspace identity are assigned by the
+    server.
+
+    Decimal bounds mirror Numeric(12, 2). Salary amounts require an explicit period;
+    partial updates are merged into this contract before saving.
+    """
+
     company_name: str = Field(min_length=1, max_length=200)
     job_title: str = Field(min_length=1, max_length=200)
     job_posting_url: str = Field(min_length=1, max_length=2048)
@@ -45,6 +59,8 @@ class ApplicationCreate(BaseModel):
     salary_max: Decimal | None = Field(
         default=None, ge=0, max_digits=12, decimal_places=2
     )
+    # Manual application entry defaults currency to USD; extracted proposals do not
+    # guess it.
     salary_currency: str | None = Field(default="USD", min_length=3, max_length=3)
     salary_period: SalaryPeriod | None = None
     job_description: str | None = Field(default=None, max_length=20_000)
@@ -60,6 +76,9 @@ class ApplicationCreate(BaseModel):
     @field_validator("job_posting_url")
     @classmethod
     def validate_url(cls, value: str) -> str:
+        """Validate using the shared normalizer but preserve the user's original display
+        URL.
+        """
         normalize_job_posting_url(value)
         return value
 
@@ -75,6 +94,7 @@ class ApplicationCreate(BaseModel):
 
     @model_validator(mode="after")
     def validate_salary(self) -> Self:
+        """Check cross-field salary order and require a period whenever an amount exists."""
         if self.salary_min is not None and self.salary_max is not None:
             if self.salary_min > self.salary_max:
                 raise ValueError("salary_min cannot exceed salary_max")
@@ -86,6 +106,10 @@ class ApplicationCreate(BaseModel):
 
 
 class JobPostingAutofillRequest(BaseModel):
+    """Request reviewable suggestions only; submitting a posting URL does not create a
+    record.
+    """
+
     job_posting_url: str = Field(min_length=1, max_length=2048)
 
     @field_validator("job_posting_url", mode="before")
@@ -95,6 +119,10 @@ class JobPostingAutofillRequest(BaseModel):
 
 
 class JobPostingAutofillFields(BaseModel):
+    """Carry optional proposals, including incomplete salary evidence that still needs
+    review.
+    """
+
     company_name: str | None = None
     job_title: str | None = None
     location: str | None = None
@@ -133,6 +161,8 @@ JobPostingSource = Literal[
 
 
 class JobPostingAutofillResponse(BaseModel):
+    """Keep proposed fields, their sources, warnings, and richer review details together."""
+
     fields: JobPostingAutofillFields
     source: JobPostingSource
     warnings: list[str] = Field(default_factory=list)
@@ -144,6 +174,14 @@ class JobPostingAutofillResponse(BaseModel):
 
 
 class ApplicationUpdate(BaseModel):
+    """Distinguish omitted PATCH fields from explicit values via exclude_unset in the
+    service.
+
+    The service merges these values with the saved row and revalidates
+    ApplicationCreate. Explicit null is forbidden for URL/date; nullable text and
+    salary fields can be cleared subject to merged validation.
+    """
+
     company_name: str | None = Field(default=None, min_length=1, max_length=200)
     job_title: str | None = Field(default=None, min_length=1, max_length=200)
     job_posting_url: str | None = Field(default=None, min_length=1, max_length=2048)
@@ -173,6 +211,9 @@ class ApplicationUpdate(BaseModel):
     @field_validator("job_posting_url")
     @classmethod
     def validate_supplied_url(cls, value: str | None) -> str | None:
+        """Reject an explicit null URL while allowing the field to be absent from a
+        PATCH.
+        """
         if value is None:
             raise ValueError("job_posting_url cannot be null")
         normalize_job_posting_url(value)
@@ -181,6 +222,9 @@ class ApplicationUpdate(BaseModel):
     @field_validator("application_date")
     @classmethod
     def validate_supplied_application_date(cls, value: date | None) -> date | None:
+        """Reject explicit clearing of the required stored date; omission preserves its
+        old value.
+        """
         if value is None:
             raise ValueError("application_date cannot be null")
         return value
@@ -197,18 +241,25 @@ class ApplicationUpdate(BaseModel):
 
 
 class ApplicationOwner(BaseModel):
+    """Expose only the author identity needed by shared workspace views, without
+    email/passwords.
+    """
+
     id: UUID
     display_name: str
     avatar_url: str | None
 
     @classmethod
     def from_user(cls, user: User) -> "ApplicationOwner":
+        """Select safe author fields instead of serializing the entire User model."""
         return cls(
             id=user.id, display_name=user.display_name, avatar_url=user.avatar_url
         )
 
 
 class ApplicationResponse(BaseModel):
+    """Serialize the visible application with an explicit safe author profile."""
+
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID
@@ -235,6 +286,9 @@ class ApplicationResponse(BaseModel):
     def from_application(
         cls, application: JobApplication, owner: User
     ) -> "ApplicationResponse":
+        """Copy public fields explicitly; keep internal URL keys and deletion metadata
+        out of this active-record response.
+        """
         return cls(
             id=application.id,
             workspace_id=application.workspace_id,
@@ -259,6 +313,10 @@ class ApplicationResponse(BaseModel):
 
 
 class Pagination(BaseModel):
+    """Describe a one-based page and matching filtered totals; an empty result has zero
+    pages.
+    """
+
     page: int
     page_size: int
     total_items: int
@@ -266,21 +324,31 @@ class Pagination(BaseModel):
 
 
 class ApplicationListResponse(BaseModel):
+    """Pair one bounded application page with the metadata used by browser pagination."""
+
     items: list[ApplicationResponse]
     pagination: Pagination
 
 
 class ApplicationOwnerSummary(BaseModel):
+    """Attach an active-application count to one public author profile for the top-N
+    list.
+    """
+
     owner: ApplicationOwner
     count: int
 
 
 class ApplicationsOverTimePoint(BaseModel):
+    """Represent a Monday-start week bucket computed by the service from daily counts."""
+
     week_start: date
     total: int
 
 
 class RecentApplicationActivity(BaseModel):
+    """Describe an inferred added/updated event from the current row timestamps."""
+
     application_id: UUID
     company_name: str
     job_title: str
@@ -311,6 +379,10 @@ class ApplicationSummaryResponse(BaseModel):
 
 
 class TeamAccountabilityRow(BaseModel):
+    """Combine an active member's aggregate counts with that membership's optional weekly
+    goal.
+    """
+
     owner: ApplicationOwner
     active: int
     this_week: int
@@ -320,17 +392,27 @@ class TeamAccountabilityRow(BaseModel):
 
 
 class TeamAccountabilityResponse(BaseModel):
+    """Keep member accountability paginated rather than growing the main dashboard
+    payload.
+    """
+
     items: list[TeamAccountabilityRow]
     pagination: Pagination
 
 
 class MyWeekPoint(BaseModel):
+    """Carry one recent week's count and whether it satisfies the current target."""
+
     week_start: date
     total: int
     met_goal: bool
 
 
 class OldestOpenApplication(BaseModel):
+    """Provide a small follow-up candidate rather than embedding a full application
+    record.
+    """
+
     application_id: UUID
     company_name: str
     job_title: str
@@ -355,10 +437,14 @@ class MyWeekResponse(BaseModel):
 
 
 class WeeklyGoalUpdate(BaseModel):
+    """Require a positive bounded target; an unset stored goal is a separate state."""
+
     weekly_goal: int = Field(ge=1, le=100)
 
 
 class DeletedApplicationResponse(ApplicationResponse):
+    """Expose author and deleting actor separately so moderation remains visible."""
+
     deleted_at: datetime
     deleted_by: ApplicationOwner
     moderated: bool
@@ -367,6 +453,7 @@ class DeletedApplicationResponse(ApplicationResponse):
     def from_deleted_application(
         cls, application: JobApplication, owner: User, deleted_by: User
     ) -> "DeletedApplicationResponse":
+        """Require deletion state and derive moderation from the actor/author difference."""
         response = ApplicationResponse.from_application(application, owner).model_dump()
         if application.deleted_at is None:
             raise ValueError("Deleted application response requires deleted_at")
@@ -379,16 +466,23 @@ class DeletedApplicationResponse(ApplicationResponse):
 
 
 class DeletedApplicationListResponse(BaseModel):
+    """Page the requester's trash with deletion attribution and counts."""
+
     items: list[DeletedApplicationResponse]
     pagination: Pagination
 
 
 class PermanentDeleteRequest(BaseModel):
+    """Choose either explicit unique IDs or bulk deletion, never both."""
+
     application_ids: list[UUID] = Field(default_factory=list, max_length=100)
     delete_all: bool = False
 
     @model_validator(mode="after")
     def validate_selection(self) -> Self:
+        """Reject ambiguous/empty/duplicate selections before the service authorizes
+        rows.
+        """
         if self.delete_all and self.application_ids:
             raise ValueError("application_ids must be empty when delete_all is true")
         if not self.delete_all and not self.application_ids:
@@ -399,4 +493,6 @@ class PermanentDeleteRequest(BaseModel):
 
 
 class PermanentDeleteResponse(BaseModel):
+    """Return the committed removal count so the browser can refresh its selection/page."""
+
     deleted_count: int

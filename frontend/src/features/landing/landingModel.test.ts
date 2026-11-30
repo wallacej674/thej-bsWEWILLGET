@@ -1,3 +1,8 @@
+/**
+ * Check the calculations behind illustrative landing animations and pledge estimates:
+ * wrapping indices, ring positions, pace, and score bands.
+ */
+
 import { describe, expect, it } from "vitest";
 
 import {

@@ -1,3 +1,7 @@
+"""Define the replaceable email sender protocol and SMTP implementation for verification,
+login-pause, reset, and password-change messages. Links use the configured frontend
+base URL and secrets remain server-side."""
+
 import smtplib
 import ssl
 from email.message import EmailMessage
@@ -13,6 +17,8 @@ class EmailDeliveryError(RuntimeError):
 
 
 class EmailSender(Protocol):
+    """Describe all account mail operations so routes/services can use a recording fake."""
+
     def send_verification_email(
         self, *, recipient: str, display_name: str, token: str
     ) -> None: ...
@@ -27,9 +33,14 @@ class EmailSender(Protocol):
 
 
 class SmtpEmailSender:
+    """Construct plain/HTML messages and deliver through the configured SMTP transport."""
+
     def send_verification_email(
         self, *, recipient: str, display_name: str, token: str
     ) -> None:
+        """Build a verification link from the trusted frontend base and escape user-
+        supplied display text.
+        """
         settings = self._configured_settings()
         verification_url = (
             f"{settings.frontend_base_url.rstrip('/')}/verify-email?token={token}"
@@ -83,6 +94,9 @@ class SmtpEmailSender:
         self._deliver(settings, message, "The security notice could not be sent.")
 
     def send_password_reset_email(self, *, recipient: str, token: str) -> None:
+        """Deliver the short-lived bearer token as a frontend reset link, keeping it out
+        of logs.
+        """
         settings = self._configured_settings()
         reset_url = (
             f"{settings.frontend_base_url.rstrip('/')}/reset-password?token={token}"
@@ -110,6 +124,7 @@ class SmtpEmailSender:
         self._deliver(settings, message, "The password reset email could not be sent.")
 
     def send_password_changed_notice(self, *, recipient: str) -> None:
+        """Notify the account owner after replacement without disclosing the new secret."""
         settings = self._configured_settings()
         lines = [
             "The password for your ApplyHuddle account was just changed, and "
@@ -133,6 +148,9 @@ class SmtpEmailSender:
 
     @staticmethod
     def _configured_settings() -> Settings:
+        """Require outbound credentials at use time and surface a retryable delivery
+        error.
+        """
         settings = get_settings()
         if (
             not settings.smtp_username
@@ -144,6 +162,7 @@ class SmtpEmailSender:
 
     @staticmethod
     def _message(settings: Settings, recipient: str, subject: str) -> EmailMessage:
+        """Create sender/recipient headers from configuration and supplied destination."""
         message = EmailMessage()
         message["Subject"] = subject
         # _configured_settings has already refused a missing sender address.
@@ -155,6 +174,9 @@ class SmtpEmailSender:
 
     @staticmethod
     def _deliver(settings: Settings, message: EmailMessage, failure: str) -> None:
+        """Apply TLS/authentication and map SMTP/connection failures to
+        EmailDeliveryError.
+        """
         assert settings.smtp_username is not None
         assert settings.smtp_app_password is not None
         try:

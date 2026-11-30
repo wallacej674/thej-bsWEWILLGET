@@ -14,6 +14,7 @@ depends_on = None
 
 
 def upgrade() -> None:
+    """Apply this revision: add workspace admin role."""
     op.drop_constraint(
         "ck_membership_role",
         "workspace_memberships",
@@ -27,6 +28,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    """Reverse this revision; dependent data/schema may be removed."""
     op.execute(
         """
         UPDATE workspace_memberships

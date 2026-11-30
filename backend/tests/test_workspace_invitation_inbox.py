@@ -1,9 +1,17 @@
+"""Exercise recipient-only inbox visibility and explicit accept/decline/revoke behavior.
+
+Read the test names as behavioral examples; shared database and API fixtures live in
+tests/conftest.py."""
+
 from app.models.user import User
 
 
 def test_invited_user_sees_pending_invitation_with_inviter_display_name(
     api_client, database_session, active_member, shared_workspace
 ) -> None:
+    """A pending invite may be visible before admission, but it must not make the
+    destination workspace readable yet.
+    """
     guest = User(email="guest@example.test", display_name="Guest")
     database_session.add(guest)
     database_session.flush()

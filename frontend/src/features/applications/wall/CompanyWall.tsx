@@ -1,3 +1,9 @@
+/**
+ * Application-list presentation: composes filters, the list with its posting preview,
+ * result states, pagination, and the detail drawer. Receives data and mutation callbacks
+ * from its page controller in App.tsx.
+ */
+
 import { type ReactNode, useCallback, useRef, useState } from "react";
 import { Link } from "react-router";
 import { ChevronLeft, ChevronRight, Plus, Search } from "lucide-react";
@@ -31,6 +37,9 @@ export interface WallFacets {
   total: number;
 }
 
+/**
+ * Indicate a background list refresh while leaving the previous page visible.
+ */
 function LoadingBar({ active }: { active: boolean }) {
   return (
     <div aria-hidden="true" className="relative mb-3 h-0.5 overflow-hidden">
@@ -49,6 +58,10 @@ function LoadingBar({ active }: { active: boolean }) {
   );
 }
 
+/**
+ * Match the list-and-preview layout during the initial load, before any real record data
+ * exists.
+ */
 function WallSkeleton() {
   return (
     <div className={GRID} aria-busy="true" aria-label="Loading applications">
@@ -64,6 +77,10 @@ function WallSkeleton() {
   );
 }
 
+/**
+ * Distinguish an empty workspace from filters that matched nothing, with a clear-filter
+ * action for the latter.
+ */
 function EmptyWall({ filtered, onClear }: { filtered: boolean; onClear(): void }) {
   return (
     <motion.div
@@ -95,6 +112,10 @@ function EmptyWall({ filtered, onClear }: { filtered: boolean; onClear(): void }
   );
 }
 
+/**
+ * Build a bounded page-number window around the current server page, always retaining
+ * first/last pages and delegating all loading to callbacks.
+ */
 function WallPager({
   pagination,
   pageSize,
@@ -183,8 +204,9 @@ function WallPager({
 }
 
 /**
- * The Applications page as a wall of company tiles. Data loading and the
- * URL-backed filters live with the caller; this renders and reports intent.
+ * The Applications page: a list of applications beside a preview of the selected posting.
+ * Data loading and the URL-backed filters live with the caller; this renders and reports
+ * intent.
  */
 export function CompanyWall({
   applications,
@@ -223,7 +245,7 @@ export function CompanyWall({
     opener.current = tile;
     setSelected(application);
   }, []);
-  // Hand focus back to the tile that opened the details.
+  // Hand focus back to the row or button that opened the details.
   const close = useCallback(() => {
     setSelected(null);
     opener.current?.focus();

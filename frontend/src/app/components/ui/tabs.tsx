@@ -1,3 +1,9 @@
+/**
+ * Shared UI primitive: Radix tab list, triggers, and content panels with shared active-
+ * state styles. Feature code supplies business data and callbacks; see
+ * docs/codebase/frontend.md for the component layer.
+ */
+
 "use client";
 
 import * as React from "react";
@@ -5,6 +11,9 @@ import * as TabsPrimitive from "@radix-ui/react-tabs";
 
 import { cn } from "./utils";
 
+/**
+ * Provide Radix selected-tab state with the shared layout.
+ */
 function Tabs({
   className,
   ...props
@@ -34,6 +43,9 @@ function TabsList({
   );
 }
 
+/**
+ * Style the keyboard-selectable tab trigger and active state.
+ */
 function TabsTrigger({
   className,
   ...props
@@ -50,6 +62,9 @@ function TabsTrigger({
   );
 }
 
+/**
+ * Render the panel associated with a matching tab value.
+ */
 function TabsContent({
   className,
   ...props

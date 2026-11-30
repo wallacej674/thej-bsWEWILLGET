@@ -15,6 +15,9 @@ APPS_PER_MEMBER = 2
 def test_large_workspace_summary_is_bounded_and_paginated(
     api_client, database_session
 ) -> None:
+    """Exercise a real larger dataset and assert bounded summary dimensions, then test
+    member detail through pages.
+    """
     workspace_id, owner_id = seed_large_workspace(
         database_session,
         member_count=MEMBER_COUNT,

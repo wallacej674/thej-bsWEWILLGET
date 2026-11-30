@@ -1,3 +1,9 @@
+/**
+ * Public route table used when session restoration reports no authenticated user. Connects
+ * landing, login, signup, and reset-request pages to callbacks supplied by AuthProvider;
+ * unknown private paths lead to login. Token-link pages are handled separately in App.tsx.
+ */
+
 import type { ComponentProps } from "react";
 import { Navigate, Route, Routes } from "react-router";
 

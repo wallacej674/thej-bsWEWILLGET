@@ -1,3 +1,7 @@
+"""Translate application CRUD, autofill, deleted-bin, dashboard, and weekly-goal HTTP
+requests into service calls. Workspace access and route-specific rate limits are
+enforced here before business rules run."""
+
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -42,6 +46,7 @@ def summarize_applications(
     _membership: WorkspaceAccess,
     session: DatabaseSession,
 ) -> ApplicationSummaryResponse:
+    """Return bounded workspace aggregates plus the current user's deletion count."""
     return application_service.summarize(session, workspace_id, current_user.id)
 
 
@@ -56,6 +61,7 @@ def team_accountability(
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
     search: Annotated[str | None, Query(max_length=200)] = None,
 ) -> TeamAccountabilityResponse:
+    """Pass validated search/sort/page controls to the member-rollup service."""
     return application_service.team_accountability(
         session,
         workspace_id,
@@ -73,6 +79,7 @@ def my_week(
     membership: WorkspaceAccess,
     session: DatabaseSession,
 ) -> MyWeekResponse:
+    """Use this active membership's personal goal, never another member's target."""
     return application_service.my_week(
         session, workspace_id, membership.user_id, membership.weekly_goal
     )
@@ -85,6 +92,7 @@ def set_weekly_goal(
     membership: WorkspaceAccess,
     session: DatabaseSession,
 ) -> MyWeekResponse:
+    """Change only the requesting membership's target and return refreshed progress."""
     return application_service.set_weekly_goal(
         session, workspace_id, membership, payload.weekly_goal
     )
@@ -107,6 +115,7 @@ def list_applications(
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
 ) -> ApplicationListResponse:
+    """Read an active workspace page; filters do not choose mutation ownership."""
     return application_service.list_active(
         session,
         workspace_id,
@@ -131,6 +140,7 @@ def list_deleted_applications(
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
 ) -> DeletedApplicationListResponse:
+    """List the current user's attributed deletions within the authorized workspace."""
     return application_service.list_deleted(
         session, workspace_id, current_user, page, page_size
     )
@@ -147,6 +157,7 @@ def permanently_delete_applications(
     _membership: WorkspaceAccess,
     session: DatabaseSession,
 ) -> PermanentDeleteResponse:
+    """Authorize the requested trash removal through the service before logging success."""
     result = application_service.permanently_delete(
         session, workspace_id, current_user, payload
     )
@@ -200,6 +211,8 @@ async def autofill_job_posting(
     )
 
 
+# Declare fixed subpaths above this dynamic UUID route so summary/deleted/autofill are
+# not parsed as IDs.
 @router.get("/{application_id}", response_model=ApplicationResponse)
 def get_application(
     workspace_id: UUID,
@@ -207,6 +220,7 @@ def get_application(
     _membership: WorkspaceAccess,
     session: DatabaseSession,
 ) -> ApplicationResponse:
+    """Resolve a visible active record using both route IDs and verified membership."""
     return application_service.get_active(session, workspace_id, application_id)
 
 
@@ -219,6 +233,9 @@ def update_application(
     _membership: WorkspaceAccess,
     session: DatabaseSession,
 ) -> ApplicationResponse:
+    """Forward the verified author and partial body; service ownership checks remain
+    authoritative.
+    """
     return application_service.update(
         session, workspace_id, application_id, current_user, payload
     )
@@ -232,6 +249,9 @@ def delete_application(
     membership: WorkspaceAccess,
     session: DatabaseSession,
 ) -> Response:
+    """Pass the actor's membership so the service can distinguish author and moderation
+    authority.
+    """
     application_service.soft_delete(
         session, workspace_id, application_id, current_user, membership
     )
@@ -246,6 +266,9 @@ def restore_application(
     _membership: WorkspaceAccess,
     session: DatabaseSession,
 ) -> ApplicationResponse:
+    """Let the service enforce deleting-user restoration, then log the committed
+    transition.
+    """
     return application_service.restore(
         session, workspace_id, application_id, current_user
     )
@@ -261,4 +284,7 @@ def create_application(
     session: DatabaseSession,
     _membership: WorkspaceAccess,
 ) -> ApplicationResponse:
+    """Assign author identity from authentication rather than accepting it in the
+    payload.
+    """
     return application_service.create(session, workspace_id, current_user, payload)

@@ -4,6 +4,10 @@ import type { ReactNode } from "react";
 import { Check } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 
+/**
+ * Render a controlled input with a floating label and optional completion/trailing
+ * affordances. The parent decides when a value counts as complete.
+ */
 export function FloatingField({
   id,
   label,

@@ -18,6 +18,9 @@ const COLUMNS: Record<"left" | "right", { items: WallEntry[]; up: boolean; durat
   ],
 };
 
+/**
+ * Render one decorative sample application card; no workspace API data is read here.
+ */
 function WallTile({ entry }: { entry: WallEntry }) {
   return (
     // A bottom margin (not a gap) keeps the doubled column exactly two
@@ -36,6 +39,9 @@ function WallTile({ entry }: { entry: WallEntry }) {
   );
 }
 
+/**
+ * Repeat a sample column for seamless CSS scrolling on one side of the auth form.
+ */
 function WallSide({ side }: { side: "left" | "right" }) {
   return (
     <div
@@ -65,6 +71,10 @@ function WallSide({ side }: { side: "left" | "right" }) {
   );
 }
 
+/**
+ * Compose responsive decorative wall columns while the central form remains the
+ * interactive content.
+ */
 export function WallBackdrop() {
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">

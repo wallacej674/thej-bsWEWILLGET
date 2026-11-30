@@ -1,3 +1,7 @@
+"""Configure isolated PostgreSQL test fixtures, apply migrations, and override request
+sessions. Each test uses an outer rollback transaction with savepoint-joining
+sessions, so service commits do not leak fixture data between tests."""
+
 import os
 from collections.abc import Generator
 from pathlib import Path
@@ -37,6 +41,7 @@ BACKEND_DIR = Path(__file__).resolve().parents[1]
 
 @pytest.fixture(scope="session", autouse=True)
 def migrated_test_database() -> Generator[None, None, None]:
+    """Apply the real migration graph once against the configured isolated test database."""
     config = Config(str(BACKEND_DIR / "alembic.ini"))
     config.set_main_option("script_location", str(BACKEND_DIR / "alembic"))
     config.set_main_option("sqlalchemy.url", os.environ["DATABASE_URL"])
@@ -46,6 +51,9 @@ def migrated_test_database() -> Generator[None, None, None]:
 
 @pytest.fixture
 def database_connection() -> Generator[Connection, None, None]:
+    """Wrap each test in an outer rollback transaction that survives service-level
+    commits.
+    """
     connection = get_engine().connect()
     transaction = connection.begin()
     try:
@@ -57,6 +65,9 @@ def database_connection() -> Generator[Connection, None, None]:
 
 @pytest.fixture
 def database_session(database_connection: Connection) -> Generator[Session, None, None]:
+    """Join the outer transaction with savepoints so commits remain isolated to this
+    test.
+    """
     testing_session_factory = sessionmaker(
         bind=database_connection,
         expire_on_commit=False,
@@ -71,6 +82,9 @@ def database_session(database_connection: Connection) -> Generator[Session, None
 
 @pytest.fixture
 def api_client(database_connection: Connection) -> Generator[TestClient, None, None]:
+    """Share the test connection across request sessions and remove dependency overrides
+    afterward.
+    """
     testing_session_factory = sessionmaker(
         bind=database_connection,
         expire_on_commit=False,
@@ -78,6 +92,9 @@ def api_client(database_connection: Connection) -> Generator[TestClient, None, N
     )
 
     def override_get_db() -> Generator[Session, None, None]:
+        """Give each request a fresh identity map while keeping it inside the test
+        transaction.
+        """
         session = testing_session_factory()
         try:
             yield session
@@ -92,6 +109,9 @@ def api_client(database_connection: Connection) -> Generator[TestClient, None, N
 
 @pytest.fixture
 def shared_workspace(database_session: Session) -> Workspace:
+    """Flush a live workspace identity before membership/application fixtures reference
+    it.
+    """
     workspace = Workspace(name="ApplyHuddle")
     database_session.add(workspace)
     database_session.flush()
@@ -100,6 +120,9 @@ def shared_workspace(database_session: Session) -> Workspace:
 
 @pytest.fixture
 def active_member(database_session: Session, shared_workspace: Workspace) -> User:
+    """Create Jonathan as an owner; permission tests must explicitly supply ordinary-
+    member roles.
+    """
     user = User(email="jonathan@example.test", display_name="Jonathan")
     database_session.add(user)
     database_session.flush()
@@ -118,6 +141,9 @@ def active_member(database_session: Session, shared_workspace: Workspace) -> Use
 def second_active_member(
     database_session: Session, shared_workspace: Workspace
 ) -> User:
+    """Create a distinct co-owner to separate workspace authority from application
+    authorship.
+    """
     user = User(email="kareem@example.test", display_name="Kareem")
     database_session.add(user)
     database_session.flush()

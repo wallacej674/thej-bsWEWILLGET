@@ -23,15 +23,24 @@ TOO_LARGE_BODY = json.dumps(
 
 
 class _BodyTooLarge(Exception):
+    """Abort request consumption internally; this marker must become a structured 413
+    response.
+    """
+
     pass
 
 
 class BodySizeLimitMiddleware:
+    """Bound HTTP request consumption before downstream parsers can buffer the full body."""
+
     def __init__(self, app: ASGIApp, max_bytes: int) -> None:
         self.app = app
         self.max_bytes = max_bytes
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        """Check declared length and wrap streaming receive/send to reject once, even
+        after parser handling.
+        """
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
@@ -78,6 +87,9 @@ class BodySizeLimitMiddleware:
 
     @staticmethod
     async def _reject(send: Send) -> None:
+        """Send the minimal ASGI JSON failure without invoking downstream request
+        parsing.
+        """
         await send(
             {
                 "type": "http.response.start",

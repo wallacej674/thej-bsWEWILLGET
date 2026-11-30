@@ -34,7 +34,10 @@ class PostingFact(ExtractionModel):
 
 
 class PostingLocation(ExtractionModel):
-    """Distinguish physical workplaces from remote applicant eligibility."""
+    """Separate workplaces, remote eligibility, and pay-disclosure regions.
+
+    entity_type distinguishes geographic names from arrangement labels such as remote;
+    the validator keeps those labels out of the application location field."""
 
     fact: PostingFact
     kind: Literal["workplace", "remote_eligibility", "compensation"]

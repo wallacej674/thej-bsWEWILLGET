@@ -1,3 +1,9 @@
+/**
+ * Shared UI primitive: Button sizes and variants, with Radix Slot support for links styled
+ * as buttons. Feature code supplies business data and callbacks; see
+ * docs/codebase/frontend.md for the component layer.
+ */
+
 import * as React from "react";
 import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
@@ -34,6 +40,10 @@ const buttonVariants = cva(
   },
 );
 
+/**
+ * Combine size/variant classes with native button props. asChild applies that styling to
+ * a supplied link/control instead of nesting a button.
+ */
 function Button({
   className,
   variant,

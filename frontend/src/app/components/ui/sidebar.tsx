@@ -1,3 +1,9 @@
+/**
+ * Shared UI primitive: Composable sidebar with provider-owned expansion, mobile handling,
+ * persistence cookie, and keyboard shortcut. Feature code supplies business data and
+ * callbacks; see docs/codebase/frontend.md for the component layer.
+ */
+
 "use client";
 
 import * as React from "react";
@@ -44,6 +50,10 @@ type SidebarContextProps = {
 
 const SidebarContext = React.createContext<SidebarContextProps | null>(null);
 
+/**
+ * Read the nearest sidebar provider, shared by expansion controls and responsive layout
+ * parts.
+ */
 function useSidebar() {
   const context = React.useContext(SidebarContext);
   if (!context) {
@@ -53,6 +63,11 @@ function useSidebar() {
   return context;
 }
 
+/**
+ * Coordinate controlled/uncontrolled desktop expansion, independent mobile open state,
+ * keyboard shortcuts, and CSS widths. Writes a preference cookie; initial state comes
+ * from props.
+ */
 function SidebarProvider({
   defaultOpen = true,
   open: openProp,
@@ -82,7 +97,8 @@ function SidebarProvider({
         _setOpen(openState);
       }
 
-      // This sets the cookie to keep the sidebar state.
+      // Persist the chosen value for a host that reads the cookie. This module
+      // itself initializes expansion from open/defaultOpen, not from the cookie.
       document.cookie = `${SIDEBAR_COOKIE_NAME}=${openState}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`;
     },
     [setOpenProp, open],
@@ -151,6 +167,10 @@ function SidebarProvider({
   );
 }
 
+/**
+ * Select a static layout, mobile Sheet, or desktop collapsible layout from its props and
+ * provider state.
+ */
 function Sidebar({
   side = "left",
   variant = "sidebar",
@@ -253,6 +273,9 @@ function Sidebar({
   );
 }
 
+/**
+ * Run the caller click handler and toggle the provider-owned sidebar state.
+ */
 function SidebarTrigger({
   className,
   onClick,
@@ -279,6 +302,10 @@ function SidebarTrigger({
   );
 }
 
+/**
+ * Provide a slim sidebar-edge toggle with an appropriate resize cursor for the current
+ * layout.
+ */
 function SidebarRail({ className, ...props }: React.ComponentProps<"button">) {
   const { toggleSidebar } = useSidebar();
 
@@ -495,6 +522,10 @@ const sidebarMenuButtonVariants = cva(
   },
 );
 
+/**
+ * Render a menu action with size/variant/active styles and an optional tooltip in
+ * collapsed desktop mode.
+ */
 function SidebarMenuButton({
   asChild = false,
   isActive = false,
@@ -599,6 +630,10 @@ function SidebarMenuBadge({
   );
 }
 
+/**
+ * Hold a stable randomized placeholder width for this mounted row so rerenders do not
+ * visibly reshuffle loading shapes.
+ */
 function SidebarMenuSkeleton({
   className,
   showIcon = false,

@@ -1,3 +1,7 @@
+"""Apply application ownership, duplicate URL, validation, moderation,
+deletion/restoration, and accountability rules. The repository handles SQL; this
+service controls mutations, commits, and response construction."""
+
 from datetime import date, timedelta
 from uuid import UUID
 
@@ -97,7 +101,14 @@ def compute_day_streak(active_days: set[date], today: date) -> int:
 
 
 class ApplicationService:
+    """Own authorization/lifecycle rules and transaction completion for application
+    workflows.
+    """
+
     def __init__(self, repository: ApplicationRepository | None = None) -> None:
+        """Allow query behavior to be supplied independently while keeping business rules
+        centralized.
+        """
         self._repository = repository or ApplicationRepository()
 
     def create(
@@ -107,6 +118,7 @@ class ApplicationService:
         owner: User,
         payload: ApplicationCreate,
     ) -> ApplicationResponse:
+        """Create a record owned by the authenticated user; reject duplicates and commit."""
         if (
             payload.application_date is not None
             and payload.application_date > application_today()
@@ -193,6 +205,7 @@ class ApplicationService:
         page: int,
         page_size: int,
     ) -> ApplicationListResponse:
+        """Return one server-filtered page with public owner profiles and total counts."""
         rows, total = self._repository.list_active(
             session,
             workspace_id,
@@ -222,6 +235,7 @@ class ApplicationService:
     def summarize(
         self, session: Session, workspace_id: UUID, user_id: UUID
     ) -> ApplicationSummaryResponse:
+        """Build a bounded workspace snapshot without returning every member or application."""
         today = application_today()
         current_week_start = today - timedelta(days=today.weekday())
         next_week_start = current_week_start + timedelta(days=7)
@@ -312,6 +326,7 @@ class ApplicationService:
         page_size: int,
         search: str | None = None,
     ) -> TeamAccountabilityResponse:
+        """Return a paginated active-member rollup using the configured local week."""
         if sort not in TEAM_ACCOUNTABILITY_SORTS:
             raise AppError(
                 400, "validation_error", "Unsupported team-accountability sort."
@@ -357,6 +372,7 @@ class ApplicationService:
         user_id: UUID,
         weekly_goal: int | None,
     ) -> MyWeekResponse:
+        """Compute personal progress from full history while bounding recent chart points."""
         today = application_today()
         current_week_start = _week_start_of(today)
         next_week_start = current_week_start + timedelta(days=7)
@@ -427,6 +443,7 @@ class ApplicationService:
         membership: WorkspaceMembership,
         weekly_goal: int,
     ) -> MyWeekResponse:
+        """Persist this membership's target and return its refreshed personal snapshot."""
         membership.weekly_goal = weekly_goal
         self._commit(session)
         return self.my_week(session, workspace_id, membership.user_id, weekly_goal)
@@ -434,6 +451,7 @@ class ApplicationService:
     def get_active(
         self, session: Session, workspace_id: UUID, application_id: UUID
     ) -> ApplicationResponse:
+        """Return a visible active record; treat soft-deleted records as unavailable."""
         application = self._require_application(session, workspace_id, application_id)
         if application.deleted_at is not None:
             raise AppError(404, "application_not_found", "Application was not found.")
@@ -450,9 +468,12 @@ class ApplicationService:
         current_user: User,
         payload: ApplicationUpdate,
     ) -> ApplicationResponse:
+        """Require authorship, merge the PATCH with saved values, revalidate, and commit."""
         application = self._require_owned_active_application(
             session, workspace_id, application_id, current_user
         )
+        # PATCH omission means preserve; explicit null remains a supplied change and
+        # is revalidated.
         changes = payload.model_dump(exclude_unset=True)
         if "job_posting_url" in changes:
             normalized_url = normalize_job_posting_url(changes["job_posting_url"])
@@ -468,6 +489,8 @@ class ApplicationService:
                     )
                     raise AppError(409, code, "You have already recorded this posting.")
                 application.normalized_job_posting_url = normalized_url
+        # Validate the resulting complete record, especially salary relationships
+        # spanning changed/unchanged fields.
         merged = {
             "company_name": changes.get("company_name", application.company_name),
             "job_title": changes.get("job_title", application.job_title),
@@ -526,6 +549,7 @@ class ApplicationService:
         current_user: User,
         membership: WorkspaceMembership,
     ) -> None:
+        """Allow author/owner/admin moderation and record who performed the deletion."""
         application = self._require_application(session, workspace_id, application_id)
         if application.owner_id != current_user.id and membership.role not in {
             MembershipRole.OWNER,
@@ -553,6 +577,7 @@ class ApplicationService:
         page: int,
         page_size: int,
     ) -> DeletedApplicationListResponse:
+        """Return the requester's deletion history, including records they moderated."""
         applications, total = self._repository.list_deleted(
             session,
             workspace_id,
@@ -582,6 +607,7 @@ class ApplicationService:
         application_id: UUID,
         current_user: User,
     ) -> ApplicationResponse:
+        """Allow the deleting user to clear deletion state without changing authorship."""
         application = self._require_application(session, workspace_id, application_id)
         if application.deleted_at is None:
             raise AppError(
@@ -609,6 +635,7 @@ class ApplicationService:
         current_user: User,
         payload: PermanentDeleteRequest,
     ) -> PermanentDeleteResponse:
+        """Erase only scoped deleted rows authorized for this deleting user."""
         applications = self._repository.list_deleted_for_permanent_deletion(
             session,
             workspace_id,
@@ -639,6 +666,7 @@ class ApplicationService:
     def _require_application(
         self, session: Session, workspace_id: UUID, application_id: UUID
     ) -> JobApplication:
+        """Scope ID lookup by workspace without silently filtering out deletion state."""
         application = self._repository.get_in_workspace(
             session, workspace_id, application_id
         )
@@ -647,6 +675,7 @@ class ApplicationService:
         return application
 
     def _require_owner(self, application: JobApplication, current_user: User) -> None:
+        """Require authorship independently of workspace moderation privileges."""
         if application.owner_id != current_user.id:
             raise AppError(
                 403,
@@ -661,6 +690,7 @@ class ApplicationService:
         application_id: UUID,
         current_user: User,
     ) -> JobApplication:
+        """Combine author and active-state checks for edit operations."""
         application = self._require_application(session, workspace_id, application_id)
         self._require_owner(application, current_user)
         if application.deleted_at is not None:
@@ -672,6 +702,9 @@ class ApplicationService:
         return application
 
     def _commit(self, session: Session) -> None:
+        """Rollback storage conflicts before converting duplicate-key failures to a
+        public error.
+        """
         try:
             session.commit()
         except IntegrityError as error:

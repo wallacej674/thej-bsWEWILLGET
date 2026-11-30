@@ -34,6 +34,8 @@ export function useStepper(
   const [step, setStep] = useState(0);
 
   useEffect(() => {
+    // Pause the timer outside the viewport; cleanup also removes the previous
+    // interval when timing or motion preferences change.
     if (!inView || reduce) return;
     const id = window.setInterval(() => setStep((current) => (current + 1) % steps), ms);
     return () => window.clearInterval(id);

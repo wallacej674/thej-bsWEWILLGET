@@ -1,3 +1,8 @@
+/**
+ * Stylesheet entry imported by main.tsx. Loads fonts, generated Tailwind utilities, and
+ * theme tokens in their intended order.
+ */
+
 @import './fonts.css';
 @import './tailwind.css';
 @import './theme.css';

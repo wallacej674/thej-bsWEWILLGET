@@ -108,6 +108,7 @@ def seed_large_workspace(
 
 
 def main() -> None:
+    """Parse synthetic dataset sizes and explicitly commit a new scale-test workspace."""
     parser = argparse.ArgumentParser(
         description="Seed a large ApplyHuddle workspace for scale validation."
     )

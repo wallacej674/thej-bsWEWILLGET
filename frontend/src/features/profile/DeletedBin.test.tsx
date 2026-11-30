@@ -1,3 +1,8 @@
+/**
+ * Check restore and confirmed permanent-deletion requests, selected versus all-row
+ * actions, cancellation, and the smaller preview without bulk actions.
+ */
+
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -9,6 +14,9 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 const WORKSPACE = "workspace-1";
 const DELETED_PATH = `/workspaces/${WORKSPACE}/applications/deleted`;
 
+/**
+ * Create a complete deleted record with author and deletion metadata for bin actions.
+ */
 function deleted(id: string, company: string): DeletedApplication {
   const owner = { id: "user-1", display_name: "Jonathan", avatar_url: null };
   return {
@@ -71,6 +79,10 @@ function fakeClient(initial: DeletedApplication[]) {
   return client;
 }
 
+/**
+ * Inject the simulated client and observe change notifications from the actual bin
+ * component.
+ */
 function renderBin(client: ReturnType<typeof fakeClient>, props: { preview?: boolean } = {}) {
   const onChanged = vi.fn();
   render(<DeletedBin client={client as never} workspaceId={WORKSPACE} onChanged={onChanged} {...props} />);

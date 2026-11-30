@@ -1,3 +1,6 @@
+"""Map login-failure buckets for an email/source digest pair and progressive lock
+history. Digests avoid storing the typed email or address as counter keys."""
+
 from __future__ import annotations
 
 from datetime import datetime
@@ -18,6 +21,8 @@ class LoginThrottleBucket(Base):
     """
 
     __tablename__ = "login_throttle_buckets"
+    # The email/source pair identifies independent failure history for one guessing
+    # source.
     __table_args__ = (
         UniqueConstraint(
             "email_digest", "source_digest", name="uq_login_throttle_buckets_key"

@@ -1,3 +1,9 @@
+"""Exercise posting identity, provider markup, salary/location evidence, safe public
+fetching, DNS pinning, and request/body limits.
+
+Read the test names as behavioral examples; shared database and API fixtures live in
+tests/conftest.py."""
+
 import asyncio
 import gzip
 import ipaddress
@@ -25,12 +31,18 @@ PUBLIC_URL = "https://jobs.example.test/openings/old"
 
 @pytest.fixture(autouse=True)
 def restore_autofill_service() -> None:
+    """Reset route-level autofill state around tests so fakes/cache cannot leak between
+    cases.
+    """
     original = applications.job_posting_autofill_service
     yield
     applications.job_posting_autofill_service = original
 
 
 def _install_fetcher(fetcher: Callable[[str], str]) -> None:
+    """Replace the network boundary with deterministic selected HTML and configurable
+    failures.
+    """
     applications.job_posting_autofill_service = JobPostingAutofillService(fetcher)
 
 
@@ -1318,6 +1330,8 @@ def test_autofill_does_not_create_an_application(
 
 
 class RecordingStream(httpx.AsyncByteStream):
+    """Expose streamed bytes/close behavior so limits are checked before full buffering."""
+
     def __init__(self, *chunks: bytes) -> None:
         self.chunks = chunks
         self.read_count = 0

@@ -1,3 +1,9 @@
+/**
+ * Shared UI primitive: Styled react-day-picker calendar and navigation buttons; callers
+ * own selection. Feature code supplies business data and callbacks; see
+ * docs/codebase/frontend.md for the component layer.
+ */
+
 "use client";
 
 import * as React from "react";
@@ -7,6 +13,10 @@ import { DayPicker } from "react-day-picker";
 import { cn } from "./utils";
 import { buttonVariants } from "./button";
 
+/**
+ * Style react-day-picker and its navigation controls; selection mode, selected dates, and
+ * change handlers remain caller-owned.
+ */
 function Calendar({
   className,
   classNames,

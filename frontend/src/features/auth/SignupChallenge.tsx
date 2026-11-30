@@ -1,3 +1,9 @@
+/**
+ * Cloudflare Turnstile integration for signup. Shares script loading, mounts and removes
+ * the widget, and reports challenge tokens or expiry to the form; the backend verifies the
+ * proof.
+ */
+
 import { useEffect, useRef, useState } from "react";
 
 interface Turnstile {
@@ -14,9 +20,15 @@ interface Turnstile {
 const scriptUrl = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
 let loading: Promise<Turnstile> | undefined;
 
+/**
+ * Share one script-loading promise across mounted challenges. Failed loads clear the
+ * cached promise and script so a later attempt can retry.
+ */
 function loadWidget(): Promise<Turnstile> {
   const cloudflare = window as Window & { turnstile?: Turnstile };
   if (cloudflare.turnstile) return Promise.resolve(cloudflare.turnstile);
+  // Several forms can request the widget before the script has finished.
+  // One shared promise avoids appending duplicate external scripts.
   loading ??= new Promise<Turnstile>((resolve, reject) => {
     const script = document.createElement("script");
     script.src = scriptUrl;
@@ -35,6 +47,10 @@ function loadWidget(): Promise<Turnstile> {
   return loading;
 }
 
+/**
+ * Mount a challenge widget and clear its proof when expired, failed, or unmounted. The
+ * active flag prevents a late script load from mounting an abandoned widget.
+ */
 export function SignupChallenge({
   siteKey,
   onToken,
@@ -48,6 +64,7 @@ export function SignupChallenge({
     let active = true;
     let cleanup: (() => void) | undefined;
     loadWidget().then((widget) => {
+      // Loading can finish after unmount; never attach to a stale container.
       if (!active || !container.current) return;
       const id = widget.render(container.current, {
         sitekey: siteKey,

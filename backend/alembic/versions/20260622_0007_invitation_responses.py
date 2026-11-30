@@ -16,6 +16,7 @@ depends_on = None
 
 
 def upgrade() -> None:
+    """Apply this revision: add explicit workspace invitation responses."""
     op.add_column(
         "workspace_invitations",
         sa.Column("declined_at", sa.DateTime(timezone=True), nullable=True),
@@ -33,6 +34,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    """Reverse this revision; dependent data/schema may be removed."""
     op.drop_index(
         "ix_workspace_invitations_email_pending",
         table_name="workspace_invitations",

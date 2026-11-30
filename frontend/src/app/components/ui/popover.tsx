@@ -1,3 +1,9 @@
+/**
+ * Shared UI primitive: Radix anchored popup content and trigger with shared positioning
+ * defaults. Feature code supplies business data and callbacks; see
+ * docs/codebase/frontend.md for the component layer.
+ */
+
 "use client";
 
 import * as React from "react";
@@ -5,6 +11,9 @@ import * as PopoverPrimitive from "@radix-ui/react-popover";
 
 import { cn } from "./utils";
 
+/**
+ * Provide controlled or uncontrolled Radix anchored-popup state.
+ */
 function Popover({
   ...props
 }: React.ComponentProps<typeof PopoverPrimitive.Root>) {
@@ -17,6 +26,10 @@ function PopoverTrigger({
   return <PopoverPrimitive.Trigger data-slot="popover-trigger" {...props} />;
 }
 
+/**
+ * Portal popup content with shared appearance and positioning defaults; anchor/trigger
+ * state stays in Radix.
+ */
 function PopoverContent({
   className,
   align = "center",

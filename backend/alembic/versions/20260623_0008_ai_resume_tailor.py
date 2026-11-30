@@ -17,6 +17,9 @@ depends_on = None
 
 
 def upgrade() -> None:
+    """Apply this revision: add resume profiles and application AI analyses."""
+    # Resume profiles are user-private; analysis uniqueness includes the requester and
+    # prompt version.
     op.create_table(
         "user_resumes",
         sa.Column("id", sa.Uuid(), nullable=False),
@@ -90,6 +93,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    """Reverse this revision; dependent data/schema may be removed."""
     op.drop_index(
         "ix_application_ai_analyses_application_user",
         table_name="application_ai_analyses",

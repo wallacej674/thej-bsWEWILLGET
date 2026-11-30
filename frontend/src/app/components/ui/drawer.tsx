@@ -1,3 +1,9 @@
+/**
+ * Shared UI primitive: Vaul drawer parts with overlay and shared header/footer typography.
+ * Feature code supplies business data and callbacks; see docs/codebase/frontend.md for the
+ * component layer.
+ */
+
 "use client";
 
 import * as React from "react";
@@ -5,6 +11,9 @@ import { Drawer as DrawerPrimitive } from "vaul";
 
 import { cn } from "./utils";
 
+/**
+ * Forward state and gesture options to the Vaul drawer root.
+ */
 function Drawer({
   ...props
 }: React.ComponentProps<typeof DrawerPrimitive.Root>) {
@@ -23,6 +32,9 @@ function DrawerPortal({
   return <DrawerPrimitive.Portal data-slot="drawer-portal" {...props} />;
 }
 
+/**
+ * Expose the Vaul close action without performing a feature mutation.
+ */
 function DrawerClose({
   ...props
 }: React.ComponentProps<typeof DrawerPrimitive.Close>) {
@@ -45,6 +57,9 @@ function DrawerOverlay({
   );
 }
 
+/**
+ * Place the drawer surface in a portal with its overlay and drag-handle presentation.
+ */
 function DrawerContent({
   className,
   children,

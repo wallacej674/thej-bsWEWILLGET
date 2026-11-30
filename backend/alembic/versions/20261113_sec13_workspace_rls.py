@@ -21,6 +21,9 @@ TABLES = (
 
 
 def upgrade() -> None:
+    """Apply this revision: protect workspace data using transaction-local authenticated identity."""
+    # Policy helpers read transaction-local actor/exception flags; SQL search_path is
+    # pinned explicitly.
     op.execute("""
         CREATE FUNCTION public.applytogether_workspace_actor() RETURNS uuid
         LANGUAGE sql STABLE SET search_path = pg_catalog
@@ -71,6 +74,8 @@ def upgrade() -> None:
         $$
     """)
 
+    # Build shared predicates once so membership, moderation, invitation, and
+    # personal-data rules stay consistent.
     member = "public.applytogether_workspace_role(workspace_id) IS NOT NULL"
     owner = "public.applytogether_workspace_role(workspace_id) = 'owner'"
     invitee = "public.applytogether_invitee(email)"
@@ -148,6 +153,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    """Reverse this revision; dependent data/schema may be removed."""
     for table, policies in (
         (
             "job_applications",

@@ -37,6 +37,10 @@ const KIND_ICON: Record<ActivityItem["kind"], typeof Send> = {
 
 const STACK_DEPTH = 4;
 
+/**
+ * Rotate illustrative activity items with unique animation keys so repeated sample events
+ * can enter independently.
+ */
 function LiveStack() {
   const ref = useRef<HTMLDivElement>(null);
   const step = useStepper(ref, ACTIVITY.length * 10, 2200);
@@ -102,6 +106,9 @@ const PROMISE_DEMOS = {
   active: <AutofillDemo />,
 } as const;
 
+/**
+ * Connect the product promises to their sample demos and a scroll-driven progress line.
+ */
 function Promises() {
   const ref = useRef<HTMLDivElement>(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start 0.7", "end 0.6"] });
@@ -158,6 +165,10 @@ function Promises() {
 
 /* ------------------------------------------------------------- Toolkit */
 
+/**
+ * Present the smaller product tools through illustrative demos rather than live
+ * authenticated data.
+ */
 function Toolkit() {
   return (
     <section id="features" className="mx-auto max-w-6xl scroll-mt-20 px-4 pb-28 sm:px-6">
@@ -183,6 +194,9 @@ function Toolkit() {
 
 const CTA_ORBIT = ["maya", "dev", "priya", "sam"];
 
+/**
+ * Render the closing signup invitation with decorative orbiting sample members.
+ */
 function FinalCta() {
   const spin = useSpin(14000);
   return (
@@ -224,6 +238,10 @@ function FinalCta() {
   );
 }
 
+/**
+ * Compose public navigation, mission, feature demos, pledge, and final signup sections.
+ * No authenticated workspace state is required.
+ */
 export function LandingPage() {
   return (
     <MotionConfig reducedMotion="user">

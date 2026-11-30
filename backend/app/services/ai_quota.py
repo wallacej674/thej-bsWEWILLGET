@@ -1,3 +1,9 @@
+"""Reserve daily user/workspace and monthly global AI capacity in PostgreSQL.
+
+Resume tailoring and job autofill use separate feature-scoped buckets. Reservations
+commit before provider calls, so admitted attempts count even if the provider fails.
+"""
+
 from datetime import date, timedelta
 from uuid import UUID
 
@@ -77,6 +83,9 @@ def reserve_ai_request(
 def _increment(
     session: Session, scope: str, subject: str, start: date, limit: int
 ) -> bool:
+    """Atomically create/increment a window only while capacity remains; return whether
+    reserved.
+    """
     statement = insert(AiQuotaBucket).values(
         scope=scope, subject=subject, window_start=start, used=1
     )

@@ -1,3 +1,8 @@
+/**
+ * Check personal/team dashboard content, weekly-goal editing and save failures, and
+ * navigation to team members beyond the displayed rings.
+ */
+
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
@@ -8,6 +13,10 @@ import type { DashboardData } from "./dashboardModel";
 
 const user: CurrentUser = { id: "user-1", display_name: "Jonathan Wallace", avatar_url: null };
 
+/**
+ * Build a full member rollup with selective overrides, keeping unrelated data stable
+ * between dashboard scenarios.
+ */
 function member(id: string, name: string, overrides: Partial<TeamAccountabilityRow> = {}) {
   return {
     owner: { id, display_name: name, avatar_url: null },
@@ -20,6 +29,10 @@ function member(id: string, name: string, overrides: Partial<TeamAccountabilityR
   } satisfies TeamAccountabilityRow;
 }
 
+/**
+ * Build the complete dashboard response surface while letting a test vary personal
+ * progress or the team independently.
+ */
 function buildData({
   myWeek = {},
   team = [member("user-1", "Jonathan Wallace"), member("user-2", "Kareem Ali")],
@@ -73,6 +86,10 @@ function buildData({
   };
 }
 
+/**
+ * Mount the real presentation component with a fake persistence callback and router
+ * context.
+ */
 function renderDashboard(data: DashboardData, onSetGoal = vi.fn(() => Promise.resolve())) {
   render(
     <MemoryRouter>

@@ -11,6 +11,10 @@ export const AVATAR_COLORS = [
   "#475569", // slate
 ] as const;
 
+/**
+ * Hash the supplied identifier into the fixed avatar palette so unrelated components
+ * choose the same color without storing it.
+ */
 export function avatarColor(id: string): string {
   let sum = 0;
   for (let index = 0; index < id.length; index += 1) {
@@ -19,6 +23,9 @@ export function avatarColor(id: string): string {
   return AVATAR_COLORS[sum % AVATAR_COLORS.length];
 }
 
+/**
+ * Build at most two uppercase initials from whitespace-separated display-name parts.
+ */
 export function initials(name: string): string {
   return name
     .split(/\s+/)

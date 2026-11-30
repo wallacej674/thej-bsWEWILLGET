@@ -1,3 +1,9 @@
+/**
+ * Shared UI primitive: Inline status or error message surfaces with selectable visual
+ * variants. Feature code supplies business data and callbacks; see
+ * docs/codebase/frontend.md for the component layer.
+ */
+
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 
@@ -19,6 +25,10 @@ const alertVariants = cva(
   },
 );
 
+/**
+ * Apply variant styles to an inline role=alert surface; callers provide the message and
+ * optional icon/content.
+ */
 function Alert({
   className,
   variant,

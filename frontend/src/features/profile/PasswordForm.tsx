@@ -1,3 +1,8 @@
+/**
+ * Signed-in password-change form. Checks the replacement minimum length for immediate
+ * feedback and delegates the authenticated change to its parent callback.
+ */
+
 import { type FormEvent, useId, useState } from "react";
 import { toast } from "sonner";
 
@@ -9,6 +14,10 @@ const MIN_PASSWORD_LENGTH = 12;
 const INPUT =
   "mt-1.5 h-10 w-full rounded-lg border border-border bg-input px-3 text-sm text-foreground outline-none focus:border-primary/60 focus:ring-2 focus:ring-primary/15";
 
+/**
+ * Collect the current password, validate the new minimum length, and delegate the change; a
+ * successful parent action revokes the existing authenticated session.
+ */
 export function PasswordForm({
   changePassword,
   onDone,

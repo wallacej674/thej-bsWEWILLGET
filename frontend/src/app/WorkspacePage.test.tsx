@@ -1,3 +1,8 @@
+/**
+ * Check that typing member search waits briefly before requesting results and does not
+ * reload the separate invitation list.
+ */
+
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { MemoryRouter } from "react-router";

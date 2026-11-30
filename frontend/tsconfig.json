@@ -1,4 +1,5 @@
 {
+  // Vite bundles code; this configuration type-checks without emitting JS.
   "compilerOptions": {
     "target": "ES2022",
     "useDefineForClassFields": true,
@@ -7,14 +8,17 @@
     "skipLibCheck": true,
     "esModuleInterop": true,
     "allowSyntheticDefaultImports": true,
+    // Catch unsafe optional/null handling at feature and API boundaries.
     "strict": true,
     "forceConsistentCasingInFileNames": true,
     "module": "ESNext",
+    // Follow package exports using the same module-resolution model as Vite.
     "moduleResolution": "Bundler",
     "resolveJsonModule": true,
     "isolatedModules": true,
     "noEmit": true,
     "jsx": "react-jsx",
+    // Make test assertion extensions visible to colocated source/test files.
     "types": ["vitest/globals", "@testing-library/jest-dom"]
   },
   "include": ["src", "vite.config.ts", "eslint.config.js"]

@@ -1,3 +1,7 @@
+"""Map revocable server-side authentication sessions backing JWT pairs. Hashed refresh
+identifiers, expiration, revocation, and browser metadata allow rotation and session
+management."""
+
 from __future__ import annotations
 
 from datetime import datetime
@@ -18,6 +22,8 @@ class AuthenticationSession(Base):
     user_id: Mapped[UUID] = mapped_column(
         ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
     )
+    # Rotation replaces this digest; an older refresh-token identifier is treated as
+    # reuse.
     refresh_jti_hash: Mapped[str] = mapped_column(
         String(64), unique=True, nullable=False
     )

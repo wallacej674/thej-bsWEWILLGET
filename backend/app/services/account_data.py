@@ -1,3 +1,7 @@
+"""Coordinate account export and password-confirmed deletion with user/workspace locks.
+Deletion clears private data, revokes access, and anonymizes retained shared history
+while preventing removal of a sole active workspace owner."""
+
 from uuid import UUID
 
 from sqlalchemy import String, cast, delete, func, literal, select, update
@@ -24,6 +28,7 @@ from app.services.login_throttle import LoginThrottle
 
 
 def lock_active_user(session: Session, user_id: UUID) -> User:
+    """Lock and reload an active account so mutations coordinate with account deletion."""
     user = session.scalar(
         select(User)
         .where(User.id == user_id, User.is_active)
@@ -36,6 +41,7 @@ def lock_active_user(session: Session, user_id: UUID) -> User:
 
 
 def export_account(session: Session, user: User) -> AccountExport:
+    """Export the requester's records across workspaces without nested teammate profiles."""
     allow_account_data(session)
     # Export table fields from the owner's records, with no nested profiles.
     applications = session.scalars(
@@ -103,6 +109,7 @@ def export_account(session: Session, user: User) -> AccountExport:
 
 
 def delete_account(session: Session, user_id: UUID, password: str) -> None:
+    """Verify password/co-ownership, clear private data, anonymize shared history, and commit."""
     user = lock_active_user(session, user_id)
     if user.password_hash is None:
         dummy_verify(password)

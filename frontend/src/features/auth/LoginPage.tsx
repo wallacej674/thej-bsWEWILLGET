@@ -25,6 +25,9 @@ interface LoginPageProps {
 const ACCEPTED_PAUSE_MS = 700;
 const SHAKE = { x: [0, -10, 9, -7, 5, -2, 0] };
 
+/**
+ * Read a structured error code defensively from an unknown thrown value.
+ */
 function errorCode(error: unknown): string | undefined {
   return typeof error === "object" && error !== null && "code" in error
     ? String(error.code)
@@ -54,6 +57,10 @@ function loginErrorMessage(error: unknown): string {
   return "Email or password is incorrect.";
 }
 
+/**
+ * Animate button text by submission phase, reusing the idle label after a rejected
+ * attempt.
+ */
 function SubmitLabel({ phase }: { phase: SignInPhase }) {
   const key = phase === "error" ? "idle" : phase;
   return (
@@ -77,6 +84,10 @@ function SubmitLabel({ phase }: { phase: SignInPhase }) {
   );
 }
 
+/**
+ * Coordinate the credential form with goal-ring feedback. onLogin owns authentication;
+ * onAccepted briefly confirms credentials before session restoration changes the page.
+ */
 export function LoginPage({ onLogin }: LoginPageProps) {
   const emailId = useId();
   const passwordId = useId();
@@ -104,6 +115,8 @@ export function LoginPage({ onLogin }: LoginPageProps) {
       await onLogin(
         { email, password },
         {
+          // Credential acceptance and loading the authenticated workspace are
+          // separate phases, allowing success feedback before route replacement.
           onAccepted: async () => {
             setPhase("accepted");
             if (reduceMotion) return;
@@ -119,6 +132,7 @@ export function LoginPage({ onLogin }: LoginPageProps) {
         void animate(column.current, SHAKE, { duration: 0.45, ease: "easeOut" });
       }
     } finally {
+      // Every completed attempt requires a fresh password entry for a retry.
       setPassword("");
     }
   };

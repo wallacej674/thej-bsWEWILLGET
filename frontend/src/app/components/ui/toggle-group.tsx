@@ -1,3 +1,9 @@
+/**
+ * Shared UI primitive: Radix groups of toggle buttons sharing size/variant configuration
+ * through context. Feature code supplies business data and callbacks; see
+ * docs/codebase/frontend.md for the component layer.
+ */
+
 "use client";
 
 import * as React from "react";
@@ -14,6 +20,10 @@ const ToggleGroupContext = React.createContext<
   variant: "default",
 });
 
+/**
+ * Share size and visual variant with child items while Radix controls single/multiple
+ * selection.
+ */
 function ToggleGroup({
   className,
   variant,
@@ -40,6 +50,10 @@ function ToggleGroup({
   );
 }
 
+/**
+ * Use group size/variant when available, otherwise local props, to keep toggle buttons
+ * visually consistent.
+ */
 function ToggleGroupItem({
   className,
   children,

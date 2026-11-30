@@ -1,3 +1,9 @@
+/**
+ * Shared UI primitive: Radix select parts with trigger, scrollable option list, and
+ * selected indicators. Feature code supplies business data and callbacks; see
+ * docs/codebase/frontend.md for the component layer.
+ */
+
 "use client";
 
 import * as React from "react";
@@ -10,6 +16,9 @@ import {
 
 import { cn } from "./utils";
 
+/**
+ * Provide Radix value/open state for the trigger and option composition.
+ */
 function Select({
   ...props
 }: React.ComponentProps<typeof SelectPrimitive.Root>) {
@@ -28,6 +37,9 @@ function SelectValue({
   return <SelectPrimitive.Value data-slot="select-value" {...props} />;
 }
 
+/**
+ * Present the selected value with the dropdown affordance and requested size.
+ */
 function SelectTrigger({
   className,
   size = "default",
@@ -54,6 +66,10 @@ function SelectTrigger({
   );
 }
 
+/**
+ * Portal the option viewport with scroll buttons and Radix positioning; popper mode
+ * follows the trigger dimensions.
+ */
 function SelectContent({
   className,
   children,
@@ -102,6 +118,10 @@ function SelectLabel({
   );
 }
 
+/**
+ * Render the option text and selected indicator while preserving its value/disabled
+ * contract.
+ */
 function SelectItem({
   className,
   children,

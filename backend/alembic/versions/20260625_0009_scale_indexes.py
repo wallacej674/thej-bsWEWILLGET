@@ -14,6 +14,9 @@ depends_on = None
 
 
 def upgrade() -> None:
+    """Apply this revision: add composite indexes for large-workspace dashboard aggregates."""
+    # Index the workspace-leading filter/order columns used by dashboard and
+    # accountability queries.
     op.create_index(
         "ix_job_applications_workspace_owner_status",
         "job_applications",
@@ -32,6 +35,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    """Reverse this revision; dependent data/schema may be removed."""
     op.drop_index(
         "ix_job_applications_workspace_updated_at",
         table_name="job_applications",

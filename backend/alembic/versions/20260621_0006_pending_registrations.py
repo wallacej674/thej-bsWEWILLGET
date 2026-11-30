@@ -16,6 +16,7 @@ depends_on = None
 
 
 def upgrade() -> None:
+    """Apply this revision: add pending email registrations."""
     op.create_table(
         "pending_registrations",
         sa.Column("id", sa.Uuid(), nullable=False),
@@ -58,6 +59,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    """Reverse this revision; dependent data/schema may be removed."""
     op.drop_index(
         "ix_pending_registrations_token_consumed",
         table_name="pending_registrations",

@@ -1,3 +1,6 @@
+"""Expose the signed-in user's resume profile, capped PDF upload, and deletion. Upload
+reads are bounded before ResumeService validates and extracts text."""
+
 from typing import Annotated
 
 from fastapi import APIRouter, File, Response, UploadFile, status
@@ -18,6 +21,7 @@ resume_service = ResumeService()
 def get_resume(
     current_user: CurrentUser, session: DatabaseSession
 ) -> ResumeProfileResponse | None:
+    """Return private resume metadata or null when no profile exists."""
     return resume_service.get_resume(session, current_user)
 
 
@@ -27,6 +31,9 @@ async def upload_resume(
     session: DatabaseSession,
     file: Annotated[UploadFile, File()],
 ) -> ResumeProfileResponse:
+    """Count upload requests and read bounded bytes before dispatching blocking PDF
+    parsing.
+    """
     await run_in_threadpool(
         enforce,
         session,
@@ -63,5 +70,6 @@ async def _read_capped(file: UploadFile, limit: int) -> bytes:
 
 @router.delete("/resume", status_code=status.HTTP_204_NO_CONTENT)
 def delete_resume(current_user: CurrentUser, session: DatabaseSession) -> Response:
+    """Remove only the authenticated user's resume profile."""
     resume_service.delete_resume(session, current_user)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

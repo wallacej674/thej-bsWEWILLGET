@@ -104,6 +104,9 @@ def seeded(database_session, active_member, shared_workspace):
 
 
 def test_purge_removes_only_rows_past_retention(seeded) -> None:
+    """Use fixed retention timestamps to distinguish expired rows from fresh data and
+    confirm application erasure stays opt-in.
+    """
     removed = purge(seeded, now=NOW)
 
     assert removed == {

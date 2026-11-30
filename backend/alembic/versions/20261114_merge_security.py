@@ -11,8 +11,10 @@ depends_on = None
 
 
 def upgrade() -> None:
+    """Join revision histories; no schema statements are required."""
     pass
 
 
 def downgrade() -> None:
+    """Reverse the merge marker; no schema statements are required."""
     pass

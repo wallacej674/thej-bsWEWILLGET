@@ -22,6 +22,9 @@ def test_one_person_can_only_own_so_many_workspaces(
     api_client, active_member, caps
 ) -> None:
     # The fixture member already owns one workspace.
+    """Existing ownership counts toward the allowance; a cap must limit the next
+    creation, not only new users.
+    """
     caps(workspaces=3)
     headers = {"X-User-Id": str(active_member.id)}
     for index in range(2):

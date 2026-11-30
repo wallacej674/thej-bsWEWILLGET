@@ -1,3 +1,9 @@
+/**
+ * Explicit development-only identity adapter. Persists only configured seeded user IDs and
+ * discards stale selections. SecureIntegratedApp enables it only with development mode and
+ * an opt-in flag; normal login uses cookies.
+ */
+
 export interface DevelopmentIdentity {
   id: string;
   label: string;
@@ -10,6 +16,10 @@ interface IdentityStoreOptions {
 
 const STORAGE_KEY = "applytogether.devUserId";
 
+/**
+ * Build a development identity store around an injected Storage. Only configured IDs may
+ * be selected, and stale saved IDs are discarded.
+ */
 export function createIdentityStore({
   identities,
   storage,
@@ -39,6 +49,10 @@ export function createIdentityStore({
   return { clear, current, identities, select };
 }
 
+/**
+ * Read the optional seeded IDs from public build configuration and drop blank entries
+ * before presenting the development switcher.
+ */
 export function configuredDevelopmentIdentities(): DevelopmentIdentity[] {
   return [
     { id: import.meta.env.VITE_JONATHAN_USER_ID ?? "", label: "Jonathan" },

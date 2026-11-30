@@ -1,3 +1,7 @@
+"""Safely fetch a public job posting and propose form fields without saving an
+application. URL/address validation, pinned DNS connections, redirect/body/deadline
+limits, and evidence-sensitive extraction protect this untrusted-input boundary."""
+
 from __future__ import annotations
 
 import asyncio
@@ -94,6 +98,10 @@ FieldName = Literal[
 
 
 class ExtractedSalary(TypedDict):
+    """Keep amounts, currency, and period together so unrelated sources cannot complete a
+    false range.
+    """
+
     salary_min: Decimal | None
     salary_max: Decimal | None
     salary_currency: str | None
@@ -102,6 +110,8 @@ class ExtractedSalary(TypedDict):
 
 @dataclass
 class FieldCandidate:
+    """Record the legacy parser's confidence and source before deciding whether to use a field."""
+
     value: Any
     confidence: int
     source: str
@@ -109,6 +119,8 @@ class FieldCandidate:
 
 @dataclass
 class ExtractionResult:
+    """Collect one extraction strategy's candidates and review warnings before merging."""
+
     source: SourceName
     candidates: dict[FieldName, FieldCandidate] = field(default_factory=dict)
     warnings: list[str] = field(default_factory=list)
@@ -181,8 +193,8 @@ def _posting_fetch_target(url: str) -> PostingFetchTarget:
 
 
 def _workday_document(document: str) -> str:
-    """Convert the selected Workday job-data object into inert structured HTML for
-    extraction.
+    """Convert the selected Workday job data into HTML containing data for extraction;
+    no page script is executed.
     """
     try:
         payload = json.loads(document)
@@ -243,7 +255,12 @@ def _workday_document(document: str) -> str:
 
 
 class PinnedJobPostingTransport(httpx.AsyncHTTPTransport):
+    """Validate DNS once per connection and connect to a checked address while retaining
+    Host/TLS identity.
+    """
+
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+        """Reject unsafe ports/addresses and route through a pinned public connection."""
         url = request.url
         hostname = url.raw_host.decode("ascii")
         if url.scheme not in {"http", "https"} or not hostname or url.userinfo:
@@ -267,6 +284,9 @@ class PinnedJobPostingTransport(httpx.AsyncHTTPTransport):
     ) -> httpx.Response:
         # The numeric URL is used only for the connection. HTTPX still sees the
         # original origin for relative redirects, cookies, and error reporting.
+        """Use a numeric connection target while preserving the original hostname for TLS
+        SNI.
+        """
         pinned = httpx.Request(
             request.method,
             request.url.copy_with(host=address),
@@ -278,7 +298,14 @@ class PinnedJobPostingTransport(httpx.AsyncHTTPTransport):
 
 
 class SafeHttpJobPostingFetcher:
+    """Fetch bounded public posting text without following redirects outside the safety
+    checks.
+    """
+
     async def __call__(self, url: str) -> str:
+        """Apply one overall deadline and translate transport/status failures into
+        actionable domain errors.
+        """
         try:
             async with asyncio.timeout(FETCH_TIMEOUT_SECONDS):
                 return await self._fetch(url)
@@ -312,6 +339,9 @@ class SafeHttpJobPostingFetcher:
 
     async def _fetch(self, url: str) -> str:
         # Pool keys use the pinned IP, so never reuse a connection across hops.
+        """Stream each bounded redirect hop with no proxy inheritance or cross-hop
+        connection reuse.
+        """
         transport = PinnedJobPostingTransport(
             trust_env=False, limits=httpx.Limits(max_keepalive_connections=0)
         )
@@ -345,6 +375,13 @@ class SafeHttpJobPostingFetcher:
 
 
 class JobPostingAutofillService:
+    """Propose reviewable form data using configured model extraction or explicit legacy
+    mode.
+
+    AI cache/in-flight/capacity state is per service process. Persistent feature quota
+    is supplied separately; no application row is written here.
+    """
+
     def __init__(self, fetcher: Callable[[str], str] | None = None) -> None:
         self._cache: OrderedDict[
             tuple[str, ...], tuple[float, JobPostingAutofillResponse]
@@ -411,8 +448,8 @@ class JobPostingAutofillService:
         reserve: Callable[[], None] | None,
         provider: JobPostingExtractionProvider | None,
     ) -> JobPostingAutofillResponse:
-        """Prepare evidence-addressable input, share/cache compatible work, reserve
-        quota, and validate output.
+        """Give source sections IDs, reuse matching work, reserve request capacity, and
+        check the model's output against the source.
         """
         if provider is None and (settings is None or not settings.openai_api_key):
             raise AppError(
@@ -522,6 +559,7 @@ class JobPostingAutofillService:
         return (await task).model_copy(deep=True)
 
     def _validate_url(self, url: str) -> str:
+        """Canonicalize syntax and reject known local hosts before any network request."""
         try:
             normalized_url = normalize_job_posting_url(url.strip())
         except ValueError as error:
@@ -535,6 +573,7 @@ class JobPostingAutofillService:
 
 
 def _extract_best_effort(url: str, document: str) -> ExtractionResult:
+    """Combine supported legacy strategies only after identifying one requested posting."""
     parser = HTMLParser(document)
     metadata = _extract_metadata(url, document)
     metadata["_url"] = url
@@ -782,6 +821,7 @@ def _blocked_url() -> AppError:
 
 
 def _reject_blocked_host(hostname: str) -> None:
+    """Reject explicit local hostnames before resolving DNS."""
     hostname = hostname.rstrip(".").lower()
     if hostname in BLOCKED_HOSTNAMES or hostname.endswith(".localhost"):
         raise _blocked_url()
@@ -795,6 +835,9 @@ def _reject_blocked_host(hostname: str) -> None:
 def _require_global_address(
     address: ipaddress.IPv4Address | ipaddress.IPv6Address,
 ) -> None:
+    """Reject non-public IPs, including embedded private addresses in supported IPv6
+    forms.
+    """
     if not address.is_global or address.is_multicast:
         raise _blocked_url()
     if isinstance(address, ipaddress.IPv6Address):
@@ -820,6 +863,7 @@ def _require_global_address(
 
 
 async def _resolve_public_addresses(hostname: str, port: int) -> list[str]:
+    """Resolve the hostname and reject the entire answer set if any address is unsafe."""
     _reject_blocked_host(hostname)
     try:
         answers = await asyncio.get_running_loop().getaddrinfo(
@@ -1040,6 +1084,9 @@ def _extract_indeed(parser: HTMLParser) -> ExtractionResult:
 
 
 def _extract_greenhouse(parser: HTMLParser) -> ExtractionResult:
+    """Use Greenhouse job-specific markup for role/company/locations before generic
+    fallbacks.
+    """
     result = ExtractionResult(source="greenhouse")
     page_title = _node_text(parser.css_first("title"))
     title_from_page, company_from_page = _split_title_and_company(page_title)
@@ -1076,6 +1123,7 @@ def _extract_greenhouse(parser: HTMLParser) -> ExtractionResult:
 
 
 def _extract_lever(parser: HTMLParser) -> ExtractionResult:
+    """Read Lever posting categories/content while preserving company/title orientation."""
     result = ExtractionResult(source="lever")
     page_title = _node_text(parser.css_first("title"))
     title_from_page, company_from_page = _split_title_and_company(page_title)
@@ -1123,6 +1171,7 @@ def _extract_lever(parser: HTMLParser) -> ExtractionResult:
 
 
 def _extract_ashby(parser: HTMLParser) -> ExtractionResult:
+    """Find the relevant embedded Ashby job object and expose supported candidate fields."""
     result = ExtractionResult(source="ashby")
     payload = _json_script_payload(parser, "__NEXT_DATA__")
     job_data = _find_dict_with_keys(
@@ -1157,6 +1206,9 @@ def _extract_ashby(parser: HTMLParser) -> ExtractionResult:
 
 
 def _extract_workday(parser: HTMLParser, metadata: dict[str, Any]) -> ExtractionResult:
+    """Use Workday detail/structured data and warn when only a JavaScript shell is
+    available.
+    """
     result = _extract_structured(metadata)
     if result.candidates:
         result.source = "workday"
@@ -1194,6 +1246,7 @@ def _extract_workday(parser: HTMLParser, metadata: dict[str, Any]) -> Extraction
 
 
 def _extract_structured(metadata: dict[str, Any]) -> ExtractionResult:
+    """Interpret only the selected matching JobPosting object from structured metadata."""
     posting = _best_structured_job_posting(metadata)
     if posting is None:
         return ExtractionResult(source="json_ld")
@@ -1203,6 +1256,7 @@ def _extract_structured(metadata: dict[str, Any]) -> ExtractionResult:
 
 
 def _best_structured_job_posting(metadata: dict[str, Any]) -> dict[str, Any] | None:
+    """Choose a matching posting identity and avoid blending ambiguous multiple jobs."""
     postings: list[dict[str, Any]] = []
     for syntax in ("json-ld", "microdata", "rdfa"):
         postings.extend(_find_job_postings(metadata.get(syntax)))
@@ -1266,6 +1320,9 @@ def _posting_matches_url(posting: dict[str, Any], url: str) -> bool:
 
 
 def _find_job_postings(payload: Any) -> list[dict[str, Any]]:
+    """Walk nested structured data for JobPosting objects while ignoring unrelated object
+    types.
+    """
     if isinstance(payload, list):
         return [found for item in payload for found in _find_job_postings(item)]
     if not isinstance(payload, dict):
@@ -1287,6 +1344,9 @@ def _find_job_postings(payload: Any) -> list[dict[str, Any]]:
 
 
 def _job_posting_score(posting: dict[str, Any]) -> int:
+    """Rank candidate structured objects by usable selected-job detail, not metadata size
+    alone.
+    """
     score = 0
     for key in (
         "title",
@@ -1301,6 +1361,7 @@ def _job_posting_score(posting: dict[str, Any]) -> int:
 
 
 def _extract_job_posting(posting: dict[str, Any]) -> ExtractionResult:
+    """Convert one structured posting into provenance-tagged legacy field candidates."""
     result = ExtractionResult(source="json_ld")
     description = _clean_text(_as_text(_first_value(posting.get("description"))))
     organization = _first_value(posting.get("hiringOrganization"))
@@ -1349,6 +1410,9 @@ def _extract_job_posting(posting: dict[str, Any]) -> ExtractionResult:
 def _extract_html(
     parser: HTMLParser, document: str, metadata: dict[str, Any]
 ) -> ExtractionResult:
+    """Use role-like headings, safe metadata, and cleaned main content when stronger
+    evidence is absent.
+    """
     result = ExtractionResult(source="html")
     meta = _open_graph(metadata)
     title_text = _node_text(parser.css_first("title"))
@@ -1421,6 +1485,7 @@ def _extract_html(
 
 
 def _open_graph(metadata: dict[str, Any]) -> dict[str, str]:
+    """Flatten extruct's supported Open Graph shapes into nonempty text properties."""
     values: dict[str, str] = {}
     for item in cast(list[Any], metadata.get("opengraph") or []):
         if not isinstance(item, dict):
@@ -1440,6 +1505,9 @@ def _open_graph(metadata: dict[str, Any]) -> dict[str, str]:
 def _trusted_fields(
     candidates: dict[FieldName, FieldCandidate],
 ) -> tuple[JobPostingAutofillFields, dict[str, str], list[str]]:
+    """Apply confidence/length thresholds and reject incomplete or contradictory legacy
+    salary groups.
+    """
     payload: dict[str, Any] = {}
     field_sources: dict[str, str] = {}
     skipped: list[str] = []
@@ -1487,6 +1555,9 @@ def _trusted_fields(
 def _merge_missing_candidates(
     target: ExtractionResult, fallback: ExtractionResult
 ) -> None:
+    """Prefer stronger facts while replacing compensation as a group, never field by
+    field.
+    """
     target.warnings.extend(fallback.warnings)
     # Compensation is one offer; never assemble a range from different sources.
     target_salary = max(
@@ -1528,6 +1599,9 @@ def _add_text(
     *,
     explicit: bool = False,
 ) -> None:
+    """Clean a candidate according to field semantics before retaining its confidence and
+    source.
+    """
     if field_name == "company_name":
         value = (
             _clean_text(value)
@@ -1550,6 +1624,7 @@ def _add_description(
     *,
     min_length: int,
 ) -> None:
+    """Accept sufficiently job-like description text and cap its form length."""
     description = _description_if_job_like(value, min_length=min_length)
     if description:
         result.candidates["job_description"] = FieldCandidate(
@@ -1565,6 +1640,9 @@ def _add_classifications(
     *,
     employment_text: str | None = None,
 ) -> None:
+    """Separate explicit employment labels from contextual description hints about the
+    actual role.
+    """
     work_arrangement = _work_arrangement_from_text(text)
     if work_arrangement is not None:
         result.candidates["work_arrangement"] = FieldCandidate(
@@ -1595,6 +1673,9 @@ def _image_alt(node: Node | None) -> str | None:
 def _description_from_selectors(
     parser: HTMLParser, selectors: Iterable[str]
 ) -> str | None:
+    """Try ordered content selectors after removing forms/navigation/recommendations from
+    copies.
+    """
     for selector in selectors:
         nodes = parser.css(selector)
         texts = []
@@ -1614,6 +1695,9 @@ def _description_from_selectors(
 
 
 def _trafilatura_description(document: str) -> str | None:
+    """Use precision-oriented main-text extraction as a recoverable fallback, not a fetch
+    retry.
+    """
     try:
         readable = HTMLParser(document)
         for noise in readable.css(
@@ -1632,6 +1716,9 @@ def _trafilatura_description(document: str) -> str | None:
 
 
 def _json_script_payload(parser: HTMLParser, script_id: str) -> Any:
+    """Parse one optional embedded JSON script without letting malformed data abort all
+    extraction.
+    """
     script = parser.css_first(f"script#{script_id}")
     if script is None:
         return None
@@ -1644,6 +1731,9 @@ def _json_script_payload(parser: HTMLParser, script_id: str) -> Any:
 def _find_dict_with_keys(
     payload: Any, *, required: tuple[str, ...], optional: tuple[str, ...]
 ) -> dict[str, Any] | None:
+    """Search nested JSON for a candidate object with the required and at least one
+    optional key.
+    """
     if isinstance(payload, list):
         for item in payload:
             found = _find_dict_with_keys(item, required=required, optional=optional)
@@ -1663,6 +1753,7 @@ def _find_dict_with_keys(
 
 
 def _first_value(value: Any) -> Any:
+    """Unwrap the first item of list-valued metadata while preserving scalar values."""
     if isinstance(value, list):
         return value[0] if value else None
     return value
@@ -1681,6 +1772,9 @@ def _clean_text(value: str | None) -> str | None:
 
 
 def _as_text(value: Any) -> str | None:
+    """Normalize scalar-like metadata without rendering dictionaries as user-visible
+    text.
+    """
     if value is None:
         return None
     if isinstance(value, dict):
@@ -1689,6 +1783,9 @@ def _as_text(value: Any) -> str | None:
 
 
 def _split_title_and_company(title: str | None) -> tuple[str | None, str | None]:
+    """Try common title/company conventions only when the proposed title resembles a
+    role.
+    """
     cleaned = _clean_text(title)
     if not cleaned:
         return None, None
@@ -1712,6 +1809,9 @@ def _split_title_and_company(title: str | None) -> tuple[str | None, str | None]
 
 
 def _clean_title(title: str | None) -> str | None:
+    """Remove known board/page suffixes without treating those suffixes as part of the
+    role.
+    """
     cleaned = _clean_text(title)
     if not cleaned:
         return None
@@ -1723,6 +1823,7 @@ def _clean_title(title: str | None) -> str | None:
 
 
 def _clean_company(company: str | None) -> str | None:
+    """Normalize company labels while excluding the job board's own brand."""
     cleaned = _clean_text(company)
     if cleaned is None:
         return None
@@ -1731,6 +1832,7 @@ def _clean_company(company: str | None) -> str | None:
 
 
 def _site_name_is_likely_company(site_name: str | None) -> bool:
+    """Reject board brands and generic page labels before trusting site-name metadata."""
     cleaned = _clean_company(site_name)
     if not cleaned:
         return False
@@ -1745,6 +1847,9 @@ def _is_job_board_name(value: str | None) -> bool:
 
 
 def _looks_like_role(value: str | None) -> bool:
+    """Use a conservative role-word hint for legacy title selection, not authoritative
+    classification.
+    """
     lowered = (value or "").lower()
     role_words = (
         "engineer",
@@ -1777,6 +1882,7 @@ def _looks_like_page_chrome(value: str) -> bool:
 
 
 def _description_if_job_like(value: str | None, min_length: int = 80) -> str | None:
+    """Require enough role-related content before accepting a generic page description."""
     text = _clean_text(value)
     if not text or len(text) < min_length:
         return None
@@ -1803,6 +1909,7 @@ def _description_if_job_like(value: str | None, min_length: int = 80) -> str | N
 
 
 def _first_location_like(text: str | None) -> str | None:
+    """Pick a remote/region-like segment from mixed legacy category text."""
     if not text:
         return None
     parts = [part.strip() for part in re.split(r"[\n|•]+", text) if part.strip()]
@@ -1864,6 +1971,7 @@ def _location_from_json_ld(posting: dict[str, Any]) -> str | None:
 
 
 def _work_arrangement_from_text(text: str | None) -> WorkArrangement | None:
+    """Accept a single unnegated arrangement; conflicting patterns remain unset."""
     if not text:
         return None
     lowered = text.lower()
@@ -1972,6 +2080,9 @@ def _salary_from_text(text: str, *, allow_incomplete: bool = False) -> Extracted
 
 
 def _salary_from_json_ld(value: Any) -> ExtractedSalary:
+    """Read structured compensation amounts and units without guessing missing offer
+    evidence.
+    """
     salary: ExtractedSalary = {
         "salary_min": None,
         "salary_max": None,
@@ -2018,6 +2129,7 @@ def _decimal(value: Any) -> Decimal | None:
 
 
 def _salary_period(value: str | None) -> SalaryPeriod | None:
+    """Normalize recognized pay units to the API enum; unsupported units remain absent."""
     if not value:
         return None
     lowered = value.lower()
@@ -2033,6 +2145,9 @@ def _salary_period(value: str | None) -> SalaryPeriod | None:
 def _warnings_for(
     fields: JobPostingAutofillFields, existing: list[str], skipped: list[str]
 ) -> list[str]:
+    """Explain missing/skipped proposals so partial extraction remains reviewable rather
+    than silently complete.
+    """
     dumped = fields.model_dump(exclude_none=True)
     warnings = list(dict.fromkeys(existing))
     if not dumped:

@@ -1,3 +1,9 @@
+/**
+ * Session-management view: loads active account sessions and lets a user revoke another
+ * session through the authentication API. Marks the current session using server-provided
+ * metadata.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 import type { ApiClient } from "../applications/api";
 
@@ -9,6 +15,10 @@ interface SessionInfo {
   current: boolean;
 }
 
+/**
+ * Load active sessions and revoke one or all other sessions. A server reload after
+ * revocation keeps the list aligned with server state.
+ */
 export function SessionList({ client }: { client: ApiClient }) {
   const [sessions, setSessions] = useState<SessionInfo[] | null>(null);
   const [error, setError] = useState(false);
@@ -26,6 +36,8 @@ export function SessionList({ client }: { client: ApiClient }) {
     return () => { active = false; };
   }, [load]);
 
+  // The reserved "others" path is a server operation, not a client-side loop.
+  // Reload afterward because revocation can change more than one visible row.
   async function revoke(id: string) {
     setPending(true);
     setError(false);

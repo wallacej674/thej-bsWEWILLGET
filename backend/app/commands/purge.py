@@ -43,6 +43,7 @@ RATE_LIMIT_RETENTION = timedelta(days=1)
 
 
 def _count(session: Session, statement: Delete) -> int:
+    """Normalize affected-row counts from maintenance DELETE statements for the summary."""
     return int(getattr(session.execute(statement), "rowcount", 0) or 0)
 
 
@@ -115,6 +116,9 @@ def purge(session: Session, now: datetime | None = None) -> dict[str, int]:
 
 
 def main() -> None:
+    """Run retention with configured maintenance access and print per-table removal
+    counts.
+    """
     migration_url = get_settings().migration_database_url
     # The optional application purge spans workspaces and uses the schema
     # owner connection, since the API role is subject to row-level policies.

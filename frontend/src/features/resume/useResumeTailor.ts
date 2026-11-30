@@ -1,3 +1,9 @@
+/**
+ * Loads saved application-specific analysis and resume availability, then exposes
+ * generation state/actions to ResumeTailorWorkspace. A missing analysis (404) is an empty
+ * state, while an unknown resume check leaves final validation to the server.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -20,6 +26,8 @@ export function useResumeTailor(client: ApiClient, workspaceId: string, applicat
   const applicationId = application.id;
 
   useEffect(() => {
+    // Ignore results from the previous application/workspace after cleanup.
+    // Requests still run; their late results must not update the next detail view.
     let cancelled = false;
     setAnalysis(null);
     setError(undefined);
@@ -30,6 +38,7 @@ export function useResumeTailor(client: ApiClient, workspaceId: string, applicat
         if (!cancelled) setAnalysis(result);
       })
       .catch((caught: unknown) => {
+        // A 404 means no saved analysis yet, not that generation itself failed.
         if (cancelled || (caught instanceof ApiError && caught.status === 404)) return;
         setError(caught instanceof Error ? caught.message : "The résumé analysis could not be loaded.");
       })

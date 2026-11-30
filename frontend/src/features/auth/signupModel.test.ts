@@ -1,3 +1,8 @@
+/**
+ * Check whole-form and per-step signup validation, selection of the first failing
+ * step, and password hints without rendering the page.
+ */
+
 import { describe, expect, it } from "vitest";
 
 import {

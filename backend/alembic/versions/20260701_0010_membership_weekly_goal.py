@@ -16,6 +16,7 @@ depends_on = None
 
 
 def upgrade() -> None:
+    """Apply this revision: add per-member weekly application goal."""
     op.add_column(
         "workspace_memberships",
         sa.Column("weekly_goal", sa.Integer(), nullable=True),
@@ -23,4 +24,5 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    """Reverse this revision; dependent data/schema may be removed."""
     op.drop_column("workspace_memberships", "weekly_goal")

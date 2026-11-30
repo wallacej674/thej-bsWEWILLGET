@@ -15,6 +15,10 @@ interface ForgotPasswordPageProps {
   onRequestReset(email: string): Promise<MessageResponse>;
 }
 
+/**
+ * Preserve explicit rate-limit feedback and distinguish connection failures without
+ * disclosing whether the requested account exists.
+ */
 function errorMessage(error: unknown): string {
   if (typeof error === "object" && error !== null && "code" in error) {
     if (error.code === "rate_limited" && error instanceof Error) return error.message;
@@ -25,6 +29,10 @@ function errorMessage(error: unknown): string {
   return "That didn't work. Check the email address and try again.";
 }
 
+/**
+ * Carry forward an email from login navigation, validate its basic shape, and show the
+ * same sent-link confirmation for any accepted reset request.
+ */
 export function ForgotPasswordPage({ onRequestReset }: ForgotPasswordPageProps) {
   const location = useLocation();
   const emailId = useId();

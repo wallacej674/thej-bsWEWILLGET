@@ -16,6 +16,7 @@ depends_on = None
 
 
 def upgrade() -> None:
+    """Apply this revision: add workspace administration and deletion attribution."""
     op.add_column(
         "workspaces",
         sa.Column("deleted_at", sa.DateTime(timezone=True), nullable=True),
@@ -48,6 +49,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    """Reverse this revision; dependent data/schema may be removed."""
     op.drop_index(
         "ix_applications_workspace_deleted_by",
         table_name="job_applications",

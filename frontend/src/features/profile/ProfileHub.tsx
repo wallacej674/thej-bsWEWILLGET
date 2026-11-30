@@ -1,3 +1,9 @@
+/**
+ * Profile page composition: member identity, workspaces, weekly summary, appearance,
+ * password change, and recently deleted applications. Coordinates the full bin panel and
+ * legacy links through URL search parameters.
+ */
+
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { Check, ChevronRight, KeyRound, LogOut } from "lucide-react";
@@ -62,6 +68,9 @@ function useProfileSummary(client: ApiClient, workspaceId: string, user: Current
   return { myWeek, email, refresh };
 }
 
+/**
+ * Use one labeled profile card frame with an optional header action.
+ */
 function Card({
   title,
   action,
@@ -92,6 +101,10 @@ function Card({
   );
 }
 
+/**
+ * List accessible workspaces and distinguish the active one without changing selection
+ * from this summary view.
+ */
 function WorkspaceList({ workspaces, currentId }: { workspaces: Workspace[]; currentId: string }) {
   return (
     <ul className="divide-y divide-border">

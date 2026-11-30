@@ -1,3 +1,9 @@
+/**
+ * Application-specific resume analysis view: readiness checks, generation state, match
+ * score, keyword gaps, suggested sections, and copy controls. useResumeTailor owns API
+ * state and tailorModel organizes the result.
+ */
+
 import { useId } from "react";
 import { Link } from "react-router";
 import { Check, Copy, Plus, Sparkles, TriangleAlert } from "lucide-react";
@@ -15,6 +21,10 @@ import { type ResumeTailor, useResumeTailor } from "./useResumeTailor";
 const SECONDARY_BUTTON =
   "inline-flex items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-xs font-medium text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50";
 
+/**
+ * Map the validated score to a circular progress display and verdict label using shared
+ * thresholds.
+ */
 function MatchRing({ score, size = 88 }: { score: number; size?: number }) {
   const stroke = Math.max(6, Math.round(size / 11));
   const radius = (size - stroke) / 2;
@@ -56,6 +66,9 @@ function MatchRing({ score, size = 88 }: { score: number; size?: number }) {
   );
 }
 
+/**
+ * Omit empty keyword sections and distinguish matched terms from gaps.
+ */
 function KeywordList({ title, keywords, tone }: { title: string; keywords: string[]; tone: "missing" | "matched" }) {
   if (keywords.length === 0) return null;
   const missing = tone === "missing";
@@ -82,6 +95,10 @@ function KeywordList({ title, keywords, tone }: { title: string; keywords: strin
   );
 }
 
+/**
+ * Request a clipboard write and show immediate confirmation. This control does not await
+ * the clipboard promise; the toast is optimistic rather than a verified write result.
+ */
 function CopyButton({ title, value }: { title: string; value: string }) {
   return (
     <button
@@ -98,6 +115,10 @@ function CopyButton({ title, value }: { title: string; value: string }) {
   );
 }
 
+/**
+ * Render one nonempty analysis section, preserving warning tone and its stable accessible
+ * ID.
+ */
 function Section({ section, id, index }: { section: TailorSection; id: string; index: number }) {
   const warning = section.tone === "warning";
   return (
@@ -131,6 +152,10 @@ function Section({ section, id, index }: { section: TailorSection; id: string; i
   );
 }
 
+/**
+ * Share the generate/regenerate control and disable it while the hook owns an in-flight
+ * request.
+ */
 function GenerateButton({ tailor }: { tailor: ResumeTailor }) {
   return (
     <button
@@ -150,6 +175,10 @@ function GenerateButton({ tailor }: { tailor: ResumeTailor }) {
   );
 }
 
+/**
+ * Show missing prerequisites and link to controls the current user can edit; another
+ * author must update their own application description.
+ */
 function Readiness({
   tailor,
   application,
@@ -215,6 +244,10 @@ function Readiness({
   );
 }
 
+/**
+ * Present the pending analysis state separately from missing prerequisites and failed
+ * requests.
+ */
 function Generating() {
   return (
     <div role="status" className="rounded-xl border border-primary/25 bg-primary/[0.04] p-4">
@@ -239,6 +272,10 @@ function Generating() {
   );
 }
 
+/**
+ * Render the saved private analysis and ordered result sections; generation state/actions
+ * remain in useResumeTailor.
+ */
 function AnalysisView({
   analysis,
   tailor,

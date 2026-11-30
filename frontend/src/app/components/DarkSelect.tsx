@@ -1,3 +1,8 @@
+/**
+ * App-styled Radix dropdown. Adapts optional empty values through a sentinel and supplies
+ * labels, selected indicators, and optional header/footer content for callers.
+ */
+
 import { type ReactNode, useState } from "react";
 import * as RadixSelect from "@radix-ui/react-select";
 import { Check, ChevronDown } from "lucide-react";

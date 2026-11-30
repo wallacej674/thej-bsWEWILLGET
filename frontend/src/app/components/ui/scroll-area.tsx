@@ -1,3 +1,9 @@
+/**
+ * Shared UI primitive: Radix scroll viewport and styled horizontal/vertical scrollbars.
+ * Feature code supplies business data and callbacks; see docs/codebase/frontend.md for the
+ * component layer.
+ */
+
 "use client";
 
 import * as React from "react";
@@ -5,6 +11,9 @@ import * as ScrollAreaPrimitive from "@radix-ui/react-scroll-area";
 
 import { cn } from "./utils";
 
+/**
+ * Wrap content in a Radix scroll viewport and include the styled scrollbar/corner parts.
+ */
 function ScrollArea({
   className,
   children,
@@ -28,6 +37,10 @@ function ScrollArea({
   );
 }
 
+/**
+ * Match scrollbar layout to its orientation and let Radix manage thumb sizing and
+ * scrolling.
+ */
 function ScrollBar({
   className,
   orientation = "vertical",

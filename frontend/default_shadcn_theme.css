@@ -1,5 +1,7 @@
 /* KEEP_IN_SYNC(fullscreen/resources/figmake/shadcn/globals.css) */
 
+/* Preserved design-export baseline. The active app imports src/styles/theme.css;
+   this reference takes effect only if a caller explicitly imports it. */
 :root {
   --font-size: 16px;
   --background: #ffffff;

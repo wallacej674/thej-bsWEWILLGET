@@ -1,3 +1,8 @@
+/**
+ * Resolve search requests out of order to check that the newest team result stays
+ * visible when an older request finishes last.
+ */
+
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -32,6 +37,10 @@ const context = {
   changePassword: vi.fn().mockResolvedValue(undefined),
 } as unknown as Context;
 
+/**
+ * Create one complete member rollup with a chosen identity for search-result ordering
+ * assertions.
+ */
 function row(id: string, displayName: string): TeamAccountabilityRow {
   return {
     owner: { id, display_name: displayName, avatar_url: null },
@@ -43,6 +52,9 @@ function row(id: string, displayName: string): TeamAccountabilityRow {
   };
 }
 
+/**
+ * Wrap one rollup in the server pagination contract used by the team table.
+ */
 function response(item: TeamAccountabilityRow): TeamAccountabilityResponse {
   return {
     items: [item],
@@ -55,6 +67,10 @@ function response(item: TeamAccountabilityRow): TeamAccountabilityResponse {
   };
 }
 
+/**
+ * Expose manual promise resolution so tests can deliberately finish an older request
+ * after a newer one.
+ */
 function deferred<T>() {
   let resolve!: (value: T) => void;
   const promise = new Promise<T>((resolvePromise) => {

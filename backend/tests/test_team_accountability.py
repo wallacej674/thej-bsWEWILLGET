@@ -1,3 +1,9 @@
+"""Exercise member rollups, stable pagination/sorting, name search, and membership
+boundaries.
+
+Read the test names as behavioral examples; shared database and API fixtures live in
+tests/conftest.py."""
+
 from datetime import timedelta
 
 from sqlalchemy import select
@@ -17,6 +23,9 @@ from app.models.user import User
 def _application(
     workspace_id, owner_id, *, slug, status, application_date, deleted=False
 ):
+    """Construct controlled active/deleted/status/date examples without unrelated form
+    interaction.
+    """
     url = f"https://jobs.example.test/accountability/{slug}"
     return JobApplication(
         workspace_id=workspace_id,
@@ -35,6 +44,9 @@ def _application(
 
 
 def _seed(database_session, shared_workspace, active_member, second_active_member):
+    """Create different author activity plus a quiet member to exercise aggregation and
+    outer joins.
+    """
     today = application_today()
     older = today - timedelta(days=30)
     # A member with no applications still appears (membership = visibility).
@@ -95,6 +107,9 @@ def _seed(database_session, shared_workspace, active_member, second_active_membe
 def test_team_accountability_groups_per_owner(
     api_client, database_session, active_member, second_active_member, shared_workspace
 ) -> None:
+    """Seed a quiet member as well as active authors so an accidental inner join cannot
+    hide zero-activity teammates.
+    """
     quiet, today, older = _seed(
         database_session, shared_workspace, active_member, second_active_member
     )

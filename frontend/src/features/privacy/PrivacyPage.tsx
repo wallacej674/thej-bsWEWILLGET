@@ -1,5 +1,14 @@
+/**
+ * Public explanation of stored account/application data, workspace visibility, and account
+ * data controls. App.tsx allows access regardless of authentication state.
+ */
+
 import { Link } from "react-router";
 
+/**
+ * Present the public data-visibility/account-controls explanation; its route is reachable
+ * without an authenticated session.
+ */
 export function PrivacyPage() {
   return (
     <main className="mx-auto max-w-2xl space-y-4 p-6 text-foreground">

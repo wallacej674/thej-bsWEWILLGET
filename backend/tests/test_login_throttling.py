@@ -32,6 +32,10 @@ T0 = datetime(2026, 11, 13, 12, 0, tzinfo=UTC)
 
 
 class Clock:
+    """Advance an aware fixed clock so progressive pause/reset boundaries are
+    deterministic.
+    """
+
     def __init__(self) -> None:
         self.now = T0
 
@@ -44,6 +48,7 @@ class Clock:
 
 @pytest.fixture
 def clock(monkeypatch: pytest.MonkeyPatch) -> Clock:
+    """Replace the service clock and restore it automatically with monkeypatch."""
     fake = Clock()
     monkeypatch.setattr(login_throttle, "utc_now", fake)
     monkeypatch.setattr(auth_service, "utc_now", fake)
@@ -78,6 +83,9 @@ def throttled(session, password=WRONG, ip=ATTACKER, device=None, email=EMAIL):
 def test_an_attacker_on_one_ip_cannot_lock_the_owner_out(
     database_session, member, clock
 ) -> None:
+    """A paused attacker source must remain paused even with correct credentials while
+    another source can still sign in.
+    """
     for _ in range(5):
         fail(database_session)
 
@@ -262,6 +270,8 @@ def test_device_cookies_are_signed() -> None:
 
 
 class RecordingEmailSender:
+    """Count owner-pause notices without coupling throttle tests to SMTP."""
+
     def __init__(self) -> None:
         self.paused: list[tuple[str, int]] = []
 

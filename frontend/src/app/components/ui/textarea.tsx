@@ -1,7 +1,17 @@
+/**
+ * Shared UI primitive: Styled native multiline input forwarding caller-provided props.
+ * Feature code supplies business data and callbacks; see docs/codebase/frontend.md for the
+ * component layer.
+ */
+
 import * as React from "react";
 
 import { cn } from "./utils";
 
+/**
+ * Forward native multiline input props while applying shared focus, disabled, and
+ * invalid-state presentation.
+ */
 function Textarea({ className, ...props }: React.ComponentProps<"textarea">) {
   return (
     <textarea

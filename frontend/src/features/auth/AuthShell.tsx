@@ -10,6 +10,10 @@ import logoUrl from "../../assets/applyhuddle-logo.png";
 import { EASE_OUT } from "../dashboard/dashboardStyles";
 import { WallBackdrop } from "./WallBackdrop";
 
+/**
+ * Frame password-recovery pages with the common branding and decorative company wall,
+ * while the caller owns form content and footer navigation.
+ */
 export function AuthShell({
   title,
   description,

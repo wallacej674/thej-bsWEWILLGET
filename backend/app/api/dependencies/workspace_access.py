@@ -1,3 +1,7 @@
+"""Require a live workspace and an unremoved membership for the authenticated user before
+workspace-scoped routes run. Membership visibility does not by itself grant ownership
+of an application."""
+
 from typing import Annotated
 from uuid import UUID
 
@@ -15,6 +19,9 @@ def require_active_workspace_membership(
     current_user: CurrentUser,
     session: DatabaseSession,
 ) -> WorkspaceMembership:
+    """Reject deleted/missing workspaces and removed/absent memberships before feature
+    services run.
+    """
     workspace = session.get(Workspace, workspace_id)
     if workspace is None or workspace.deleted_at is not None:
         raise AppError(404, "workspace_not_found", "Workspace was not found.")

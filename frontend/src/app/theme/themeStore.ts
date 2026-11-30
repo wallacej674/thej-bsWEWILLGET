@@ -1,11 +1,21 @@
+/**
+ * External React store for the saved light/dark preference. Synchronizes the HTML class,
+ * native color scheme, local storage, and subscribers. public/theme-init.js applies the
+ * same saved choice before React starts.
+ */
+
 import { useSyncExternalStore } from "react";
 
 export type ThemeMode = "light" | "dark";
 
-// Keep in sync with the inline script in index.html, which applies the saved
-// mode before the first paint so the page never flashes the wrong theme.
+// Keep this key aligned with public/theme-init.js, which applies the saved
+// mode before React mounts so the initial palette matches the stored choice.
 export const THEME_STORAGE_KEY = "applytogether-theme";
 
+/**
+ * Read only the supported dark preference; unknown values and unavailable storage fall
+ * back to light.
+ */
 function readStoredTheme(): ThemeMode {
   try {
     return window.localStorage.getItem(THEME_STORAGE_KEY) === "dark" ? "dark" : "light";
@@ -14,6 +24,10 @@ function readStoredTheme(): ThemeMode {
   }
 }
 
+/**
+ * Apply the CSS class and native form-control color scheme together so browser controls
+ * follow the selected palette.
+ */
 function applyTheme(mode: ThemeMode) {
   const root = document.documentElement;
   root.classList.toggle("dark", mode === "dark");
@@ -23,10 +37,17 @@ function applyTheme(mode: ThemeMode) {
 let current: ThemeMode = typeof window === "undefined" ? "light" : readStoredTheme();
 const listeners = new Set<() => void>();
 
+/**
+ * Expose the current in-memory snapshot for useSyncExternalStore.
+ */
 export function getTheme(): ThemeMode {
   return current;
 }
 
+/**
+ * Update the DOM and memory first, persist best-effort, then notify subscribers even when
+ * local storage is unavailable.
+ */
 export function setTheme(mode: ThemeMode) {
   current = mode;
   applyTheme(mode);
@@ -38,6 +59,10 @@ export function setTheme(mode: ThemeMode) {
   listeners.forEach((listener) => listener());
 }
 
+/**
+ * Register one React store listener and return the exact unsubscribe cleanup for that
+ * listener.
+ */
 function subscribe(listener: () => void) {
   listeners.add(listener);
   return () => {

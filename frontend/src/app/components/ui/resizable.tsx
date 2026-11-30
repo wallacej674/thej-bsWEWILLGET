@@ -1,3 +1,9 @@
+/**
+ * Shared UI primitive: react-resizable-panels adapters for panel groups and draggable
+ * resize handles. Feature code supplies business data and callbacks; see
+ * docs/codebase/frontend.md for the component layer.
+ */
+
 "use client";
 
 import * as React from "react";
@@ -6,6 +12,10 @@ import * as ResizablePrimitive from "react-resizable-panels";
 
 import { cn } from "./utils";
 
+/**
+ * Style the panel group for its horizontal/vertical direction; the library owns sizing
+ * behavior.
+ */
 function ResizablePanelGroup({
   className,
   ...props
@@ -28,6 +38,10 @@ function ResizablePanel({
   return <ResizablePrimitive.Panel data-slot="resizable-panel" {...props} />;
 }
 
+/**
+ * Render a draggable resize boundary, optionally with a visible grip. Panel constraints
+ * belong on the adjacent panels.
+ */
 function ResizableHandle({
   withHandle,
   className,

@@ -1,5 +1,8 @@
+# Validate backend changes against real PostgreSQL and the locked Python environment.
 name: Backend CI
 
+
+# Limit automatic runs to backend-related paths; manual runs remain available.
 on:
   pull_request:
     paths:
@@ -25,6 +28,7 @@ jobs:
     defaults:
       run:
         working-directory: backend
+    # This database belongs to the CI job, with the URL below matching its host port.
     services:
       postgres:
         image: postgres:16-alpine@sha256:cf78e76683b9ca8c5733cbbdce6c9262b45b6767934dd0a95e671f9a0fc20685
@@ -77,6 +81,7 @@ jobs:
       - name: Type check
         run: uv run mypy app
 
+      # Apply the real revision graph before tests exercise the current models.
       - name: Apply migrations
         run: uv run alembic upgrade head
 

@@ -23,6 +23,7 @@ PAYLOAD = {
 
 @pytest.fixture
 def autofill_boundaries(monkeypatch):
+    """Record fetches and make any paid reservation fail, exposing work done too early."""
     fetcher = Mock(return_value="<html><h1>Engineer</h1></html>")
     reserve = Mock(side_effect=AssertionError("Unexpected paid quota reservation"))
     monkeypatch.setattr(
@@ -33,6 +34,7 @@ def autofill_boundaries(monkeypatch):
 
 
 def create_application(api_client, workspace_id, user_id, **changes):
+    """Save through the real API so duplicate checks see the same normalized identity."""
     response = api_client.post(
         f"/api/v1/workspaces/{workspace_id}/applications",
         headers={"X-User-Id": str(user_id)},
@@ -50,6 +52,8 @@ def create_application(api_client, workspace_id, user_id, **changes):
 def test_autofill_rejects_the_same_duplicates_as_create_before_paid_work(
     api_client, active_member, shared_workspace, autofill_boundaries, deleted, url
 ):
+    # Compare create/autofill errors for live and deleted duplicates, including URL noise.
+    # Neither network fetch nor paid quota may happen after this early rejection.
     path = f"/api/v1/workspaces/{shared_workspace.id}/applications"
     headers = {"X-User-Id": str(active_member.id)}
     saved = create_application(api_client, shared_workspace.id, active_member.id)
@@ -83,6 +87,7 @@ def test_autofill_keeps_the_existing_owner_and_workspace_duplicate_scope(
     autofill_boundaries,
     other_scope,
 ):
+    # One posting may legitimately be recorded by another author or in another workspace.
     if other_scope == "member":
         owner_id, workspace_id = second_active_member.id, shared_workspace.id
     else:

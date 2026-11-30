@@ -25,6 +25,10 @@ const AUTOFILL_FIELDS: [string, string][] = [
   ["Type", "Full time"],
 ];
 
+/**
+ * Animate a staged URL-entry and suggestion sequence using sample values; it never
+ * fetches a posting or submits a real form.
+ */
 export function AutofillDemo() {
   const ref = useRef<HTMLDivElement>(null);
   const t = useStepper(ref, 70, 100);
@@ -104,6 +108,10 @@ export function AutofillDemo() {
 
 const WALL_TILES = 6;
 
+/**
+ * Cycle sample applications through a fixed-size wall to illustrate the product without
+ * loading workspace data.
+ */
 export function WallDemo() {
   const ref = useRef<HTMLDivElement>(null);
   const step = useStepper(ref, WALL.length, 1800);
@@ -170,6 +178,9 @@ export function WallDemo() {
 
 const DAYS = ["M", "T", "W", "T", "F", "S", "S"];
 
+/**
+ * Illustrate a weekly goal filling and a streak increment using local animation steps.
+ */
 export function GoalDemo() {
   const ref = useRef<HTMLDivElement>(null);
   const step = useStepper(ref, 9, 900);
@@ -261,6 +272,9 @@ const SNAPSHOTS: [string, number, number][][] = [
   [["maya", 6, 5], ["dev", 5, 5], ["priya", 4, 4], ["sam", 5, 6]],
 ];
 
+/**
+ * Rotate predefined team snapshots and a visual nudge; no invitation or message is sent.
+ */
 export function TeamDemo() {
   const ref = useRef<HTMLDivElement>(null);
   const step = useStepper(ref, 6, 1500);
@@ -356,6 +370,10 @@ const VERDICT: Record<MatchVerdict, { label: string; color: string }> = {
   weak: { label: "Weak match", color: "var(--warning)" },
 };
 
+/**
+ * Reveal illustrative keyword matches and a sample score; this demo never contacts the AI
+ * provider.
+ */
 export function TailorDemo() {
   const ref = useRef<HTMLDivElement>(null);
   const group = useId();

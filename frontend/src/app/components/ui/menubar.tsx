@@ -1,3 +1,9 @@
+/**
+ * Shared UI primitive: Radix application-menu bar parts with nested menus and selectable
+ * items. Feature code supplies business data and callbacks; see docs/codebase/frontend.md
+ * for the component layer.
+ */
+
 "use client";
 
 import * as React from "react";
@@ -6,6 +12,9 @@ import { CheckIcon, ChevronRightIcon, CircleIcon } from "lucide-react";
 
 import { cn } from "./utils";
 
+/**
+ * Arrange Radix menu triggers into a keyboard-navigable application menu bar.
+ */
 function Menubar({
   className,
   ...props
@@ -64,6 +73,9 @@ function MenubarTrigger({
   );
 }
 
+/**
+ * Portal one menu surface with the header-aligned positioning defaults.
+ */
 function MenubarContent({
   className,
   align = "start",
@@ -88,6 +100,10 @@ function MenubarContent({
   );
 }
 
+/**
+ * Style selectable entries, including inset and destructive variants, while Radix retains
+ * interaction state.
+ */
 function MenubarItem({
   className,
   inset,

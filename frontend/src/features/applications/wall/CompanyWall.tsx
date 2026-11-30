@@ -20,16 +20,14 @@ import type {
   Pagination,
 } from "../types";
 import { ApplicationDrawer } from "./ApplicationDrawer";
+import { ApplicationSplitView, SPLIT_LAYOUT } from "./ApplicationSplitView";
 import { WallFilterBar } from "./WallFilterBar";
-import { WallTile } from "./WallTile";
 import {
   activeFilterCount,
   canDeleteApplication,
   canEditApplication,
   featuresNewest,
 } from "./wallModel";
-
-const GRID = "grid grid-flow-dense grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5";
 
 export interface WallFacets {
   statusCounts: Record<ApplicationStatus, number>;
@@ -64,15 +62,19 @@ function LoadingBar({ active }: { active: boolean }) {
  */
 function WallSkeleton() {
   return (
-    <div className={GRID} aria-busy="true" aria-label="Loading applications">
-      {Array.from({ length: 10 }, (_, index) => (
-        <div
-          key={index}
-          className={`animate-pulse rounded-2xl border border-border bg-card ${
-            index === 0 ? "col-span-2 row-span-2" : "aspect-square"
-          }`}
-        />
-      ))}
+    <div className={SPLIT_LAYOUT} aria-busy="true" aria-label="Loading applications">
+      <div className="flex flex-col gap-1">
+        {Array.from({ length: 8 }, (_, index) => (
+          <div key={index} className="flex animate-pulse items-center gap-3 rounded-xl px-3 py-2.5">
+            <div className="h-9 w-9 flex-none rounded-lg bg-secondary" />
+            <div className="flex-1 space-y-2">
+              <div className="h-3 w-1/3 rounded bg-secondary" />
+              <div className="h-2.5 w-2/3 rounded bg-secondary/70" />
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="hidden h-[34rem] animate-pulse rounded-2xl border border-border bg-card lg:block" />
     </div>
   );
 }
@@ -241,8 +243,8 @@ export function CompanyWall({
 }) {
   const [selected, setSelected] = useState<JobApplication | null>(null);
   const opener = useRef<HTMLElement | null>(null);
-  const open = useCallback((application: JobApplication, tile: HTMLElement | null) => {
-    opener.current = tile;
+  const open = useCallback((application: JobApplication, trigger: HTMLElement | null) => {
+    opener.current = trigger;
     setSelected(application);
   }, []);
   // Hand focus back to the row or button that opened the details.
@@ -300,19 +302,12 @@ export function CompanyWall({
         ) : applications.length === 0 ? (
           <EmptyWall filtered={activeFilterCount(filters) > 0} onClear={onClearFilters} />
         ) : (
-          <ul aria-label="Applications" className={GRID}>
-            <AnimatePresence mode="popLayout">
-              {applications.map((application, index) => (
-                <WallTile
-                  key={application.id}
-                  application={application}
-                  index={index}
-                  featured={featured && index === 0}
-                  onOpen={open}
-                />
-              ))}
-            </AnimatePresence>
-          </ul>
+          <ApplicationSplitView
+            applications={applications}
+            newestFirst={featured}
+            canEdit={(application) => canEditApplication(application, userId)}
+            onOpen={open}
+          />
         )}
 
         {applications?.length && pagination ? (

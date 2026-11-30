@@ -1,6 +1,6 @@
 # Complete project file index
 
-This inventory documents **382 project files** in the current checkout. It includes tracked files and meaningful new source/fixtures/reports present while documenting; it excludes installed dependencies, caches, build output, local secret files, and Git internals.
+This inventory documents **385 project files** in the current checkout. It includes tracked files and meaningful new source/fixtures/reports present while documenting; it excludes installed dependencies, caches, build output, local secret files, and Git internals.
 
 Each heading links directly to the source. “Uses” and “Used by” show selected direct local imports, not every runtime call or dependency-injection relationship. “Entry points” names useful symbols to search for. Test names are representative examples; open the test file for all cases.
 
@@ -1434,7 +1434,7 @@ Entry points: `upgrade`, `downgrade`.
 
 ## Frontend application
 
-154 files.
+157 files.
 
 ### [frontend/src/api/client.test.ts](../../frontend/src/api/client.test.ts)
 
@@ -1950,7 +1950,7 @@ Application-list presentation: composes filters, the list with its posting previ
 
 Entry points: `WallFacets`, `CompanyWall`.
 
-Uses: [frontend/src/app/components/DarkSelect.tsx](../../frontend/src/app/components/DarkSelect.tsx), [frontend/src/features/applications/types.ts](../../frontend/src/features/applications/types.ts), [frontend/src/features/applications/wall/ApplicationDrawer.tsx](../../frontend/src/features/applications/wall/ApplicationDrawer.tsx), [frontend/src/features/applications/wall/WallFilterBar.tsx](../../frontend/src/features/applications/wall/WallFilterBar.tsx).
+Uses: [frontend/src/app/components/DarkSelect.tsx](../../frontend/src/app/components/DarkSelect.tsx), [frontend/src/features/applications/types.ts](../../frontend/src/features/applications/types.ts), [frontend/src/features/applications/wall/ApplicationDrawer.tsx](../../frontend/src/features/applications/wall/ApplicationDrawer.tsx), [frontend/src/features/applications/wall/ApplicationSplitView.tsx](../../frontend/src/features/applications/wall/ApplicationSplitView.tsx), [frontend/src/features/applications/wall/WallFilterBar.tsx](../../frontend/src/features/applications/wall/WallFilterBar.tsx).
 
 Used by: [frontend/src/app/App.tsx](../../frontend/src/app/App.tsx), [frontend/src/features/applications/wall/CompanyWall.test.tsx](../../frontend/src/features/applications/wall/CompanyWall.test.tsx).
 
@@ -1978,7 +1978,7 @@ Entry points: `EMPLOYMENT_LABELS`, `SORT_OPTIONS`, `compactSalary`, `sentAgo`, `
 
 Uses: [frontend/src/features/applications/types.ts](../../frontend/src/features/applications/types.ts), [frontend/src/features/dashboard/dashboardModel.ts](../../frontend/src/features/dashboard/dashboardModel.ts).
 
-Used by: [frontend/src/features/applications/wall/ApplicationDrawer.tsx](../../frontend/src/features/applications/wall/ApplicationDrawer.tsx), [frontend/src/features/applications/wall/CompanyWall.tsx](../../frontend/src/features/applications/wall/CompanyWall.tsx) (additional imports in source).
+Used by: [frontend/src/features/applications/wall/ApplicationDrawer.tsx](../../frontend/src/features/applications/wall/ApplicationDrawer.tsx), [frontend/src/features/applications/wall/ApplicationPreview.tsx](../../frontend/src/features/applications/wall/ApplicationPreview.tsx), [frontend/src/features/applications/wall/ApplicationRow.tsx](../../frontend/src/features/applications/wall/ApplicationRow.tsx), [frontend/src/features/applications/wall/CompanyWall.tsx](../../frontend/src/features/applications/wall/CompanyWall.tsx) (additional imports in source).
 
 ### [frontend/src/features/applications/wall/wallParts.tsx](../../frontend/src/features/applications/wall/wallParts.tsx)
 
@@ -1988,7 +1988,7 @@ Entry points: `Monogram`, `OwnerAvatar`, `StatusBadge`, `Tag`.
 
 Uses: [frontend/src/features/applications/types.ts](../../frontend/src/features/applications/types.ts), [frontend/src/features/dashboard/dashboardModel.ts](../../frontend/src/features/dashboard/dashboardModel.ts), [frontend/src/features/members/avatar.ts](../../frontend/src/features/members/avatar.ts).
 
-Used by: [frontend/src/features/applications/wall/ApplicationDrawer.tsx](../../frontend/src/features/applications/wall/ApplicationDrawer.tsx), [frontend/src/features/applications/wall/WallFilterBar.tsx](../../frontend/src/features/applications/wall/WallFilterBar.tsx) (additional imports in source).
+Used by: [frontend/src/features/applications/wall/ApplicationDrawer.tsx](../../frontend/src/features/applications/wall/ApplicationDrawer.tsx), [frontend/src/features/applications/wall/ApplicationPreview.tsx](../../frontend/src/features/applications/wall/ApplicationPreview.tsx), [frontend/src/features/applications/wall/ApplicationRow.tsx](../../frontend/src/features/applications/wall/ApplicationRow.tsx), [frontend/src/features/applications/wall/WallFilterBar.tsx](../../frontend/src/features/applications/wall/WallFilterBar.tsx) (additional imports in source).
 
 ### [frontend/src/features/auth/AuthGoalRing.tsx](../../frontend/src/features/auth/AuthGoalRing.tsx)
 
@@ -2252,7 +2252,7 @@ Entry points: `DashboardData`, `parseDay`, `mondayOf`, `isoDay`, `dayOfWeek`, `s
 
 Uses: [frontend/src/features/applications/types.ts](../../frontend/src/features/applications/types.ts).
 
-Used by: [frontend/src/app/App.tsx](../../frontend/src/app/App.tsx), [frontend/src/features/applications/wall/ApplicationDrawer.tsx](../../frontend/src/features/applications/wall/ApplicationDrawer.tsx) (additional imports in source).
+Used by: [frontend/src/app/App.tsx](../../frontend/src/app/App.tsx), [frontend/src/features/applications/wall/ApplicationDrawer.tsx](../../frontend/src/features/applications/wall/ApplicationDrawer.tsx), [frontend/src/features/applications/wall/ApplicationPreview.tsx](../../frontend/src/features/applications/wall/ApplicationPreview.tsx), [frontend/src/features/applications/wall/ApplicationRow.tsx](../../frontend/src/features/applications/wall/ApplicationRow.tsx) (additional imports in source).
 
 ### [frontend/src/features/dashboard/dashboardStyles.ts](../../frontend/src/features/dashboard/dashboardStyles.ts)
 
@@ -2260,7 +2260,7 @@ Share the dashboard animation easing curve and utility-class strings for panels,
 
 Entry points: `EASE_OUT`, `PANEL`, `EYEBROW`, `PRIMARY_BUTTON`.
 
-Used by: [frontend/src/features/applications/wall/ApplicationDrawer.tsx](../../frontend/src/features/applications/wall/ApplicationDrawer.tsx), [frontend/src/features/applications/wall/CompanyWall.tsx](../../frontend/src/features/applications/wall/CompanyWall.tsx) (additional imports in source).
+Used by: [frontend/src/features/applications/wall/ApplicationDrawer.tsx](../../frontend/src/features/applications/wall/ApplicationDrawer.tsx), [frontend/src/features/applications/wall/ApplicationPreview.tsx](../../frontend/src/features/applications/wall/ApplicationPreview.tsx), [frontend/src/features/applications/wall/ApplicationRow.tsx](../../frontend/src/features/applications/wall/ApplicationRow.tsx), [frontend/src/features/applications/wall/CompanyWall.tsx](../../frontend/src/features/applications/wall/CompanyWall.tsx) (additional imports in source).
 
 ### [frontend/src/features/dashboard/motion.tsx](../../frontend/src/features/dashboard/motion.tsx)
 
@@ -2384,7 +2384,7 @@ Member avatar helpers shared by the app shell and the dashboard, so a person's i
 
 Entry points: `AVATAR_COLORS`, `avatarColor`, `initials`.
 
-Used by: [frontend/src/app/App.tsx](../../frontend/src/app/App.tsx), [frontend/src/features/applications/wall/ApplicationDrawer.tsx](../../frontend/src/features/applications/wall/ApplicationDrawer.tsx) (additional imports in source).
+Used by: [frontend/src/app/App.tsx](../../frontend/src/app/App.tsx), [frontend/src/features/applications/wall/ApplicationDrawer.tsx](../../frontend/src/features/applications/wall/ApplicationDrawer.tsx), [frontend/src/features/applications/wall/ApplicationPreview.tsx](../../frontend/src/features/applications/wall/ApplicationPreview.tsx) (additional imports in source).
 
 ### [frontend/src/features/privacy/PrivacyPage.tsx](../../frontend/src/features/privacy/PrivacyPage.tsx)
 
@@ -2566,13 +2566,35 @@ Shared Vitest/jsdom setup. Adds DOM assertions, cleans rendered React trees betw
 
 Type declarations for Vite client globals and project environment variables. These declarations assist TypeScript; Vite still loads the actual values at development startup or build time.
 
-### [frontend/src/features/applications/wall/WallTile.tsx](../../frontend/src/features/applications/wall/WallTile.tsx)
+### [frontend/src/features/applications/wall/useMediaQuery.ts](../../frontend/src/features/applications/wall/useMediaQuery.ts)
 
-Company-wall application tile with pointer-driven tilt and reduced-motion support. Presents company, owner, status, and salary and delegates opening the application to its caller.
+Subscribe to a CSS media query through React useSyncExternalStore. Recreate the change subscription when the query changes, remove its listener on cleanup, and return false when matchMedia is unavailable or during server rendering. The responsive wall layouts use it to keep React choices aligned with CSS breakpoints.
 
-Entry points: `WallTile`.
+Entry points: `useMediaQuery`.
+
+Used by: [frontend/src/features/applications/wall/ApplicationSplitView.tsx](../../frontend/src/features/applications/wall/ApplicationSplitView.tsx).
+
+### [frontend/src/features/applications/wall/ApplicationPreview.tsx](../../frontend/src/features/applications/wall/ApplicationPreview.tsx)
+
+Show the selected posting's saved description, notes, facts, and links in the split layout. The parent supplies canEdit and the shared drawer opener; cursor tilt is disabled for reduced-motion preferences. This presentation component does not fetch, save, or authorize records.
 
 Uses: [frontend/src/features/applications/types.ts](../../frontend/src/features/applications/types.ts), [frontend/src/features/applications/wall/wallModel.ts](../../frontend/src/features/applications/wall/wallModel.ts), [frontend/src/features/applications/wall/wallParts.tsx](../../frontend/src/features/applications/wall/wallParts.tsx), [frontend/src/features/dashboard/dashboardModel.ts](../../frontend/src/features/dashboard/dashboardModel.ts), [frontend/src/features/dashboard/dashboardStyles.ts](../../frontend/src/features/dashboard/dashboardStyles.ts).
+
+Used by: [frontend/src/features/applications/wall/ApplicationSplitView.tsx](../../frontend/src/features/applications/wall/ApplicationSplitView.tsx).
+
+### [frontend/src/features/applications/wall/ApplicationRow.tsx](../../frontend/src/features/applications/wall/ApplicationRow.tsx)
+
+Render one row with author-supplied data, status, salary, relative date, and selection styling. previews determines whether a click selects a preview or opens the drawer; the forwarded list-item ref lets AnimatePresence measure exiting rows.
+
+Uses: [frontend/src/features/applications/types.ts](../../frontend/src/features/applications/types.ts), [frontend/src/features/applications/wall/wallModel.ts](../../frontend/src/features/applications/wall/wallModel.ts), [frontend/src/features/applications/wall/wallParts.tsx](../../frontend/src/features/applications/wall/wallParts.tsx), [frontend/src/features/dashboard/dashboardModel.ts](../../frontend/src/features/dashboard/dashboardModel.ts), [frontend/src/features/dashboard/dashboardStyles.ts](../../frontend/src/features/dashboard/dashboardStyles.ts).
+
+Used by: [frontend/src/features/applications/wall/ApplicationSplitView.tsx](../../frontend/src/features/applications/wall/ApplicationSplitView.tsx).
+
+### [frontend/src/features/applications/wall/ApplicationSplitView.tsx](../../frontend/src/features/applications/wall/ApplicationSplitView.tsx)
+
+Compose ApplicationRow and ApplicationPreview using the same server page and shared opener. useMediaQuery follows the CSS lg breakpoint; keyboard arrows move focus, and filtering/paging falls back to the first visible row when selection is absent. CompanyWall determines whether this new layout is active.
+
+Uses: [frontend/src/features/applications/types.ts](../../frontend/src/features/applications/types.ts), [frontend/src/features/applications/wall/ApplicationPreview.tsx](../../frontend/src/features/applications/wall/ApplicationPreview.tsx), [frontend/src/features/applications/wall/ApplicationRow.tsx](../../frontend/src/features/applications/wall/ApplicationRow.tsx), [frontend/src/features/applications/wall/useMediaQuery.ts](../../frontend/src/features/applications/wall/useMediaQuery.ts).
 
 Used by: [frontend/src/features/applications/wall/CompanyWall.tsx](../../frontend/src/features/applications/wall/CompanyWall.tsx).
 

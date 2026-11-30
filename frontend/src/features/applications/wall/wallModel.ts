@@ -63,6 +63,20 @@ export function sentAgo(applicationDate: string, now: Date = new Date()): string
   return `${days} days ago`;
 }
 
+const APPLIED_ON = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+});
+
+/**
+ * "Nov 9, 2026" for a date-only application date. Parsed at local noon so a UTC
+ * conversion cannot show the previous day.
+ */
+export function appliedOn(applicationDate: string): string {
+  return APPLIED_ON.format(new Date(`${applicationDate}T12:00:00`));
+}
+
 /** Only the member who logged an application can edit it. */
 export function canEditApplication(application: JobApplication, userId: string): boolean {
   return application.owner.id === userId;

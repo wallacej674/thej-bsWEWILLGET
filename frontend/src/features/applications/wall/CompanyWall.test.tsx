@@ -7,7 +7,7 @@
 
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ApplicationFilters, JobApplication } from "../types";
 import { CompanyWall } from "./CompanyWall";
@@ -91,8 +91,29 @@ function renderWall(
   return props;
 }
 
+/** Report every media query as matching, as on a screen wide enough for the preview. */
+function stubWideScreen() {
+  Object.defineProperty(window, "matchMedia", {
+    configurable: true,
+    value: (query: string) => ({
+      matches: true,
+      media: query,
+      onchange: null,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      addListener: () => undefined,
+      removeListener: () => undefined,
+      dispatchEvent: () => false,
+    }),
+  });
+}
+
+afterEach(() => {
+  Reflect.deleteProperty(window, "matchMedia");
+});
+
 describe("CompanyWall", () => {
-  it("shows a tile per application", () => {
+  it("shows a row per application", () => {
     renderWall();
 
     expect(screen.getByRole("heading", { name: /Applications/ })).toBeInTheDocument();
@@ -103,6 +124,63 @@ describe("CompanyWall", () => {
     expect(
       screen.getByRole("button", { name: /^Harbor & Pine, Product Analyst/ }),
     ).toBeInTheDocument();
+    // Narrow screens have no preview; rows open the drawer instead.
+    expect(screen.queryByRole("region", { name: /preview$/ })).toBeNull();
+  });
+
+  it("previews the first posting on a wide screen and follows the selection", async () => {
+    stubWideScreen();
+    renderWall();
+
+    const first = screen.getByRole("region", { name: "Lakefront Health preview" });
+    expect(first).toHaveTextContent("Analyse the product funnel.");
+    expect(first).toHaveTextContent("Recruiter screen booked.");
+    expect(first).toHaveTextContent("$90K–$110K/yr");
+    expect(within(first).getByRole("link", { name: /Job posting/ })).toHaveAttribute(
+      "href",
+      "https://example.com/job",
+    );
+    expect(within(first).getByRole("link", { name: "Edit" })).toHaveAttribute(
+      "href",
+      "/applications/app-1/edit",
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /^Harbor & Pine/ }));
+
+    // Previewing never opens the drawer.
+    const second = await screen.findByRole("region", { name: "Harbor & Pine preview" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("button", { name: /^Harbor & Pine/ })).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
+    // Only the author is offered Edit.
+    expect(within(second).queryByRole("link", { name: "Edit" })).toBeNull();
+  });
+
+  it("moves the preview with the arrow keys", async () => {
+    stubWideScreen();
+    renderWall();
+
+    const firstRow = screen.getByRole("button", { name: /^Lakefront Health/ });
+    firstRow.focus();
+    fireEvent.keyDown(firstRow, { key: "ArrowDown" });
+
+    expect(screen.getByRole("button", { name: /^Harbor & Pine/ })).toHaveFocus();
+    expect(await screen.findByRole("region", { name: "Harbor & Pine preview" })).toBeInTheDocument();
+  });
+
+  it("opens details from the preview and returns focus to it", async () => {
+    stubWideScreen();
+    renderWall();
+
+    const openDetails = screen.getByRole("button", { name: "Open details" });
+    fireEvent.click(openDetails);
+
+    await screen.findByRole("dialog", { name: "Lakefront Health" });
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.getByRole("button", { name: "Open details" })).toHaveFocus();
   });
 
   it("opens an application's details and closes them again", async () => {

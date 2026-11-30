@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import type { ApplicationFilters, JobApplication } from "../types";
 import {
   activeFilterCount,
+  appliedOn,
   canDeleteApplication,
   canEditApplication,
   compactSalary,
@@ -70,6 +71,13 @@ describe("sentAgo", () => {
     expect(sentAgo("2026-11-11", WEDNESDAY)).toBe("today");
     expect(sentAgo("2026-11-10", WEDNESDAY)).toBe("yesterday");
     expect(sentAgo("2026-11-01", WEDNESDAY)).toBe("10 days ago");
+  });
+});
+
+describe("appliedOn", () => {
+  it("shows the calendar date without shifting it across time zones", () => {
+    expect(appliedOn("2026-11-09")).toBe("Nov 9, 2026");
+    expect(appliedOn("2026-01-01")).toBe("Jan 1, 2026");
   });
 });
 

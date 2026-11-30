@@ -1,7 +1,7 @@
 // Pure rules behind the sign-in page's goal ring and coaching line.
 
 // "throttled": the server asked this browser to wait before trying again.
-export type SignInPhase = "idle" | "pending" | "accepted" | "error" | "throttled";
+export type SignInPhase = "idle" | "pending" | "accepted" | "error" | "throttled" | "unavailable";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -30,6 +30,7 @@ export function coachingLine(phase: SignInPhase, email: string, password: string
   if (phase === "accepted") return "You're in. Opening your week…";
   if (phase === "error" && !password) return "That didn't match. Try again.";
   if (phase === "throttled" && !password) return "Too many tries. Take a short break.";
+  if (phase === "unavailable" && !password) return "We couldn't connect. Try again.";
   if (!looksLikeEmail(email)) return "Start with your email.";
   if (!password) return "Now your password.";
   return "Ready when you are.";

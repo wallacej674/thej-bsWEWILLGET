@@ -173,6 +173,24 @@ describe("LoginPage", () => {
     expect(screen.getByText("Too many tries. Take a short break.")).toBeInTheDocument();
   });
 
+  it.each([500, 502, 503, 0])("reports backend failure %s as unavailable rather than incorrect credentials", async (status) => {
+    renderLoginPage(vi.fn(() => Promise.reject(
+      new ApiError(status, status === 0 ? "network_error" : "unexpected_response", "The API returned an unexpected response."),
+    )));
+    fireEvent.change(screen.getByLabelText("Email address"), {
+      target: { value: "jonathan@example.test" },
+    });
+    fireEvent.change(screen.getByLabelText("Password"), {
+      target: { value: "test-only-password" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "ApplyHuddle is unavailable. Check the connection and try again.",
+    );
+    expect(screen.queryByText("Email or password is incorrect.")).not.toBeInTheDocument();
+    expect(screen.getByText("We couldn't connect. Try again.")).toBeInTheDocument();
+  });
+
   it("treats a rate limit like a throttle", async () => {
     renderLoginPage(
       vi.fn(() =>

@@ -14,7 +14,11 @@ import pytest
 
 from app.core.errors import AppError
 from app.core.settings import get_settings
-from app.schemas.job_posting_extraction import JobPostingExtraction
+from app.schemas.job_posting_extraction import (
+    JobPostingExtraction,
+    PostingFact,
+    PostingSkill,
+)
 from app.services.ai_quota import reserve_ai_request
 from app.services.job_posting_autofill_service import JobPostingAutofillService
 from app.services.job_posting_document import prepare_posting_document
@@ -160,7 +164,7 @@ def test_document_rejects_oversize_instead_of_silently_losing_sections():
 def test_document_keeps_text_outside_paragraph_tags_and_screening_questions():
     document = prepare_posting_document(
         "https://example.test/job",
-        "<h1>Engineer</h1><div>Salary: <strong>USD 100,000–120,000</strong><br>per year</div><label>Can you work in office three days a week?</label>",
+        "<h1>Engineer</h1><div>Salary: <strong>USD 100,000â€“120,000</strong><br>per year</div><label>Can you work in office three days a week?</label>",
         50000,
     )
     content = document.model_input()
@@ -845,3 +849,109 @@ def test_provider_timeout_is_a_specific_sanitized_error():
         assert "unit-test-only" not in caught.value.message
 
     asyncio.run(exercise())
+
+
+def with_skills(*skills):
+    """Add skills to the fake output, citing the evidence whose quote contains a phrase."""
+
+    def transform(result):
+        result.skills = [
+            PostingSkill(
+                fact=PostingFact(
+                    value=name,
+                    status="explicit",
+                    evidence_ids=[
+                        item.id for item in result.evidence if phrase in item.quote
+                    ],
+                ),
+                requirement=requirement,
+            )
+            for name, phrase, requirement in skills
+        ]
+        return result
+
+    return transform
+
+
+def test_skills_must_appear_in_their_wording_and_keep_the_strongest_requirement():
+    """A chip is only shown when its name appears as whole words in the quoted
+    qualification; a repeated skill keeps one chip at its strongest requirement.
+    """
+    result = run(
+        FakeProvider(
+            with_skills(
+                ("Kubernetes", "Kubernetes", "preferred"),
+                ("kubernetes", "Kubernetes", "required"),
+                ("Go", "Kubernetes", "required"),
+                ("engineering", "7+ years", "preferred"),
+                (
+                    "a very long skill name that is really a whole sentence",
+                    "7+ years",
+                    "required",
+                ),
+            )
+        )
+    )
+    skills = result.posting_details.skills
+    assert [(skill.name, skill.requirement) for skill in skills] == [
+        ("Kubernetes", "required"),
+        ("engineering", "preferred"),
+    ]
+    assert skills[0].evidence == ["Experience with Kubernetes"]
+    assert any("skill names could not be verified" in text for text in result.warnings)
+
+
+def test_page_metadata_json_is_left_out_of_the_saved_description():
+    """Open Graph and RDFa sections repeat the posting as raw JSON; selecting them must
+    not put that JSON at the top of the description.
+    """
+    page = (
+        '<html><head><meta property="og:title" content="Engineer">'
+        '<meta property="og:description" content="Build reliable APIs at Scale.">'
+        "</head><body>" + SCALE + "</body></html>"
+    )
+    document = prepare_posting_document("https://example.test/job", page, 50000)
+    assert any(section.kind == "opengraph_metadata" for section in document.sections)
+
+    description = run(document=page).fields.job_description
+    assert "og:" not in description
+    assert "{" not in description
+    assert description.startswith("Engineer at Scale AI")
+    assert "Experience with Kubernetes" in description
+
+
+def test_metadata_description_text_is_used_when_only_metadata_was_selected():
+    page = (
+        '<html><head><meta property="og:description" content="Line one.\n\nLine two.">'
+        "</head><body>" + SCALE + "</body></html>"
+    )
+
+    def only_metadata(result):
+        document = prepare_posting_document("https://example.test/job", page, 50000)
+        result.description_sections = [
+            section.id
+            for section in document.sections
+            if section.kind.endswith("_metadata")
+        ]
+        result.qualifications = []
+        return result
+
+    description = run(FakeProvider(only_metadata), document=page).fields.job_description
+    assert description == "Line one.\n\nLine two."
+
+
+def test_skill_cap_drops_nice_to_haves_before_required_skills():
+    """Long postings can name more tools than the 40 chips kept; a required skill named
+    late must survive while the extra nice-to-haves are dropped.
+    """
+    tools = " ".join(f"tool{n:02d}" for n in range(1, 42))
+    page = SCALE + f"<ul><li>Bonus tools: {tools}</li></ul>"
+    preferred = [(f"tool{n:02d}", "Bonus tools", "preferred") for n in range(1, 42)]
+    result = run(
+        FakeProvider(with_skills(*preferred, ("Kubernetes", "Kubernetes", "required"))),
+        document=page,
+    )
+    names = [skill.name for skill in result.posting_details.skills]
+    assert len(names) == 40
+    assert names[-1] == "Kubernetes"
+    assert names[:-1] == [f"tool{n:02d}" for n in range(1, 40)]

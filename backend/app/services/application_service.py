@@ -148,6 +148,11 @@ class ApplicationService:
             salary_currency=payload.salary_currency,
             salary_period=payload.salary_period,
             job_description=payload.job_description,
+            posting_highlights=(
+                payload.posting_highlights.model_dump()
+                if payload.posting_highlights is not None
+                else None
+            ),
             notes=payload.notes,
         )
         self._repository.add(session, application)
@@ -516,6 +521,9 @@ class ApplicationService:
             "salary_period": changes.get("salary_period", application.salary_period),
             "job_description": changes.get(
                 "job_description", application.job_description
+            ),
+            "posting_highlights": changes.get(
+                "posting_highlights", application.posting_highlights
             ),
             "notes": changes.get("notes", application.notes),
         }

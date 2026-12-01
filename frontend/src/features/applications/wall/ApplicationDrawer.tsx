@@ -1,7 +1,7 @@
 /**
- * Expanded application preview opened from the company wall. Shows posting details and
- * permitted actions using the wall permission helpers; the parent performs mutations and
- * updates the list.
+ * Expanded application preview opened from the company wall. Shows posting details, what
+ * the posting asks for (when autofill saved it), and permitted actions using the wall
+ * permission helpers; the parent performs mutations and updates the list.
  */
 
 import { type ReactNode, useEffect, useState } from "react";
@@ -12,6 +12,8 @@ import { AnimatePresence, motion } from "motion/react";
 import { ARRANGEMENT_META, shortDate, timeAgo } from "../../dashboard/dashboardModel";
 import { EYEBROW, PRIMARY_BUTTON } from "../../dashboard/dashboardStyles";
 import { avatarColor } from "../../members/avatar";
+import { FullPosting, PostingHighlightsView } from "../PostingHighlightsView";
+import { hasHighlights } from "../postingHighlightsModel";
 import type { JobApplication } from "../types";
 import { EMPLOYMENT_LABELS, compactSalary, sentAgo } from "./wallModel";
 import { Monogram, OwnerAvatar, StatusBadge, Tag } from "./wallParts";
@@ -181,6 +183,17 @@ export function ApplicationDrawer({
                     </motion.div>
                   ))}
                 </dl>
+                {hasHighlights(application.posting_highlights) ? (
+                  <motion.section
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.3, delay: 0.36 }}
+                    className="mt-7"
+                  >
+                    <h3 className={`${EYEBROW} mb-3`}>What they&rsquo;re looking for</h3>
+                    <PostingHighlightsView highlights={application.posting_highlights} />
+                  </motion.section>
+                ) : null}
                 <motion.section
                   initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
@@ -199,13 +212,17 @@ export function ApplicationDrawer({
                   className="mt-6"
                 >
                   <h3 className={`${EYEBROW} mb-2`}>Job description</h3>
-                  <p
-                    className={`whitespace-pre-line text-sm leading-relaxed text-subtle ${
-                      sidePanel ? "" : "line-clamp-[12]"
-                    }`}
-                  >
-                    {application.job_description || "No description saved."}
-                  </p>
+                  {hasHighlights(application.posting_highlights) && application.job_description ? (
+                    <FullPosting text={application.job_description} />
+                  ) : (
+                    <p
+                      className={`whitespace-pre-line text-sm leading-relaxed text-subtle ${
+                        sidePanel ? "" : "line-clamp-[12]"
+                      }`}
+                    >
+                      {application.job_description || "No description saved."}
+                    </p>
+                  )}
                 </motion.section>
               </div>
               {sidePanel ? (

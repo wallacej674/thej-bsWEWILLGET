@@ -66,6 +66,14 @@ class PostingQualification(ExtractionModel):
     category: Literal["skill", "experience", "education", "certification", "other"]
 
 
+class PostingSkill(ExtractionModel):
+    """Name one concrete skill, copied as written, with the requirement strength of the
+    qualification that mentions it."""
+
+    fact: PostingFact
+    requirement: Literal["required", "preferred", "unspecified"]
+
+
 class JobPostingExtraction(ExtractionModel):
     """Receive untrusted structured model output before source-evidence validation.
 
@@ -84,6 +92,7 @@ class JobPostingExtraction(ExtractionModel):
     compensation_ranges: list[PostingCompensation] = Field(max_length=15)
     responsibilities: list[PostingFact] = Field(max_length=40)
     qualifications: list[PostingQualification] = Field(max_length=50)
+    skills: list[PostingSkill] = Field(default_factory=list, max_length=40)
     description_sections: list[str] = Field(max_length=250)
     evidence: list[PostingEvidence] = Field(max_length=150)
 
@@ -108,7 +117,16 @@ class ReviewedQualification(ExtractionModel):
 
     text: str
     requirement: Literal["required", "preferred", "unspecified"]
-    category: str
+    category: Literal["skill", "experience", "education", "certification", "other"]
+    evidence: list[str]
+
+
+class ReviewedSkill(ExtractionModel):
+    """Expose a verified skill name, the strongest requirement it was listed under, and
+    the wording that mentions it."""
+
+    name: str
+    requirement: Literal["required", "preferred", "unspecified"]
     evidence: list[str]
 
 
@@ -121,5 +139,6 @@ class JobPostingDetails(ExtractionModel):
     remote_eligibility: list[str]
     compensation_ranges: list[ReviewedCompensation]
     qualifications: list[ReviewedQualification]
+    skills: list[ReviewedSkill] = Field(default_factory=list)
     responsibilities: list[str]
     review_items: list[str]

@@ -4,13 +4,14 @@
  * URL or overwrite newer user input.
  */
 
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "../api/client";
 import { applicationsApi, type ApiClient } from "../features/applications/api";
 import type {
+  JobApplication,
   JobPostingAutofillFields,
   JobPostingAutofillResponse,
   JobPostingDetails,
@@ -168,12 +169,62 @@ describe("application form autofill", () => {
     expect(screen.getByLabelText(/^maximum/i)).toHaveValue(315000);
     expect(screen.getByRole("combobox", {name: "Period: Not specified"})).toBeVisible();
     expect(screen.getByLabelText(/^location/i)).toHaveValue("New York, NY; San Francisco, CA; Seattle, WA");
-    expect(screen.getByRole("heading", {name: "Preferred qualifications"})).toBeVisible();
+    expect(screen.getByRole("heading", {name: /^Helps you stand out/})).toBeVisible();
     expect(screen.getByText("Experience with Kubernetes")).toBeVisible();
     expect(screen.getByText("Applies to: San Francisco; New York")).toBeVisible();
     fillUrl("https://example.test/other");
     expect(screen.queryByRole("region", {name: "Posting details"})).not.toBeInTheDocument();
     expect(screen.queryByRole("group", {name: "Posted compensation ranges"})).not.toBeInTheDocument();
+  });
+
+  it("saves the reviewed highlights without their evidence, minus anything removed", async () => {
+    const details = llmDetails();
+    details.skills = [
+      {name: "Python", requirement: "required", evidence: ["Experience with Python"]},
+      {name: "Kubernetes", requirement: "preferred", evidence: ["Ideally you'd have experience with Kubernetes"]},
+    ];
+    vi.spyOn(applicationsApi, "autofill").mockResolvedValue({
+      ...result({company_name: "Scale AI", job_title: "Engineer", location: "New York, NY"}),
+      posting_details: details,
+    });
+    const create = vi.spyOn(applicationsApi, "create").mockResolvedValue({id: "app-1"} as JobApplication);
+    renderCreateForm();
+    fillUrl();
+    await autofill();
+
+    // Chips and rows animate in, so assert presence rather than visibility.
+    const review = screen.getByRole("region", {name: "Posting details"});
+    expect(within(review).getByRole("heading", {name: /^Skills asked for/})).toBeInTheDocument();
+    expect(within(review).getByText("Python")).toBeInTheDocument();
+    expect(within(review).getByRole("heading", {name: /^Day to day/})).toBeInTheDocument();
+    fireEvent.click(within(review).getByRole("button", {name: "Remove Kubernetes"}));
+    fireEvent.click(within(review).getByRole("button", {name: "Remove “Lead architecture decisions”"}));
+    fireEvent.click(screen.getByRole("button", {name: "Save application"}));
+
+    await waitFor(() => expect(create).toHaveBeenCalled());
+    expect(create.mock.calls[0][2].posting_highlights).toEqual({
+      skills: [{name: "Python", requirement: "required"}],
+      qualifications: [{text: "Experience with Kubernetes", requirement: "preferred", category: "skill"}],
+      responsibilities: [],
+    });
+  });
+
+  it("saves no highlights when the posting had none", async () => {
+    const details = llmDetails();
+    details.qualifications = [];
+    details.responsibilities = [];
+    vi.spyOn(applicationsApi, "autofill").mockResolvedValue({
+      ...result({company_name: "Scale AI", job_title: "Engineer", location: "New York, NY"}),
+      posting_details: details,
+    });
+    const create = vi.spyOn(applicationsApi, "create").mockResolvedValue({id: "app-1"} as JobApplication);
+    renderCreateForm();
+    fillUrl();
+    await autofill();
+    expect(screen.getByText("No skills or qualifications will be saved with this application.")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", {name: "Save application"}));
+    await waitFor(() => expect(create).toHaveBeenCalled());
+    expect(create.mock.calls[0][2].posting_highlights).toBeNull();
   });
 
   it("uses a selected LLM regional range and preserves a manually edited salary on repeat autofill", async () => {

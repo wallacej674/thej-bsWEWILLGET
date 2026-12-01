@@ -1,7 +1,9 @@
 /**
  * The selected application's posting, shown beside the list on wide screens: a tilting
- * hero with the company's initials in its colour, key facts, the saved description and
- * notes, and links to the posting, the edit form (author only) and the details drawer.
+ * hero with the company's initials in its colour, key facts, what the posting asks for
+ * (skill chips and the top few qualifications, with the full text folded away) or else
+ * the saved description, notes, and links to the posting, the edit form (author only)
+ * and the details drawer.
  * Content cross-fades with a blur when the selection changes.
  */
 
@@ -13,6 +15,8 @@ import { AnimatePresence, motion, useMotionValue, useReducedMotion, useSpring } 
 import { STATUS_META } from "../../dashboard/dashboardModel";
 import { EASE_OUT, EYEBROW, PRIMARY_BUTTON } from "../../dashboard/dashboardStyles";
 import { avatarColor, initials } from "../../members/avatar";
+import { FullPosting, PostingHighlightsView } from "../PostingHighlightsView";
+import { hasHighlights } from "../postingHighlightsModel";
 import type { JobApplication } from "../types";
 import { EMPLOYMENT_LABELS, appliedOn, compactSalary, sentAgo } from "./wallModel";
 import { ArrangementChip, OwnerAvatar, StatusBadge, Tag } from "./wallParts";
@@ -147,7 +151,12 @@ export function ApplicationPreview({
             className="px-5 py-4"
           >
             <h3 className={EYEBROW}>About the role</h3>
-            {application.job_description ? (
+            {hasHighlights(application.posting_highlights) ? (
+              <div className="scrollbar-slim mt-3 max-h-[clamp(9rem,calc(100vh-44rem),26rem)] space-y-4 overflow-y-auto pr-2">
+                <PostingHighlightsView highlights={application.posting_highlights} limit={3} />
+                {application.job_description ? <FullPosting text={application.job_description} /> : null}
+              </div>
+            ) : application.job_description ? (
               <p className="scrollbar-slim mt-2 max-h-[clamp(7rem,calc(100vh-44rem),22rem)] overflow-y-auto whitespace-pre-line pr-2 text-[13px] leading-relaxed text-subtle">
                 {application.job_description}
               </p>

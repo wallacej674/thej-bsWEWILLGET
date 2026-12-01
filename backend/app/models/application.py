@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 from decimal import Decimal
+from typing import Any
 from uuid import UUID, uuid4
 
 from sqlalchemy import (
@@ -20,6 +21,7 @@ from sqlalchemy import (
     UniqueConstraint,
     func,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.enums import (
@@ -130,6 +132,12 @@ class JobApplication(Base):
     salary_currency: Mapped[str | None] = mapped_column(String(3))
     salary_period: Mapped[SalaryPeriod | None] = mapped_column(String(20))
     job_description: Mapped[str | None] = mapped_column(Text)
+    # The reviewed skills, qualifications, and responsibilities from autofill, in the
+    # PostingHighlights shape. Null when the posting was entered by hand.
+    # none_as_null stores Python None as SQL NULL rather than a JSON null value.
+    posting_highlights: Mapped[dict[str, Any] | None] = mapped_column(
+        JSONB(none_as_null=True)
+    )
     notes: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()

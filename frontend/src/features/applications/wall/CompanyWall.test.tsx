@@ -158,6 +158,85 @@ describe("CompanyWall", () => {
     expect(within(second).queryByRole("link", { name: "Edit" })).toBeNull();
   });
 
+  it("leads the preview with what the posting asks for, capped until expanded", async () => {
+    stubWideScreen();
+    renderWall({
+      applications: [
+        {
+          ...application("app-1", "Quora"),
+          posting_highlights: {
+            skills: [
+              { name: "React", requirement: "preferred" },
+              { name: "Python", requirement: "required" },
+            ],
+            qualifications: [
+              { text: "A 2025 or 2026 graduate", requirement: "required", category: "education" },
+              { text: "Foundational understanding of algorithms", requirement: "required", category: "skill" },
+              { text: "Experience with Python", requirement: "required", category: "skill" },
+              { text: "Availability during coordination hours", requirement: "required", category: "other" },
+              { text: "Previous internship experience", requirement: "preferred", category: "experience" },
+            ],
+            responsibilities: ["Develop full stack applications with Python and React"],
+          },
+        },
+      ],
+    });
+
+    const preview = screen.getByRole("region", { name: "Quora preview" });
+    const skills = within(preview).getByRole("region", { name: "Skills asked for" });
+    // Required skills lead, and each chip says how strongly it is asked for.
+    expect(within(skills).getAllByRole("listitem").map((chip) => chip.textContent)).toEqual([
+      "Python, required",
+      "React, nice to have",
+    ]);
+
+    const mustHave = within(preview).getByRole("region", { name: "Must have 4" });
+    expect(within(mustHave).getAllByRole("listitem")).toHaveLength(3);
+    fireEvent.click(within(mustHave).getByRole("button", { name: "1 more" }));
+    expect(within(mustHave).getAllByRole("listitem")).toHaveLength(4);
+    expect(within(mustHave).getByRole("button", { name: "Show less" })).toHaveAttribute("aria-expanded", "true");
+    expect(within(preview).getByRole("region", { name: "Helps you stand out 1" })).toBeInTheDocument();
+    expect(within(preview).getByRole("region", { name: "Day to day 1" })).toBeInTheDocument();
+
+    // The saved posting text is folded away until asked for.
+    expect(within(preview).queryByText("Analyse the product funnel.")).toBeNull();
+    fireEvent.click(within(preview).getByRole("button", { name: "Read the full posting" }));
+    expect(await within(preview).findByText("Analyse the product funnel.")).toBeInTheDocument();
+
+    fireEvent.click(within(preview).getByRole("button", { name: "Open details" }));
+    const dialog = await screen.findByRole("dialog", { name: "Quora" });
+    expect(within(dialog).getByRole("heading", { name: "What they’re looking for" })).toBeInTheDocument();
+    // The drawer shows every item, uncapped.
+    expect(
+      within(within(dialog).getByRole("region", { name: "Must have 4" })).getAllByRole("listitem"),
+    ).toHaveLength(4);
+  });
+
+  it("shows the first ten skills in the preview, required ones first", () => {
+    stubWideScreen();
+    const skills = Array.from({ length: 13 }, (_, n) => ({
+      name: `Tool ${n + 1}`,
+      requirement: n === 12 ? ("required" as const) : ("preferred" as const),
+    }));
+    renderWall({
+      applications: [
+        {
+          ...application("app-1", "Fiserv"),
+          posting_highlights: { skills, qualifications: [], responsibilities: [] },
+        },
+      ],
+    });
+
+    const chips = within(screen.getByRole("region", { name: "Skills asked for" }));
+    const names = () =>
+      chips.queryAllByRole("listitem").map((chip) => chip.textContent).filter((text) => text?.startsWith("Tool"));
+    expect(names()).toHaveLength(10);
+    expect(names()[0]).toBe("Tool 13, required");
+    fireEvent.click(chips.getByRole("button", { name: "+3 more" }));
+    expect(names()).toHaveLength(13);
+    expect(chips.getByRole("button", { name: "Show fewer" })).toHaveAttribute("aria-expanded", "true");
+  });
+
   it("moves the preview with the arrow keys", async () => {
     stubWideScreen();
     renderWall();

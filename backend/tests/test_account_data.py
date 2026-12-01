@@ -100,6 +100,7 @@ def test_account_deletion_clears_private_data_and_anonymizes_shared_history(
         active_member.id,
         notes="personal notes",
         job_posting_url="https://jobs.example.test/opening?candidate=jonathan@example.test",
+        posting_highlights={"skills": [{"name": "Python", "requirement": "required"}]},
     )
     database_session.add(
         UserResume(
@@ -153,12 +154,12 @@ def test_account_deletion_clears_private_data_and_anonymizes_shared_history(
         )
         is None
     )
-    assert (
-        database_session.scalar(
-            select(JobApplication.notes).where(JobApplication.id == application["id"])
+    personal = database_session.execute(
+        select(JobApplication.notes, JobApplication.posting_highlights).where(
+            JobApplication.id == application["id"]
         )
-        is None
-    )
+    ).one()
+    assert personal == (None, None)
     urls = database_session.execute(
         select(
             JobApplication.job_posting_url, JobApplication.normalized_job_posting_url

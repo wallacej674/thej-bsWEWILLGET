@@ -4,10 +4,17 @@ fields are merged and revalidated by ApplicationService."""
 
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Literal, Self
+from typing import Annotated, Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 
 from app.core.enums import (
     ApplicationStatus,
@@ -37,6 +44,59 @@ def _normalize_currency(value: str | None) -> str | None:
     return currency
 
 
+Requirement = Literal["required", "preferred", "unspecified"]
+HighlightText = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1500)
+]
+
+
+class HighlightSkill(BaseModel):
+    """One skill chip: a short name and whether the posting requires or prefers it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)
+    ]
+    requirement: Requirement
+
+
+class HighlightQualification(BaseModel):
+    """One qualification in the posting's own words, with its strength and kind."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    text: HighlightText
+    requirement: Requirement
+    category: Literal["skill", "experience", "education", "certification", "other"]
+
+
+class PostingHighlights(BaseModel):
+    """What a posting asks for, as reviewed on the form and saved with the application.
+
+    Autofill proposes these lists and the author may remove items before saving; the
+    evidence quotes used for review are not stored.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    skills: list[HighlightSkill] = Field(default_factory=list, max_length=40)
+    qualifications: list[HighlightQualification] = Field(
+        default_factory=list, max_length=50
+    )
+    responsibilities: list[HighlightText] = Field(default_factory=list, max_length=40)
+
+    def is_empty(self) -> bool:
+        return not (self.skills or self.qualifications or self.responsibilities)
+
+
+def _drop_empty_highlights(
+    value: PostingHighlights | None,
+) -> PostingHighlights | None:
+    """Store "nothing to highlight" as null so views fall back to the description."""
+    return None if value is None or value.is_empty() else value
+
+
 class ApplicationCreate(BaseModel):
     """Describe a complete application; ownership/workspace identity are assigned by the
     server.
@@ -64,6 +124,7 @@ class ApplicationCreate(BaseModel):
     salary_currency: str | None = Field(default="USD", min_length=3, max_length=3)
     salary_period: SalaryPeriod | None = None
     job_description: str | None = Field(default=None, max_length=20_000)
+    posting_highlights: PostingHighlights | None = None
     notes: str | None = Field(default=None, max_length=5_000)
 
     @field_validator(
@@ -72,6 +133,13 @@ class ApplicationCreate(BaseModel):
     @classmethod
     def trim_required_text(cls, value: str) -> str:
         return _trim(value)
+
+    @field_validator("posting_highlights")
+    @classmethod
+    def drop_empty_highlights(
+        cls, value: PostingHighlights | None
+    ) -> PostingHighlights | None:
+        return _drop_empty_highlights(value)
 
     @field_validator("job_posting_url")
     @classmethod
@@ -199,6 +267,7 @@ class ApplicationUpdate(BaseModel):
     salary_currency: str | None = Field(default=None, min_length=3, max_length=3)
     salary_period: SalaryPeriod | None = None
     job_description: str | None = Field(default=None, max_length=20_000)
+    posting_highlights: PostingHighlights | None = None
     notes: str | None = Field(default=None, max_length=5_000)
 
     @field_validator(
@@ -207,6 +276,13 @@ class ApplicationUpdate(BaseModel):
     @classmethod
     def trim_supplied_required_text(cls, value: str | None) -> str | None:
         return _trim(value) if value is not None else None
+
+    @field_validator("posting_highlights")
+    @classmethod
+    def drop_empty_supplied_highlights(
+        cls, value: PostingHighlights | None
+    ) -> PostingHighlights | None:
+        return _drop_empty_highlights(value)
 
     @field_validator("job_posting_url")
     @classmethod
@@ -277,6 +353,7 @@ class ApplicationResponse(BaseModel):
     salary_currency: str | None
     salary_period: SalaryPeriod | None
     job_description: str | None
+    posting_highlights: PostingHighlights | None = None
     notes: str | None
     created_at: datetime
     updated_at: datetime
@@ -305,6 +382,11 @@ class ApplicationResponse(BaseModel):
             salary_currency=application.salary_currency,
             salary_period=application.salary_period,
             job_description=application.job_description,
+            posting_highlights=(
+                PostingHighlights.model_validate(application.posting_highlights)
+                if application.posting_highlights
+                else None
+            ),
             notes=application.notes,
             created_at=application.created_at,
             updated_at=application.updated_at,

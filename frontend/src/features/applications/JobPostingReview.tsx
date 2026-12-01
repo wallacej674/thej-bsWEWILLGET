@@ -1,10 +1,12 @@
 /**
  * Review views for structured posting suggestions returned by autofill. Keep
  * compensation bands and their source wording separate; only base-salary bands
- * offer a selection callback. Locations, qualifications, and responsibilities
- * remain reviewable evidence, with persistence handled by the application form.
+ * offer a selection callback. Skills, qualifications, and responsibilities are
+ * shown as they will be saved, and the author can remove items before saving.
  */
-import type { JobPostingDetails, PostingCompensationRange } from "./types";
+import { PostingHighlightsView } from "./PostingHighlightsView";
+import { hasHighlights } from "./postingHighlightsModel";
+import type { JobPostingDetails, PostingCompensationRange, PostingHighlights } from "./types";
 
 /**
  * Format independently optional salary bounds without turning null into zero or inventing
@@ -43,27 +45,23 @@ export function JobPostingCompensation({ details, onSelect }: {
 }
 
 /**
- * Render extracted posting facts with required/preferred qualifiers and original
- * evidence. Structured review data is transient; the form controls what is saved.
+ * Show what the posting asks for exactly as it will be saved, with remove buttons and,
+ * after autofill, the posting's own wording for each qualification. Department and
+ * location facts come from the current autofill only and are not saved.
  */
-export function JobPostingReview({ details }: { details: JobPostingDetails }) {
-  return <section aria-label="Posting details" className="space-y-4 rounded-lg border border-border p-4 text-sm">
-    <h3 className="font-semibold">Details from the posting</h3>
-    {details.department && <p><strong>Department: </strong>{details.department}</p>}
-    {details.locations.length > 0 && <p><strong>Job locations: </strong>{details.locations.join("; ")}</p>}
-    {details.remote_eligibility.length > 0 && <p><strong>Remote eligibility: </strong>{details.remote_eligibility.join("; ")}</p>}
-    {(["required", "preferred", "unspecified"] as const).map(requirement => {
-      const items = details.qualifications.filter(item => item.requirement === requirement);
-      return items.length > 0 && <div key={requirement}>
-        <h4 className="font-medium">{requirement === "unspecified" ? "Other qualifications" : `${requirement === "required" ? "Required" : "Preferred"} qualifications`}</h4>
-        <ul className="list-disc space-y-2 pl-5">{items.map((item, index) => <li key={index}>{item.text}
-          {item.evidence.length > 0 && <details><summary className="cursor-pointer text-muted-foreground">Source wording</summary>{item.evidence.map((quote, i) => <blockquote key={i}>{quote}</blockquote>)}</details>}
-        </li>)}</ul>
-      </div>;
-    })}
-    {details.responsibilities.length > 0 && <div><h4 className="font-medium">Responsibilities</h4>
-      <ul className="list-disc pl-5">{details.responsibilities.map((text, index) => <li key={index}>{text}</li>)}</ul>
-    </div>}
-    <p className="text-muted-foreground">Review these suggestions before saving. Qualifications are kept in the job description; the structured review is available for this autofill session.</p>
+export function JobPostingReview({ details, highlights, onChange }: {
+  details: JobPostingDetails | null;
+  highlights: PostingHighlights | null;
+  onChange: (next: PostingHighlights | null) => void;
+}) {
+  return <section aria-label="Posting details" className="space-y-4 rounded-xl border border-border p-4 text-sm">
+    <h3 className="font-semibold">What they&rsquo;re looking for</h3>
+    {details?.department && <p><strong>Department: </strong>{details.department}</p>}
+    {details && details.locations.length > 0 && <p><strong>Job locations: </strong>{details.locations.join("; ")}</p>}
+    {details && details.remote_eligibility.length > 0 && <p><strong>Remote eligibility: </strong>{details.remote_eligibility.join("; ")}</p>}
+    {hasHighlights(highlights)
+      ? <PostingHighlightsView highlights={highlights} onChange={(next) => onChange(hasHighlights(next) ? next : null)} />
+      : <p className="text-muted-foreground">No skills or qualifications will be saved with this application.</p>}
+    <p className="text-xs text-muted-foreground">These are saved with the application and shown in its preview. Remove anything that doesn&rsquo;t fit before saving.</p>
   </section>;
 }

@@ -59,6 +59,12 @@ import { SignedOutRoutes } from "./SignedOutRoutes";import { ThemeToggle } from 
 import { useTheme } from "./theme/themeStore";
 import { CompanyWall } from "../features/applications/wall/CompanyWall";
 import { JobPostingCompensation, JobPostingReview } from "../features/applications/JobPostingReview";
+import { PostingHighlightsView } from "../features/applications/PostingHighlightsView";
+import {
+  hasHighlights,
+  highlightsForSaving,
+  highlightsFromDetails,
+} from "../features/applications/postingHighlightsModel";
 import { ProfileHub } from "../features/profile/ProfileHub";
 import {
   applicationsApi,
@@ -82,6 +88,7 @@ import type {
   JobPostingSalaryOption,
   JobPostingDetails,
   PaginatedApplications,
+  PostingHighlights,
   SalaryPeriod,
   SortField,
   TeamAccountabilityRow,
@@ -1327,6 +1334,14 @@ function ApplicationDetailPage({ context }: { context: AppContext }) {
             ],
           ]}
         />
+        {hasHighlights(application.posting_highlights) && (
+          <section className="rounded-xl border border-border bg-card p-5">
+            <h2 className="mb-4 border-b border-border pb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              What they&rsquo;re looking for
+            </h2>
+            <PostingHighlightsView highlights={application.posting_highlights} />
+          </section>
+        )}
         {(application.job_description || application.notes) && (
           <>
             <NoteCard title="Job description" text={application.job_description} />
@@ -1609,6 +1624,9 @@ export function ApplicationFormPage({
   const [autofilling, setAutofilling] = useState(false);
   const [salaryOptions, setSalaryOptions] = useState<JobPostingSalaryOption[]>([]);
   const [postingDetails, setPostingDetails] = useState<JobPostingDetails | null>(null);
+  // What the posting asks for, as it will be saved: autofill proposes it, the author
+  // may remove items, and edit mode starts from the saved record.
+  const [highlights, setHighlights] = useState<PostingHighlights | null>(null);
   const [autofillNotice, setAutofillNotice] = useState<{
     kind: "success" | "warning";
     message: string;
@@ -1623,6 +1641,7 @@ export function ApplicationFormPage({
     setAutofillNotice(undefined);
     setSalaryOptions([]);
     setPostingDetails(null);
+    setHighlights(null);
     updateForm(mode === "create" ? createEmptyForm() : formRef.current);
     editedFields.current.clear();
     autofilledFields.current.clear();
@@ -1646,6 +1665,7 @@ export function ApplicationFormPage({
           throw new Error("Only the application owner may edit this record.");
         }
         updateForm(applicationToForm(application));
+        setHighlights(application.posting_highlights ?? null);
       })
       .catch((error: unknown) =>
         setFormError(error instanceof Error ? error.message : "Load failed."),
@@ -1668,6 +1688,7 @@ export function ApplicationFormPage({
       setAutofillNotice(undefined);
       setSalaryOptions([]);
       setPostingDetails(null);
+      setHighlights(null);
       setFormError(undefined);
       setFieldErrors((current) => {
         const next = { ...current };
@@ -1740,6 +1761,7 @@ export function ApplicationFormPage({
       });
       setSalaryOptions(response.salary_options ?? []);
       setPostingDetails(response.posting_details ?? null);
+      setHighlights(response.posting_details ? highlightsFromDetails(response.posting_details) : null);
       autofilledFields.current = merged.autofilled;
       setAutofillNotice({
         kind:
@@ -1824,6 +1846,7 @@ export function ApplicationFormPage({
       salary_currency: form.salary_currency || null,
       salary_period: form.salary_period || null,
       job_description: form.job_description.trim() || null,
+      posting_highlights: highlightsForSaving(highlights),
       notes: form.notes.trim() || null,
     };
 
@@ -2067,7 +2090,13 @@ export function ApplicationFormPage({
         </FormSection>
         <FormSection title="Context">
           <div className="grid gap-4">
-            {postingDetails && <JobPostingReview details={postingDetails} />}
+            {(postingDetails || hasHighlights(highlights)) && (
+              <JobPostingReview
+                details={postingDetails}
+                highlights={highlights}
+                onChange={setHighlights}
+              />
+            )}
             <FormTextarea
               label="Job description"
               name="job_description"

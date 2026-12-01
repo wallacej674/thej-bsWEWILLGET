@@ -76,6 +76,7 @@ def export_account(session: Session, user: User) -> AccountExport:
                 "salary_currency": row.salary_currency,
                 "salary_period": row.salary_period,
                 "job_description": row.job_description,
+                "posting_highlights": row.posting_highlights,
                 "notes": row.notes,
                 "created_at": row.created_at,
                 "updated_at": row.updated_at,
@@ -205,6 +206,7 @@ def delete_account(session: Session, user_id: UUID, password: str) -> None:
         .values(
             notes=None,
             job_description=None,
+            posting_highlights=None,
             job_posting_url=literal("https://deleted.invalid/")
             + cast(JobApplication.id, String),
             normalized_job_posting_url=literal("https://deleted.invalid/")

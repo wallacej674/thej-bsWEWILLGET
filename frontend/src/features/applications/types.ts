@@ -109,10 +109,33 @@ export interface JobApplication {
   salary_currency: string | null;
   salary_period: SalaryPeriod | null;
   job_description: string | null;
+  /** Reviewed skills, qualifications and responsibilities; null when entered by hand. */
+  posting_highlights?: PostingHighlights | null;
   notes: string | null;
   created_at: string;
   updated_at: string;
   owner: OwnerSummary;
+}
+
+/** How strongly a posting asks for a skill or qualification. */
+export type Requirement = "required" | "preferred" | "unspecified";
+
+export type QualificationCategory = "skill" | "experience" | "education" | "certification" | "other";
+
+/**
+ * What a posting asks for, saved with the application. Autofill proposes these lists and
+ * the author can remove items before saving. On the form, items may also carry the
+ * posting's wording as evidence; that is review-only and never sent.
+ */
+export interface PostingHighlights {
+  skills: { name: string; requirement: Requirement; evidence?: string[] }[];
+  qualifications: {
+    text: string;
+    requirement: Requirement;
+    category: QualificationCategory;
+    evidence?: string[];
+  }[];
+  responsibilities: string[];
 }
 
 /**
@@ -208,6 +231,7 @@ export interface ApplicationPayload {
   salary_currency?: string | null;
   salary_period?: SalaryPeriod | null;
   job_description?: string | null;
+  posting_highlights?: PostingHighlights | null;
   notes?: string | null;
 }
 
@@ -277,10 +301,12 @@ export interface JobPostingDetails {
   compensation_ranges: PostingCompensationRange[];
   qualifications: {
     text: string;
-    requirement: "required" | "preferred" | "unspecified";
-    category: string;
+    requirement: Requirement;
+    category: QualificationCategory;
     evidence: string[];
   }[];
+  /** Short skill names verified against the posting; absent from older responses. */
+  skills?: { name: string; requirement: Requirement; evidence: string[] }[];
   responsibilities: string[];
   review_items: string[];
 }

@@ -2,6 +2,7 @@
 fields. Reject unverifiable or inferred facts, keep distinct compensation/location
 evidence separate, and return review details without saving an application."""
 
+import json
 import re
 from decimal import Decimal, InvalidOperation
 from typing import cast
@@ -19,8 +20,14 @@ from app.schemas.job_posting_extraction import (
     PostingFact,
     ReviewedCompensation,
     ReviewedQualification,
+    ReviewedSkill,
 )
 from app.services.job_posting_document import PostingDocument
+
+# Chips are for short names such as "Python" or "data structures", not sentences.
+# MAX_SKILLS matches the saved PostingHighlights limit.
+MAX_SKILL_NAME = 60
+MAX_SKILLS = 40
 
 
 def normalize_evidence(text: str) -> str:
@@ -28,6 +35,33 @@ def normalize_evidence(text: str) -> str:
     section.
     """
     return " ".join(text.split()).casefold()
+
+
+def metadata_descriptions(text: str) -> list[str]:
+    """Return the readable description strings inside one metadata section's JSON.
+
+    Open Graph and RDFa both carry the posting text under a key ending in
+    "description" (RDFa nests it in {"@value": ...}); everything else is identifiers.
+    """
+    try:
+        value = json.loads(text)
+    except (ValueError, RecursionError):
+        return []
+    found: list[str] = []
+
+    def walk(item: object, key: str) -> None:
+        if isinstance(item, dict):
+            for child_key, child in item.items():
+                walk(child, key if child_key == "@value" else str(child_key))
+        elif isinstance(item, list):
+            for child in item:
+                walk(child, key)
+        elif isinstance(item, str) and key.casefold().endswith("description"):
+            if readable := item.strip():
+                found.append(readable)
+
+    walk(value, "")
+    return found
 
 
 def validate_posting_extraction(
@@ -455,10 +489,59 @@ def validate_posting_extraction(
             if (value := supported_bullet(fact)[0])
         )
     )
+
+    # A skill is a short name copied from the posting, so its quoted wording must
+    # contain it as whole words. Postings often repeat a skill (Python required, then
+    # Python preferred); keep one chip at the strongest requirement.
+    strength = {"required": 0, "preferred": 1, "unspecified": 2}
+    skills: dict[str, ReviewedSkill] = {}
+    for skill in extraction.skills:
+        skill_name = text(skill.fact)
+        if (
+            not skill_name
+            or len(skill_name) > MAX_SKILL_NAME
+            or len(skill_name.split()) > 6
+        ):
+            continue
+        key = normalize_evidence(skill_name)
+        pattern = re.compile(rf"(?<!\w){re.escape(key)}(?!\w)")
+        supporting = [
+            quote
+            for quote in quotes(skill.fact)
+            if pattern.search(normalize_evidence(quote))
+        ]
+        if not supporting:
+            warnings.append("Some skill names could not be verified and were skipped.")
+            continue
+        current = skills.get(key)
+        if current is None:
+            skills[key] = ReviewedSkill(
+                name=skill_name, requirement=skill.requirement, evidence=supporting
+            )
+        elif strength[skill.requirement] < strength[current.requirement]:
+            current.requirement = skill.requirement
+            current.evidence = list(dict.fromkeys([*supporting, *current.evidence]))
+    # Long postings can name more tools than fit; drop the weakest first, never a
+    # required skill for a nice-to-have, and keep the posting's order otherwise.
+    ranked = sorted(
+        enumerate(skills.values()),
+        key=lambda pair: (strength[pair[1].requirement], pair[0]),
+    )[:MAX_SKILLS]
+    kept_skills = [skill for _, skill in sorted(ranked, key=lambda pair: pair[0])]
+    # Metadata sections are raw JSON. The model may select them because they repeat
+    # the posting text, but saving them shows that JSON to the user. Prefer the
+    # visible sections and only fall back to metadata's readable descriptions.
     description = "\n\n".join(
         section.text
         for section in document.sections
-        if section.id in selected and section.kind != "job_posting_metadata"
+        if section.id in selected and not section.kind.endswith("_metadata")
+    ) or "\n\n".join(
+        dict.fromkeys(
+            readable
+            for section in document.sections
+            if section.id in selected and section.kind.endswith("_metadata")
+            for readable in metadata_descriptions(section.text)
+        )
     )
     if len(description) > 20000:
         warnings.append(
@@ -483,6 +566,7 @@ def validate_posting_extraction(
         remote_eligibility=locations["remote_eligibility"],
         compensation_ranges=bands,
         qualifications=qualifications,
+        skills=kept_skills,
         responsibilities=responsibilities,
         review_items=warnings,
     )

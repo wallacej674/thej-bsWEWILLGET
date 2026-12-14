@@ -1,6 +1,6 @@
 """Map job_applications, including ownership, workspace scope, salary constraints,
-duplicate URL uniqueness, indexes, and deletion attribution. API schemas describe the
-public representation separately."""
+duplicate URL uniqueness, indexes, deletion attribution, and found-by credit. API
+schemas describe the public representation separately."""
 
 from __future__ import annotations
 
@@ -99,6 +99,17 @@ class JobApplication(Base):
             "workspace_id",
             "updated_at",
         ),
+        # The "Not applied" view groups and anti-joins teammates' records by posting.
+        Index(
+            "ix_job_applications_workspace_normalized_url",
+            "workspace_id",
+            "normalized_job_posting_url",
+        ),
+        Index(
+            "ix_job_applications_found_by_user_id",
+            "workspace_id",
+            "found_by_user_id",
+        ),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
@@ -110,6 +121,12 @@ class JobApplication(Base):
     )
     # Moderation can make the deleting actor different from the immutable author.
     deleted_by_user_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT")
+    )
+    # The teammate whose posting this was copied from with "I applied too". Null for
+    # postings the owner found themselves. Users are never hard-deleted, so the
+    # credit survives even when the original record is erased.
+    found_by_user_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="RESTRICT")
     )
     company_name: Mapped[str] = mapped_column(String(200), nullable=False)

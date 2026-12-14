@@ -11,10 +11,12 @@ import {
   appliedAgo,
   dayOfWeek,
   deriveDashboard,
+  findsSentence,
   lastAppliedLabel,
   paceOf,
   teamForRings,
   timeAgo,
+  toApplySentence,
   weekSentence,
 } from "./dashboardModel";
 
@@ -35,6 +37,8 @@ function myWeek(overrides: Partial<MyWeek> = {}): MyWeek {
     total_active: 5,
     recently_updated: 1,
     total_applied_all_time: 12,
+    to_apply_count: 0,
+    found_applied_count: 0,
     ...overrides,
   };
 }
@@ -91,6 +95,19 @@ describe("weekSentence", () => {
     expect(weekSentence(myWeek({ applied_this_week: 4 }))).toBe(
       "Goal hit. Anything more is a bonus.",
     );
+  });
+});
+
+describe("Not applied wording", () => {
+  it("matches the waiting count", () => {
+    expect(toApplySentence(1)).toBe("posting your team applied to that you haven't yet");
+    expect(toApplySentence(4)).toBe("postings your team applied to that you haven't yet");
+  });
+
+  it("credits finds or explains how they work", () => {
+    expect(findsSentence(0)).toBe("Postings you log show up for your team to apply to.");
+    expect(findsSentence(1)).toBe("Your finds led to 1 teammate application.");
+    expect(findsSentence(5)).toBe("Your finds led to 5 teammate applications.");
   });
 });
 

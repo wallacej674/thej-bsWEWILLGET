@@ -2,6 +2,11 @@
  * Loads saved application-specific analysis and resume availability, then exposes
  * generation state/actions to ResumeTailorWorkspace. A missing analysis (404) is an empty
  * state, while an unknown resume check leaves final validation to the server.
+ *
+ * When the application has no saved job description (a teammate's record you can't
+ * edit), you can fetch one from the posting with autofill or paste it. That text is sent
+ * with your analysis request and kept with your analysis only; the application is not
+ * changed.
  */
 
 import { useCallback, useEffect, useState } from "react";
@@ -23,7 +28,12 @@ export function useResumeTailor(client: ApiClient, workspaceId: string, applicat
   const [error, setError] = useState<string>();
   // null = unknown (the check failed); only a confirmed "no résumé" blocks generating.
   const [resumeUploaded, setResumeUploaded] = useState<boolean | null>(null);
+  // A description you fetched or pasted because the application has none saved.
+  const [suppliedDescription, setSuppliedDescription] = useState("");
+  const [fetchingDescription, setFetchingDescription] = useState(false);
+  const [fetchError, setFetchError] = useState<string>();
   const applicationId = application.id;
+  const postingUrl = application.job_posting_url;
 
   useEffect(() => {
     // Ignore results from the previous application/workspace after cleanup.
@@ -31,6 +41,8 @@ export function useResumeTailor(client: ApiClient, workspaceId: string, applicat
     let cancelled = false;
     setAnalysis(null);
     setError(undefined);
+    setSuppliedDescription("");
+    setFetchError(undefined);
     setLoading(true);
     applicationsApi
       .resumeTailorAnalysis(client, workspaceId, applicationId)
@@ -58,21 +70,57 @@ export function useResumeTailor(client: ApiClient, workspaceId: string, applicat
     };
   }, [client, workspaceId, applicationId]);
 
+  const savedDescription = hasJobDescription(application);
+  const supplied = suppliedDescription.trim();
+
   const generate = useCallback(async () => {
     if (generating) return;
     setGenerating(true);
     setError(undefined);
     try {
-      setAnalysis(await applicationsApi.generateResumeTailorAnalysis(client, workspaceId, applicationId));
+      setAnalysis(
+        await applicationsApi.generateResumeTailorAnalysis(
+          client,
+          workspaceId,
+          applicationId,
+          // The server ignores it when the application has its own description.
+          savedDescription ? undefined : supplied || undefined,
+        ),
+      );
+      setSuppliedDescription("");
       toast.success("Résumé analysis ready.");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "The résumé analysis could not be generated.");
     } finally {
       setGenerating(false);
     }
-  }, [client, workspaceId, applicationId, generating]);
+  }, [client, workspaceId, applicationId, generating, savedDescription, supplied]);
 
-  const jobDescriptionReady = hasJobDescription(application);
+  /** Read the description from the posting with autofill; nothing is saved. */
+  const fetchDescription = useCallback(async () => {
+    if (fetchingDescription) return;
+    setFetchingDescription(true);
+    setFetchError(undefined);
+    try {
+      const result = await applicationsApi.autofill(client, workspaceId, postingUrl);
+      const text = result.fields.job_description?.trim();
+      if (text) setSuppliedDescription(text);
+      else setFetchError("The posting didn't include a description we could read. Paste it instead.");
+    } catch (caught) {
+      setFetchError(
+        caught instanceof ApiError && caught.status !== 429
+          ? "Couldn't read that posting. Paste the description instead."
+          : caught instanceof Error
+            ? caught.message
+            : "Couldn't read that posting. Paste the description instead.",
+      );
+    } finally {
+      setFetchingDescription(false);
+    }
+  }, [client, workspaceId, postingUrl, fetchingDescription]);
+
+  // Ready once there is a description: saved, supplied now, or kept from an earlier run.
+  const jobDescriptionReady = savedDescription || supplied.length > 0 || Boolean(analysis?.job_description);
   return {
     analysis,
     loading,
@@ -81,6 +129,12 @@ export function useResumeTailor(client: ApiClient, workspaceId: string, applicat
     generate,
     resumeUploaded,
     jobDescriptionReady,
+    savedDescription,
+    suppliedDescription,
+    setSuppliedDescription,
+    fetchDescription,
+    fetchingDescription,
+    fetchError,
     ready: resumeUploaded !== false && jobDescriptionReady,
   };
 }

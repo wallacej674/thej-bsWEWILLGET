@@ -236,9 +236,9 @@ Used by: [backend/app/api/routes/auth.py](../../backend/app/api/routes/auth.py),
 
 ### [backend/app/core/enums.py](../../backend/app/core/enums.py)
 
-Define the string values shared by membership roles and application status, work arrangement, employment type, and salary period. Schemas and database checks must agree with these values.
+Define the string values shared by membership roles and application status, work arrangement, employment type, and salary period, plus the applications list views (all, not applied, passed). Schemas and database checks must agree with these values.
 
-Entry points: `MembershipRole`, `ApplicationStatus`, `WorkArrangement`, `EmploymentType`, `SalaryPeriod`.
+Entry points: `MembershipRole`, `ApplicationStatus`, `WorkArrangement`, `EmploymentType`, `SalaryPeriod`, `ApplicationView`.
 
 Used by: [backend/app/api/routes/applications.py](../../backend/app/api/routes/applications.py), [backend/app/db/seed.py](../../backend/app/db/seed.py), [backend/app/db/seed_scale.py](../../backend/app/db/seed_scale.py), [backend/app/models/application.py](../../backend/app/models/application.py) (additional imports in source).
 
@@ -348,6 +348,16 @@ Uses: [backend/app/core/enums.py](../../backend/app/core/enums.py), [backend/app
 
 Used by: [backend/tests/test_large_workspace_scale.py](../../backend/tests/test_large_workspace_scale.py).
 
+### [backend/app/db/seed_team.py](../../backend/app/db/seed_team.py)
+
+Add ten fictional teammates (with optional shared password) and their applications to the seeded workspace, so team numbers and the Applications "Not applied" view can be tried with a realistic crowd: shared postings with several applicants and found-by credit, postings without descriptions, and a closed one. Idempotent; refuses non-development environments. Development/test only.
+
+Entry points: `seed_team`, `TeamSeedResult`, `TEAMMATES`, `POSTINGS`, `main`.
+
+Uses: [backend/app/core/enums.py](../../backend/app/core/enums.py), [backend/app/core/passwords.py](../../backend/app/core/passwords.py), [backend/app/core/settings.py](../../backend/app/core/settings.py), [backend/app/db/seed.py](../../backend/app/db/seed.py), [backend/app/db/session.py](../../backend/app/db/session.py), [backend/app/models/application.py](../../backend/app/models/application.py) (additional imports in source).
+
+Used by: [backend/tests/test_seed_team.py](../../backend/tests/test_seed_team.py).
+
 ### [backend/app/db/session.py](../../backend/app/db/session.py)
 
 Cache the SQLAlchemy engine/session factory and yield one request session with guaranteed close. PostgreSQL statement and idle-transaction timeouts constrain long- running work.
@@ -376,7 +386,7 @@ Uses: [backend/app/models/ai_analysis.py](../../backend/app/models/ai_analysis.p
 
 ### [backend/app/models/ai_analysis.py](../../backend/app/models/ai_analysis.py)
 
-Map personal AI analysis results to application_ai_analyses, unique per application, requesting user, and prompt version. JSONB stores validated output together with provider/model provenance.
+Map personal AI analysis results to application_ai_analyses, unique per application, requesting user, and prompt version. JSONB stores validated output together with provider/model provenance and, when the application had no description, the one the requester fetched or pasted.
 
 Entry points: `ApplicationAiAnalysis`.
 
@@ -464,6 +474,16 @@ Uses: [backend/app/db/base.py](../../backend/app/db/base.py).
 
 Used by: [backend/app/commands/purge.py](../../backend/app/commands/purge.py), [backend/app/models/__init__.py](../../backend/app/models/__init__.py), [backend/app/services/account_data.py](../../backend/app/services/account_data.py), [backend/app/services/registration_service.py](../../backend/app/services/registration_service.py) (additional imports in source).
 
+### [backend/app/models/posting_pass.py](../../backend/app/models/posting_pass.py)
+
+Map one member's private "Not for me" on a teammate's posting, keyed by workspace, user, and normalized posting URL so every teammate record of that posting leaves the member's "Not applied" view. Row security limits each row to its own user.
+
+Entry points: `PostingPass`.
+
+Uses: [backend/app/db/base.py](../../backend/app/db/base.py).
+
+Used by: [backend/app/models/__init__.py](../../backend/app/models/__init__.py), [backend/app/repositories/application_repository.py](../../backend/app/repositories/application_repository.py), [backend/app/services/account_data.py](../../backend/app/services/account_data.py).
+
 ### [backend/app/models/rate_limit.py](../../backend/app/models/rate_limit.py)
 
 Map shared fixed-window request counters keyed by a hashed identity. services/rate_limit.py performs atomic updates rather than keeping worker-local counters.
@@ -516,11 +536,11 @@ Used by: [backend/app/services/ai_analysis_service.py](../../backend/app/service
 
 ### [backend/app/repositories/application_repository.py](../../backend/app/repositories/application_repository.py)
 
-Build workspace-scoped application queries, duplicate lookups, deleted-bin queries, bounded dashboard aggregates, and paginated accountability rows. Business authorization stays in ApplicationService and route dependencies.
+Build workspace-scoped application queries, duplicate lookups, deleted-bin queries, bounded dashboard aggregates, paginated accountability rows, and the list's "not applied" and "passed" views (one row per posting) with their personal passes. Business authorization stays in ApplicationService and route dependencies.
 
-Entry points: `ApplicationRepository`.
+Entry points: `ApplicationRepository`, `list_active`, `to_apply_count`, `passed_count`, `add_pass`.
 
-Uses: [backend/app/core/enums.py](../../backend/app/core/enums.py), [backend/app/models/application.py](../../backend/app/models/application.py), [backend/app/models/membership.py](../../backend/app/models/membership.py), [backend/app/models/user.py](../../backend/app/models/user.py).
+Uses: [backend/app/core/enums.py](../../backend/app/core/enums.py), [backend/app/models/application.py](../../backend/app/models/application.py), [backend/app/models/membership.py](../../backend/app/models/membership.py), [backend/app/models/posting_pass.py](../../backend/app/models/posting_pass.py), [backend/app/models/user.py](../../backend/app/models/user.py).
 
 Used by: [backend/app/services/ai_analysis_service.py](../../backend/app/services/ai_analysis_service.py), [backend/app/services/application_service.py](../../backend/app/services/application_service.py).
 
@@ -546,9 +566,9 @@ Used by: [backend/app/services/workspace_service.py](../../backend/app/services/
 
 ### [backend/app/schemas/ai_analysis.py](../../backend/app/schemas/ai_analysis.py)
 
-Validate the structured resume-tailoring result and convert persisted analyses to API responses. Provider output must pass this schema before it is saved.
+Validate the structured resume-tailoring result, the optional supplied job description in a generation request, and convert persisted analyses to API responses. Provider output must pass this schema before it is saved.
 
-Entry points: `ResumeTailorResult`, `ResumeTailorAnalysisResponse`.
+Entry points: `ResumeTailorResult`, `ResumeTailorRequest`, `ResumeTailorAnalysisResponse`.
 
 Uses: [backend/app/models/ai_analysis.py](../../backend/app/models/ai_analysis.py).
 
@@ -1168,6 +1188,14 @@ Entry points: `Capture`, `log`, `member`, `login`.
 
 Uses: [backend/app/core/enums.py](../../backend/app/core/enums.py), [backend/app/core/passwords.py](../../backend/app/core/passwords.py), [backend/app/core/security_events.py](../../backend/app/core/security_events.py), [backend/app/core/settings.py](../../backend/app/core/settings.py), [backend/app/models/membership.py](../../backend/app/models/membership.py).
 
+### [backend/tests/test_seed_team.py](../../backend/tests/test_seed_team.py)
+
+Seed the ten-teammate workspace into a test database and check members, applications, found-by credit, the resulting "Not applied" view, and that a rerun adds nothing.
+
+Behavior examples: `test_seed_team_adds_ten_teammates_with_credited_overlapping_applications`.
+
+Uses: [backend/app/db/seed_team.py](../../backend/app/db/seed_team.py).
+
 ### [backend/tests/test_sessions.py](../../backend/tests/test_sessions.py)
 
 Exercise current-user scoping of session listings and revocation. Read the test names as behavioral examples; shared database and API fixtures live in tests/conftest.py.
@@ -1189,6 +1217,14 @@ Uses: [backend/app/core/enums.py](../../backend/app/core/enums.py), [backend/app
 Exercise each member's own weekly goal in accountability rows. Read the test names as behavioral examples; shared database and API fixtures live in tests/conftest.py.
 
 Behavior examples: `test_team_accountability_includes_each_members_weekly_goal`.
+
+### [backend/tests/test_to_apply_queue.py](../../backend/tests/test_to_apply_queue.py)
+
+Exercise the Applications list's "not applied" and "passed" views: which teammates' postings appear (one row per posting, led by its earliest matching record), how they combine with the other filters, one-click "I applied too" copies with found-by credit, private passes, and their account export/deletion. Read the test names as behavioral examples; shared database and API fixtures live in tests/conftest.py.
+
+Behavior examples: `test_queue_skips_deleted_closed_inactive_and_other_workspace_postings`, `test_not_applied_view_combines_with_the_other_filters`, `test_apply_too_copies_the_posting_and_credits_the_finder`, `test_pass_hides_a_posting_for_me_only_and_bring_back_returns_it`, `test_list_and_detail_say_whether_i_have_applied`, `test_apply_too_carries_my_analysis_and_supplied_description`.
+
+Uses: [backend/app/models/posting_pass.py](../../backend/app/models/posting_pass.py), [backend/tests/test_account_data.py](../../backend/tests/test_account_data.py), [backend/tests/test_ai_resume_tailor.py](../../backend/tests/test_ai_resume_tailor.py).
 
 ### [backend/tests/test_url_normalization.py](../../backend/tests/test_url_normalization.py)
 
@@ -1421,6 +1457,18 @@ Entry points: `upgrade`, `downgrade`.
 Join the odd and even security migration histories. Revision ID: 20261114_merge_security Revises: 20261113_merge_odd, 20261114_0013
 
 Revision `20261114_merge_security`; parent(s) `('20261113_merge_odd', '20261114_0013')`. Read ancestry rather than filename order.
+
+Entry points: `upgrade`, `downgrade`.
+
+### [backend/alembic/versions/20261211_0015_to_apply_queue.py](../../backend/alembic/versions/20261211_0015_to_apply_queue.py)
+
+Add `job_applications.found_by_user_id` (credit for the teammate whose posting was copied with "I applied too"), a workspace/normalized-URL index for the "not applied" view's anti-joins, and the `posting_passes` table with an owner-only row-security policy.
+
+Entry points: `upgrade`, `downgrade`.
+
+### [backend/alembic/versions/20261211_0016_supplied_job_description.py](../../backend/alembic/versions/20261211_0016_supplied_job_description.py)
+
+Add nullable `application_ai_analyses.job_description`: the job description a member fetched or pasted for their own analysis when the application had none.
 
 Entry points: `upgrade`, `downgrade`.
 
@@ -1928,9 +1976,19 @@ Entry points: `ApplicationStatus`, `WorkArrangement`, `EmploymentType`, `SalaryP
 
 Used by: [frontend/src/app/App.tsx](../../frontend/src/app/App.tsx), [frontend/src/app/ApplicationFormPage.test.tsx](../../frontend/src/app/ApplicationFormPage.test.tsx), [frontend/src/app/TeamAccountabilityCard.test.tsx](../../frontend/src/app/TeamAccountabilityCard.test.tsx), [frontend/src/features/applications/JobPostingReview.tsx](../../frontend/src/features/applications/JobPostingReview.tsx) (additional imports in source).
 
+### [frontend/src/features/applications/postingActions.ts](../../frontend/src/features/applications/postingActions.ts)
+
+Run "I applied too", "Not for me" (with Undo) and "Bring back" on a teammate's posting and show the matching toasts. Shared by the Applications page and the full record page.
+
+Entry points: `applyTooWithToast`, `passWithUndo`, `bringBackWithToast`, `UNDO_TOAST_MS`.
+
+Uses: [frontend/src/api/client.ts](../../frontend/src/api/client.ts), [frontend/src/features/applications/api.ts](../../frontend/src/features/applications/api.ts), [frontend/src/features/applications/types.ts](../../frontend/src/features/applications/types.ts).
+
+Used by: [frontend/src/app/App.tsx](../../frontend/src/app/App.tsx).
+
 ### [frontend/src/features/applications/wall/ApplicationDrawer.tsx](../../frontend/src/features/applications/wall/ApplicationDrawer.tsx)
 
-Expanded application preview opened from the company wall. Shows posting details and permitted actions using the wall permission helpers; the parent performs mutations and updates the list.
+Expanded application details opened from the Applications list. Shows posting details, the résumé tailor beside them, permitted actions using the wall permission helpers, and caller-supplied actions ("I applied too", "Not for me"); the parent performs mutations and updates the list.
 
 Entry points: `ApplicationDrawer`.
 
@@ -1940,13 +1998,13 @@ Used by: [frontend/src/features/applications/wall/CompanyWall.tsx](../../fronten
 
 ### [frontend/src/features/applications/wall/CompanyWall.test.tsx](../../frontend/src/features/applications/wall/CompanyWall.test.tsx)
 
-Check the application list, the wide-screen posting preview, filters, drawer interactions, and author/moderator action controls using supplied application data and callbacks. jsdom has no matchMedia, so tests run in the narrow (no preview) layout unless they opt into a wide screen.
+Check the application list, the wide-screen posting preview, filters and the view switch, drawer interactions, author/moderator action controls, and the posting actions using supplied application data and callbacks. jsdom has no matchMedia, so tests run in the narrow (no preview) layout unless they opt into a wide screen.
 
 Uses: [frontend/src/features/applications/types.ts](../../frontend/src/features/applications/types.ts), [frontend/src/features/applications/wall/CompanyWall.tsx](../../frontend/src/features/applications/wall/CompanyWall.tsx).
 
 ### [frontend/src/features/applications/wall/CompanyWall.tsx](../../frontend/src/features/applications/wall/CompanyWall.tsx)
 
-Application-list presentation: composes filters, the list with its posting preview, result states, pagination, and the detail drawer. Receives data and mutation callbacks from its page controller in App.tsx.
+Application-list presentation: composes filters (including the All / Not applied / Passed view switch), the list with its posting preview, result states (including a caught-up state), pagination, and the detail drawer with "I applied too" / "Not for me" / "Bring back". Receives data and mutation callbacks from its page controller in App.tsx.
 
 Entry points: `WallFacets`, `CompanyWall`.
 
@@ -1956,7 +2014,7 @@ Used by: [frontend/src/app/App.tsx](../../frontend/src/app/App.tsx), [frontend/s
 
 ### [frontend/src/features/applications/wall/WallFilterBar.tsx](../../frontend/src/features/applications/wall/WallFilterBar.tsx)
 
-Interactive application-list filters: search, status, member, arrangement, employment, and sort controls. Emits filter changes to its parent rather than querying the API directly.
+Interactive application-list filters: the All / Not applied / Passed view switch with counts, search, status, member, arrangement, employment, and sort controls. Emits filter changes to its parent rather than querying the API directly.
 
 Entry points: `WallFilterBar`.
 
@@ -1970,11 +2028,21 @@ Check salary/date labels, author versus moderator permissions, and filter counts
 
 Uses: [frontend/src/features/applications/types.ts](../../frontend/src/features/applications/types.ts), [frontend/src/features/applications/wall/wallModel.ts](../../frontend/src/features/applications/wall/wallModel.ts).
 
+### [frontend/src/features/applications/wall/PostingActions.tsx](../../frontend/src/features/applications/wall/PostingActions.tsx)
+
+The buttons for a teammate's posting you have no record of: "Not for me" or "Bring back", and "I applied too". Shared by the preview and the details drawer; reports the chosen action to CompanyWall.
+
+Entry points: `PostingActions`, `PostingAction`.
+
+Uses: [frontend/src/features/applications/types.ts](../../frontend/src/features/applications/types.ts), [frontend/src/features/applications/wall/wallModel.ts](../../frontend/src/features/applications/wall/wallModel.ts), [frontend/src/features/dashboard/dashboardStyles.ts](../../frontend/src/features/dashboard/dashboardStyles.ts).
+
+Used by: [frontend/src/features/applications/wall/CompanyWall.tsx](../../frontend/src/features/applications/wall/CompanyWall.tsx).
+
 ### [frontend/src/features/applications/wall/wallModel.ts](../../frontend/src/features/applications/wall/wallModel.ts)
 
-Pure wall display and permission helpers: compact salary formatting, relative dates, filter counts, and newest-tile rules. UI edit/delete checks mirror expected permissions; backend authorization is authoritative.
+Pure wall display and permission helpers: compact salary formatting, relative dates, filter counts, newest-tile rules, and when "I applied too", "Not for me" and "Bring back" fit a teammate's posting. UI edit/delete checks mirror expected permissions; backend authorization is authoritative.
 
-Entry points: `EMPLOYMENT_LABELS`, `SORT_OPTIONS`, `compactSalary`, `sentAgo`, `canEditApplication`, `canDeleteApplication`, `featuresNewest`, `activeFilterCount`.
+Entry points: `EMPLOYMENT_LABELS`, `SORT_OPTIONS`, `compactSalary`, `sentAgo`, `canEditApplication`, `canApplyToo`, `canPass`, `canBringBack`, `postingMarker`, `canDeleteApplication`, `featuresNewest`, `activeFilterCount`.
 
 Uses: [frontend/src/features/applications/types.ts](../../frontend/src/features/applications/types.ts), [frontend/src/features/dashboard/dashboardModel.ts](../../frontend/src/features/dashboard/dashboardModel.ts).
 
@@ -1982,9 +2050,9 @@ Used by: [frontend/src/features/applications/wall/ApplicationDrawer.tsx](../../f
 
 ### [frontend/src/features/applications/wall/wallParts.tsx](../../frontend/src/features/applications/wall/wallParts.tsx)
 
-Small shared wall visuals: company monograms, owner avatars, status badges, and tags. Uses common avatar and dashboard metadata so names and colors stay consistent.
+Small shared wall visuals: company monograms, owner avatars, status badges, "Not applied" / "Passed" pills, and tags. Uses common avatar and dashboard metadata so names and colors stay consistent.
 
-Entry points: `Monogram`, `OwnerAvatar`, `StatusBadge`, `Tag`.
+Entry points: `Monogram`, `OwnerAvatar`, `StatusBadge`, `PostingMarkerPill`, `Tag`.
 
 Uses: [frontend/src/features/applications/types.ts](../../frontend/src/features/applications/types.ts), [frontend/src/features/dashboard/dashboardModel.ts](../../frontend/src/features/dashboard/dashboardModel.ts), [frontend/src/features/members/avatar.ts](../../frontend/src/features/members/avatar.ts).
 
@@ -2480,7 +2548,7 @@ Uses: [frontend/src/api/client.ts](../../frontend/src/api/client.ts), [frontend/
 
 ### [frontend/src/features/resume/ResumeTailorWorkspace.tsx](../../frontend/src/features/resume/ResumeTailorWorkspace.tsx)
 
-Application-specific resume analysis view: readiness checks, generation state, match score, keyword gaps, suggested sections, and copy controls. useResumeTailor owns API state and tailorModel organizes the result.
+Application-specific resume analysis view: readiness checks, generation state, match score, keyword gaps, suggested sections, and copy controls. On a teammate's record with no description, offers to fetch it from the posting or paste it, for the member's analysis only. useResumeTailor owns API state and tailorModel organizes the result.
 
 Entry points: `ResumeTailorWorkspace`.
 
@@ -2506,7 +2574,7 @@ Used by: [frontend/src/features/resume/ResumeTailorWorkspace.tsx](../../frontend
 
 ### [frontend/src/features/resume/useResumeTailor.ts](../../frontend/src/features/resume/useResumeTailor.ts)
 
-Loads saved application-specific analysis and resume availability, then exposes generation state/actions to ResumeTailorWorkspace. A missing analysis (404) is an empty state, while an unknown resume check leaves final validation to the server.
+Loads saved application-specific analysis and resume availability, then exposes generation state/actions to ResumeTailorWorkspace, including a fetched or pasted job description sent with the request when the record has none. A missing analysis (404) is an empty state, while an unknown resume check leaves final validation to the server.
 
 Entry points: `useResumeTailor`, `ResumeTailor`.
 
@@ -2576,7 +2644,7 @@ Used by: [frontend/src/features/applications/wall/ApplicationSplitView.tsx](../.
 
 ### [frontend/src/features/applications/wall/ApplicationPreview.tsx](../../frontend/src/features/applications/wall/ApplicationPreview.tsx)
 
-Show the selected posting's saved description, notes, facts, and links in the split layout. The parent supplies canEdit and the shared drawer opener; cursor tilt is disabled for reduced-motion preferences. This presentation component does not fetch, save, or authorize records.
+Show the selected posting's saved description, notes, facts (including who found it and how many teammates applied), and links in the split layout. The parent supplies canEdit, extra actions, and the shared drawer opener; cursor tilt is disabled for reduced-motion preferences. This presentation component does not fetch, save, or authorize records.
 
 Uses: [frontend/src/features/applications/types.ts](../../frontend/src/features/applications/types.ts), [frontend/src/features/applications/wall/wallModel.ts](../../frontend/src/features/applications/wall/wallModel.ts), [frontend/src/features/applications/wall/wallParts.tsx](../../frontend/src/features/applications/wall/wallParts.tsx), [frontend/src/features/dashboard/dashboardModel.ts](../../frontend/src/features/dashboard/dashboardModel.ts), [frontend/src/features/dashboard/dashboardStyles.ts](../../frontend/src/features/dashboard/dashboardStyles.ts).
 
@@ -2584,7 +2652,7 @@ Used by: [frontend/src/features/applications/wall/ApplicationSplitView.tsx](../.
 
 ### [frontend/src/features/applications/wall/ApplicationRow.tsx](../../frontend/src/features/applications/wall/ApplicationRow.tsx)
 
-Render one row with author-supplied data, status, salary, relative date, and selection styling. previews determines whether a click selects a preview or opens the drawer; the forwarded list-item ref lets AnimatePresence measure exiting rows.
+Render one row with author-supplied data, status, salary, relative date, selection styling, a "Not applied" or "Passed" pill, and how many teammates applied when known. previews determines whether a click selects a preview or opens the drawer; the forwarded list-item ref lets AnimatePresence measure exiting rows.
 
 Uses: [frontend/src/features/applications/types.ts](../../frontend/src/features/applications/types.ts), [frontend/src/features/applications/wall/wallModel.ts](../../frontend/src/features/applications/wall/wallModel.ts), [frontend/src/features/applications/wall/wallParts.tsx](../../frontend/src/features/applications/wall/wallParts.tsx), [frontend/src/features/dashboard/dashboardModel.ts](../../frontend/src/features/dashboard/dashboardModel.ts), [frontend/src/features/dashboard/dashboardStyles.ts](../../frontend/src/features/dashboard/dashboardStyles.ts).
 
@@ -2592,7 +2660,7 @@ Used by: [frontend/src/features/applications/wall/ApplicationSplitView.tsx](../.
 
 ### [frontend/src/features/applications/wall/ApplicationSplitView.tsx](../../frontend/src/features/applications/wall/ApplicationSplitView.tsx)
 
-Compose ApplicationRow and ApplicationPreview using the same server page and shared opener. useMediaQuery follows the CSS lg breakpoint; keyboard arrows move focus, and filtering/paging falls back to the first visible row when selection is absent. CompanyWall determines whether this new layout is active.
+Compose ApplicationRow and ApplicationPreview using the same server page and shared opener, with caller-supplied row pills and preview actions. useMediaQuery follows the CSS lg breakpoint; keyboard arrows move focus, and filtering/paging falls back to the first visible row when selection is absent. CompanyWall determines whether this new layout is active.
 
 Uses: [frontend/src/features/applications/types.ts](../../frontend/src/features/applications/types.ts), [frontend/src/features/applications/wall/ApplicationPreview.tsx](../../frontend/src/features/applications/wall/ApplicationPreview.tsx), [frontend/src/features/applications/wall/ApplicationRow.tsx](../../frontend/src/features/applications/wall/ApplicationRow.tsx), [frontend/src/features/applications/wall/useMediaQuery.ts](../../frontend/src/features/applications/wall/useMediaQuery.ts).
 

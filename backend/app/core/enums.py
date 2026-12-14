@@ -52,3 +52,15 @@ class SalaryPeriod(StrEnum):
     HOURLY = "hourly"
     MONTHLY = "monthly"
     YEARLY = "yearly"
+
+
+class ApplicationView(StrEnum):
+    """Choose which applications list a member sees.
+
+    ``all`` is every active workspace record. ``not_applied`` is teammates' open
+    postings the member has no record of and hasn't passed on, one row per posting. ``passed`` is the postings they marked "Not for me", one row each.
+    """
+
+    ALL = "all"
+    NOT_APPLIED = "not_applied"
+    PASSED = "passed"

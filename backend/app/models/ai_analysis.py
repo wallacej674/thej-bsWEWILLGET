@@ -1,13 +1,14 @@
 """Map personal AI analysis results to application_ai_analyses, unique per application,
 requesting user, and prompt version. JSONB stores validated output together with
-provider/model provenance."""
+provider/model provenance, and the job description the requester supplied when the
+application had none."""
 
 from __future__ import annotations
 
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import DateTime, ForeignKey, String, UniqueConstraint, func
+from sqlalchemy import DateTime, ForeignKey, String, Text, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -47,6 +48,9 @@ class ApplicationAiAnalysis(Base):
     # Validate provider output against ResumeTailorResult before saving this JSONB
     # payload.
     result: Mapped[dict[str, object]] = mapped_column(JSONB, nullable=False)
+    # Set only when the application had no saved description and the requester
+    # fetched or pasted one for their own analysis; the application is unchanged.
+    job_description: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )

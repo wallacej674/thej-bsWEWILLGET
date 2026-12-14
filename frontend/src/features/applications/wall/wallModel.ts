@@ -82,6 +82,32 @@ export function canEditApplication(application: JobApplication, userId: string):
   return application.owner.id === userId;
 }
 
+/**
+ * "I applied too" fits a teammate's posting you have no record of. A closed posting is
+ * gone, and an unknown flag (null) means the server didn't say, so neither qualifies.
+ */
+export function canApplyToo(application: JobApplication, userId: string): boolean {
+  return application.owner.id !== userId && application.viewer_applied === false && application.status !== "closed";
+}
+
+/** "Not for me" fits a posting you could apply to and haven't passed on yet. */
+export function canPass(application: JobApplication, userId: string): boolean {
+  return canApplyToo(application, userId) && application.viewer_passed === false;
+}
+
+/** "Bring back" undoes an earlier "Not for me". */
+export function canBringBack(application: JobApplication, userId: string): boolean {
+  return canApplyToo(application, userId) && application.viewer_passed === true;
+}
+
+/** How a row marks a teammate's posting you have no record of, if at all. */
+export type PostingMarker = "not_applied" | "passed" | null;
+
+export function postingMarker(application: JobApplication, userId: string): PostingMarker {
+  if (!canApplyToo(application, userId)) return null;
+  return application.viewer_passed === true ? "passed" : "not_applied";
+}
+
 /** The author, or a workspace owner/admin moderating, can delete it. */
 export function canDeleteApplication(
   application: JobApplication,

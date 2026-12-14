@@ -114,6 +114,12 @@ import { InvitationInbox } from "../features/invitations/InvitationInbox";
 import { avatarColor, initials } from "../features/members/avatar";
 import { ResumeTailorWorkspace } from "../features/resume/ResumeTailorWorkspace";
 import {
+  applyTooWithToast,
+  bringBackWithToast,
+  passWithUndo,
+} from "../features/applications/postingActions";
+import { canApplyToo } from "../features/applications/wall/wallModel";
+import {
   configuredDevelopmentIdentities,
   createIdentityStore,
   type DevelopmentIdentity,
@@ -177,6 +183,7 @@ const salaryPeriodLabels: Record<SalaryPeriod, string> = {
 };
 
 const defaultFilters: ApplicationFilters = {
+  view: "all",
   search: "",
   ownerId: "",
   status: "",
@@ -478,11 +485,11 @@ function AppShell({ context }: { context: AppContext }) {
             <span className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-md bg-black">
               <img src={logoUrl} alt="" className="h-full w-full object-contain p-0.5" />
             </span>
-            <span className="hidden text-base font-semibold tracking-tight text-foreground sm:block">
+            <span className="hidden text-base font-semibold tracking-tight text-foreground sm:block md:hidden lg:block">
               ApplyHuddle
             </span>
           </Link>
-          <span className="hidden text-xs text-muted-foreground sm:block">/</span>
+          <span className="hidden text-xs text-muted-foreground sm:block md:hidden lg:block">/</span>
           <div className="hidden w-40 shrink-0 sm:block">
             <DarkSelect
               ariaLabel="Active workspace"
@@ -511,14 +518,18 @@ function AppShell({ context }: { context: AppContext }) {
               )}
             />
           </div>
-          <div className="hidden h-full items-center gap-1 self-stretch md:flex">
+          {/* The bar is capped at 1280px. Five labelled tabs only fit from xl, so
+              narrower desktops show icons with accessible names, and md-lg drops the
+              wordmark text. */}
+          <div className="hidden h-full items-center gap-0.5 self-stretch md:flex">
             {nav.map(({ to, label, icon: Icon, end }) => (
               <NavLink
                 key={to}
                 to={to}
                 end={end}
+                title={label}
                 className={({ isActive }) =>
-                  `nav-tab relative flex h-full items-center gap-2 border-b-2 px-3 text-sm font-medium transition ${
+                  `nav-tab relative flex h-full items-center gap-2 whitespace-nowrap border-b-2 px-2.5 text-sm font-medium transition ${
                     isActive
                       ? "border-primary text-primary"
                       : "border-transparent text-muted-foreground hover:text-foreground"
@@ -527,11 +538,11 @@ function AppShell({ context }: { context: AppContext }) {
               >
                 {({ isActive }) => (
                   <>
-                    <Icon size={16} />
+                    <Icon size={16} aria-hidden="true" />
                     {isActive ? (
-                      label
+                      <span className="sr-only xl:not-sr-only">{label}</span>
                     ) : (
-                      <span className="nav-hover-underline">{label}</span>
+                      <span className="nav-hover-underline sr-only xl:not-sr-only">{label}</span>
                     )}
                   </>
                 )}
@@ -540,9 +551,12 @@ function AppShell({ context }: { context: AppContext }) {
           </div>
           <Link
             to="/applications/new"
-            className="ml-auto hidden shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-primary bg-primary px-3.5 py-2 text-sm font-medium text-primary-foreground transition hover:border-primary/90 hover:bg-primary/90 md:flex"
+            aria-label="Add application"
+            title="Add application"
+            className="ml-auto hidden shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-primary bg-primary px-2.5 py-2 text-sm font-medium text-primary-foreground transition hover:border-primary/90 hover:bg-primary/90 md:flex xl:px-3.5"
           >
-            <Plus size={13} /> Add application
+            <Plus size={13} aria-hidden="true" />
+            <span className="hidden xl:inline">Add</span>
           </Link>
           <div className="ml-auto flex items-center gap-2 md:ml-0">
             <ThemeToggle />
@@ -639,6 +653,11 @@ function AppShell({ context }: { context: AppContext }) {
           <Route
             path="/applications/:applicationId/edit"
             element={<ApplicationFormPage context={context} mode="edit" />}
+          />
+          {/* "To apply" became the Applications page's Not applied view. */}
+          <Route
+            path="/to-apply"
+            element={<Navigate to="/applications?view=not_applied" replace />}
           />
           {/* The bin moved into Profile; keep old links working. */}
           <Route path="/deleted" element={<Navigate to="/profile?bin=open" replace />} />
@@ -996,7 +1015,9 @@ export function TeamAccountabilityCard({ context }: { context: AppContext }) {
 function filtersFromSearchParams(params: URLSearchParams): ApplicationFilters {
   const page = Number(params.get("page") ?? "1");
   const pageSize = Number(params.get("page_size") ?? "10");
+  const view = params.get("view");
   return {
+    view: view === "not_applied" || view === "passed" ? view : "all",
     search: params.get("search") ?? "",
     ownerId: params.get("owner_id") ?? "",
     status: (params.get("status") as ApplicationStatus | null) ?? "",
@@ -1019,6 +1040,7 @@ function filtersFromSearchParams(params: URLSearchParams): ApplicationFilters {
  */
 function searchParamsFromFilters(filters: ApplicationFilters): URLSearchParams {
   const params = new URLSearchParams();
+  if (filters.view !== "all") params.set("view", filters.view);
   if (filters.search) params.set("search", filters.search);
   if (filters.ownerId) params.set("owner_id", filters.ownerId);
   if (filters.status) params.set("status", filters.status);
@@ -1038,6 +1060,7 @@ function searchParamsFromFilters(filters: ApplicationFilters): URLSearchParams {
 // member's Recently deleted bin (on their Profile).
 /** Keep list filters in the URL and connect loaded records to the company wall. */
 function ApplicationsPage({ context }: { context: AppContext }) {
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const filters = useMemo(
     () => filtersFromSearchParams(searchParams),
@@ -1122,8 +1145,28 @@ function ApplicationsPage({ context }: { context: AppContext }) {
       userId={context.session.user.id}
       canModerate={["owner", "admin"].includes(context.session.workspace.role)}
       onFiltersChange={update}
-      onClearFilters={() => setSearchParams(searchParamsFromFilters(defaultFilters))}
+      // Clearing keeps the view: it's where you are, not a filter you set.
+      onClearFilters={() =>
+        setSearchParams(
+          searchParamsFromFilters({ ...defaultFilters, view: filters.view }),
+        )
+      }
       onDelete={remove}
+      viewCounts={result?.view_counts ?? null}
+      onPostingAction={async (application, action) => {
+        if (action === "pass") {
+          return passWithUndo(context.client, workspaceId, application, () => void load());
+        }
+        const done =
+          action === "apply"
+            ? (await applyTooWithToast(context.client, workspaceId, application, navigate)) !==
+              "failed"
+            : await bringBackWithToast(context.client, workspaceId, application);
+        // Reload either way after "I applied too": the new record joins the list, or
+        // the flag was stale.
+        if (done) void load();
+        return done;
+      }}
       renderSidePanel={(application, canEdit) => (
         <ResumeTailorWorkspace
           // Fresh state per application.
@@ -1211,6 +1254,7 @@ function ApplicationDetailPage({ context }: { context: AppContext }) {
   const [application, setApplication] = useState<JobApplication | null>(null);
   const [error, setError] = useState<unknown>();
   const [loading, setLoading] = useState(true);
+  const [applying, setApplying] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -1245,6 +1289,23 @@ function ApplicationDetailPage({ context }: { context: AppContext }) {
   const canModerate = ["owner", "admin"].includes(
     context.session.workspace.role,
   );
+  const offersApplyToo = canApplyToo(application, context.session.user.id);
+  const applyToo = async () => {
+    if (applying) return;
+    setApplying(true);
+    try {
+      const outcome = await applyTooWithToast(
+        context.client,
+        context.session.workspace.id,
+        application,
+        navigate,
+      );
+      // Either way you now have a record of this posting.
+      if (outcome !== "failed") setApplication({ ...application, viewer_applied: true });
+    } finally {
+      setApplying(false);
+    }
+  };
   const remove = async () => {
     if (!window.confirm("Move this application to Recently deleted? You can restore it from your Profile.")) return;
     try {
@@ -1278,19 +1339,26 @@ function ApplicationDetailPage({ context }: { context: AppContext }) {
           </div>
           <p className="mt-1 text-muted-foreground">{application.job_title}</p>
         </div>
-        {(owned || canModerate) && (
+        {(owned || canModerate || offersApplyToo) && (
           <div className="flex gap-2">
+            {offersApplyToo && (
+              <PrimaryButton disabled={applying} onClick={() => void applyToo()}>
+                {applying ? "Saving…" : "I applied too"}
+              </PrimaryButton>
+            )}
             {owned && (
               <Link to={`/applications/${application.id}/edit`}>
                 <PrimaryButton>Edit application</PrimaryButton>
               </Link>
             )}
-            <button
-              className="rounded-lg border border-destructive/30 px-4 py-2 text-sm font-medium text-destructive hover:bg-destructive/10"
-              onClick={() => void remove()}
-            >
-              Delete
-            </button>
+            {(owned || canModerate) && (
+              <button
+                className="rounded-lg border border-destructive/30 px-4 py-2 text-sm font-medium text-destructive hover:bg-destructive/10"
+                onClick={() => void remove()}
+              >
+                Delete
+              </button>
+            )}
           </div>
         )}
       </div>

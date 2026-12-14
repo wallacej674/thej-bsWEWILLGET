@@ -20,6 +20,7 @@ from app.models.invitation import WorkspaceInvitation
 from app.models.membership import WorkspaceMembership
 from app.models.password_reset import PasswordResetToken
 from app.models.pending_registration import PendingRegistration
+from app.models.posting_pass import PostingPass
 from app.models.resume import UserResume
 from app.models.user import User
 from app.models.workspace import Workspace
@@ -55,6 +56,11 @@ def export_account(session: Session, user: User) -> AccountExport:
         .where(ApplicationAiAnalysis.user_id == user.id)
         .order_by(ApplicationAiAnalysis.created_at, ApplicationAiAnalysis.id)
     )
+    passes = session.scalars(
+        select(PostingPass)
+        .where(PostingPass.user_id == user.id)
+        .order_by(PostingPass.created_at, PostingPass.id)
+    )
     return AccountExport(
         id=user.id,
         email=user.email,
@@ -78,6 +84,7 @@ def export_account(session: Session, user: User) -> AccountExport:
                 "job_description": row.job_description,
                 "posting_highlights": row.posting_highlights,
                 "notes": row.notes,
+                "found_by_user_id": row.found_by_user_id,
                 "created_at": row.created_at,
                 "updated_at": row.updated_at,
                 "deleted_at": row.deleted_at,
@@ -101,10 +108,19 @@ def export_account(session: Session, user: User) -> AccountExport:
                 "workspace_id": row.workspace_id,
                 "application_id": row.application_id,
                 "result": row.result,
+                "job_description": row.job_description,
                 "created_at": row.created_at,
                 "updated_at": row.updated_at,
             }
             for row in analyses
+        ],
+        passed_postings=[
+            {
+                "workspace_id": row.workspace_id,
+                "job_posting_url": row.normalized_job_posting_url,
+                "created_at": row.created_at,
+            }
+            for row in passes
         ],
     )
 
@@ -168,6 +184,7 @@ def delete_account(session: Session, user_id: UUID, password: str) -> None:
     session.execute(
         delete(ApplicationAiAnalysis).where(ApplicationAiAnalysis.user_id == user_id)
     )
+    session.execute(delete(PostingPass).where(PostingPass.user_id == user_id))
     session.execute(
         delete(AiQuotaBucket).where(
             AiQuotaBucket.scope == "user", AiQuotaBucket.subject == str(user_id)

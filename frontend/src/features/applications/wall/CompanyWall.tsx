@@ -1,12 +1,14 @@
 /**
- * Application-list presentation: composes filters, the list with its posting preview,
- * result states, pagination, and the detail drawer. Receives data and mutation callbacks
- * from its page controller in App.tsx.
+ * Application-list presentation: composes filters (including the All / Not applied /
+ * Passed view switch), the list with its posting preview, result states, pagination, and
+ * the detail drawer. Teammates' postings you haven't recorded are marked and offer "I
+ * applied too" and "Not for me" in the preview and drawer. Receives data and mutation
+ * callbacks from its page controller in App.tsx.
  */
 
 import { type ReactNode, useCallback, useRef, useState } from "react";
 import { Link } from "react-router";
-import { ChevronLeft, ChevronRight, Plus, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, PartyPopper, Plus, Search } from "lucide-react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 
 import { DarkSelect } from "../../../app/components/DarkSelect";
@@ -15,18 +17,23 @@ import { CountUp } from "../../dashboard/motion";
 import type {
   ApplicationFilters,
   ApplicationStatus,
+  ApplicationView,
+  ApplicationViewCounts,
   JobApplication,
   OwnerSummary,
   Pagination,
 } from "../types";
 import { ApplicationDrawer } from "./ApplicationDrawer";
 import { ApplicationSplitView, SPLIT_LAYOUT } from "./ApplicationSplitView";
-import { WallFilterBar } from "./WallFilterBar";
+import { type PostingAction, PostingActions } from "./PostingActions";
+import { ViewSwitch, WallFilterBar } from "./WallFilterBar";
 import {
   activeFilterCount,
+  canApplyToo,
   canDeleteApplication,
   canEditApplication,
   featuresNewest,
+  postingMarker,
 } from "./wallModel";
 
 export interface WallFacets {
@@ -76,6 +83,43 @@ function WallSkeleton() {
       </div>
       <div className="hidden h-[34rem] animate-pulse rounded-2xl border border-border bg-card lg:block" />
     </div>
+  );
+}
+
+/** Header line under "Applications" for each view. */
+const VIEW_INTRO: Record<ApplicationView, string> = {
+  all: "Every company your workspace is talking to, at a glance.",
+  not_applied:
+    "Postings your team applied to that you haven't yet. Apply on the company's site, then mark it here.",
+  passed: "Postings you said weren't for you. Bring one back anytime.",
+};
+
+/**
+ * An empty "Not applied" or "Passed" view with no other filters: nothing to do, which is
+ * good news, not a failed search.
+ */
+function EmptyView({ view, onShowAll }: { view: Exclude<ApplicationView, "all">; onShowAll(): void }) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      className={`${PANEL} flex flex-col items-center px-6 py-16 text-center`}
+    >
+      <PartyPopper size={22} aria-hidden="true" className="text-primary/70" />
+      <p className="mt-3 text-sm font-medium text-foreground">
+        {view === "not_applied" ? "You're caught up" : "Nothing passed"}
+      </p>
+      <p className="mt-1 text-xs text-muted-foreground">
+        {view === "not_applied"
+          ? "You've applied to or passed on everything your team found."
+          : "Postings you mark “Not for me” land here."}
+      </p>
+      <div className="mt-5">
+        <button type="button" onClick={onShowAll} className={PRIMARY_BUTTON}>
+          Show all applications
+        </button>
+      </div>
+    </motion.div>
   );
 }
 
@@ -222,6 +266,8 @@ export function CompanyWall({
   onFiltersChange,
   onClearFilters,
   onDelete,
+  onPostingAction,
+  viewCounts = null,
   renderSidePanel,
 }: {
   /** null until the first page has loaded. */
@@ -238,6 +284,13 @@ export function CompanyWall({
   onClearFilters(): void;
   /** Asks to move an application to Recently deleted; resolves true when it was. */
   onDelete(application: JobApplication): Promise<boolean>;
+  /**
+   * Runs "I applied too", "Not for me" or "Bring back" on a teammate's posting; resolves
+   * true when it took effect. Without it, those actions aren't offered.
+   */
+  onPostingAction?(application: JobApplication, action: PostingAction): Promise<boolean>;
+  /** Counts for the view switch; null until the list has loaded. */
+  viewCounts?: ApplicationViewCounts | null;
   /** Workspace shown beside an application's details (the résumé tailor). */
   renderSidePanel?(application: JobApplication, canEdit: boolean): ReactNode;
 }) {
@@ -256,7 +309,42 @@ export function CompanyWall({
     (changes: Partial<ApplicationFilters>) => onFiltersChange(changes),
     [onFiltersChange],
   );
-  const featured = featuresNewest(filters);
+  // "New" marks the newest application in the whole list, not in a narrower view.
+  const featured = filters.view === "all" && featuresNewest(filters);
+  const [busy, setBusy] = useState<{ id: string; action: PostingAction } | null>(null);
+  const runAction = useCallback(
+    async (application: JobApplication, action: PostingAction) => {
+      if (!onPostingAction || busy) return;
+      setBusy({ id: application.id, action });
+      try {
+        if (await onPostingAction(application, action)) {
+          // The list reloads from the server; keep an open drawer in step meanwhile.
+          const flags: Partial<JobApplication> =
+            action === "apply"
+              ? { viewer_applied: true }
+              : { viewer_passed: action === "pass" };
+          setSelected((current) => (current?.id === application.id ? { ...current, ...flags } : current));
+        }
+      } finally {
+        setBusy(null);
+      }
+    },
+    [onPostingAction, busy],
+  );
+  // Undefined (not an empty element) where nothing applies, so the drawer keeps
+  // "Open full record" as its primary button.
+  const actionsFor = (application: JobApplication, prominent: boolean) =>
+    onPostingAction && canApplyToo(application, userId) ? (
+      <PostingActions
+        application={application}
+        userId={userId}
+        busy={busy?.id === application.id ? busy.action : null}
+        locked={busy !== null}
+        prominent={prominent}
+        onAction={(action) => void runAction(application, action)}
+      />
+    ) : undefined;
+  const filtered = activeFilterCount(filters) > 0;
 
   return (
     <MotionConfig reducedMotion="user">
@@ -276,9 +364,14 @@ export function CompanyWall({
                 </span>
               ) : null}
             </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Every company your workspace is talking to, at a glance.
-            </p>
+            <p className="mt-1 text-sm text-muted-foreground">{VIEW_INTRO[filters.view]}</p>
+            <div className="mt-4">
+              <ViewSwitch
+                value={filters.view}
+                counts={viewCounts}
+                onChange={(view) => applyFilters({ view })}
+              />
+            </div>
           </div>
           <Link to="/applications/new" className={PRIMARY_BUTTON}>
             <Plus size={15} aria-hidden="true" /> Add application
@@ -300,12 +393,19 @@ export function CompanyWall({
         ) : applications === null ? (
           <WallSkeleton />
         ) : applications.length === 0 ? (
-          <EmptyWall filtered={activeFilterCount(filters) > 0} onClear={onClearFilters} />
+          filters.view !== "all" && !filtered ? (
+            <EmptyView view={filters.view} onShowAll={() => applyFilters({ view: "all" })} />
+          ) : (
+            <EmptyWall filtered={filtered} onClear={onClearFilters} />
+          )
         ) : (
           <ApplicationSplitView
             applications={applications}
             newestFirst={featured}
             canEdit={(application) => canEditApplication(application, userId)}
+            // In the Not applied and Passed views every row would carry the same pill.
+            marker={(application) => (filters.view === "all" ? postingMarker(application, userId) : null)}
+            renderActions={(application) => actionsFor(application, false)}
             onOpen={open}
           />
         )}
@@ -331,6 +431,7 @@ export function CompanyWall({
             ? renderSidePanel(selected, canEditApplication(selected, userId))
             : undefined
         }
+        actions={selected ? actionsFor(selected, true) : undefined}
       />
     </MotionConfig>
   );

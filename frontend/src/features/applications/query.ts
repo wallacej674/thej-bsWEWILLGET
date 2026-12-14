@@ -1,6 +1,7 @@
 /**
  * Translates application-list filters from UI camelCase into backend query parameter
- * names. Empty optional filters are omitted; sorting and pagination are sent explicitly.
+ * names. Empty optional filters (and the default "all" view) are omitted; sorting and
+ * pagination are sent explicitly.
  */
 
 import type { ApplicationFilters } from "./types";
@@ -11,6 +12,7 @@ import type { ApplicationFilters } from "./types";
  */
 export function buildApplicationQuery(filters: ApplicationFilters) {
   return {
+    ...(filters.view !== "all" ? { view: filters.view } : {}),
     ...(filters.search ? { search: filters.search } : {}),
     ...(filters.ownerId ? { owner_id: filters.ownerId } : {}),
     ...(filters.status ? { status: filters.status } : {}),

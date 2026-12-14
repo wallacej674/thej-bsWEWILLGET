@@ -1,9 +1,12 @@
 """Apply application ownership, duplicate URL, validation, moderation,
-deletion/restoration, and accountability rules. The repository handles SQL; this
-service controls mutations, commits, and response construction."""
+deletion/restoration, accountability, and "not applied" rules (teammates' postings a
+member hasn't recorded or passed on). The repository handles SQL; this service controls
+mutations, commits, and response construction. Responses say whether the requester has
+their own record of each posting, and whether they passed on it, so the Applications
+list can offer "I applied too" and "Not for me" on teammates' postings."""
 
 from datetime import date, timedelta
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from pydantic import ValidationError
 from sqlalchemy.exc import IntegrityError
@@ -11,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.core.enums import (
     ApplicationStatus,
+    ApplicationView,
     EmploymentType,
     MembershipRole,
     WorkArrangement,
@@ -18,9 +22,11 @@ from app.core.enums import (
 from app.core.errors import AppError
 from app.core.time import application_today, utc_now
 from app.core.url_normalization import normalize_job_posting_url
+from app.models.ai_analysis import ApplicationAiAnalysis
 from app.models.application import JobApplication
 from app.models.membership import WorkspaceMembership
 from app.models.user import User
+from app.repositories.ai_analysis_repository import AiAnalysisRepository
 from app.repositories.application_repository import (
     TEAM_ACCOUNTABILITY_SORTS,
     ApplicationRepository,
@@ -34,6 +40,7 @@ from app.schemas.application import (
     ApplicationsOverTimePoint,
     ApplicationSummaryResponse,
     ApplicationUpdate,
+    ApplicationViewCounts,
     DeletedApplicationListResponse,
     DeletedApplicationResponse,
     MyWeekPoint,
@@ -46,6 +53,7 @@ from app.schemas.application import (
     TeamAccountabilityResponse,
     TeamAccountabilityRow,
 )
+from app.services.ai_analysis_service import PROMPT_VERSION
 
 # Bounds for the dashboard summary so the payload stays small regardless of how
 # many members or applications a workspace holds.
@@ -56,6 +64,16 @@ RECENT_ACTIVITY_LIMIT = 5
 # The personal snapshot reports exact streaks from full application history,
 # while the response sparkline remains bounded to the most recent weeks.
 MY_WEEK_RECENT_WEEKS = 8
+
+
+def _pagination(page: int, page_size: int, total: int) -> Pagination:
+    """Describe one page of a server-paginated result."""
+    return Pagination(
+        page=page,
+        page_size=page_size,
+        total_items=total,
+        total_pages=(total + page_size - 1) // page_size if total else 0,
+    )
 
 
 def _week_start_of(day: date) -> date:
@@ -105,11 +123,16 @@ class ApplicationService:
     workflows.
     """
 
-    def __init__(self, repository: ApplicationRepository | None = None) -> None:
+    def __init__(
+        self,
+        repository: ApplicationRepository | None = None,
+        analysis_repository: AiAnalysisRepository | None = None,
+    ) -> None:
         """Allow query behavior to be supplied independently while keeping business rules
         centralized.
         """
         self._repository = repository or ApplicationRepository()
+        self._analyses = analysis_repository or AiAnalysisRepository()
 
     def create(
         self,
@@ -155,18 +178,136 @@ class ApplicationService:
             ),
             notes=payload.notes,
         )
-        self._repository.add(session, application)
-        try:
-            session.commit()
-        except IntegrityError as error:
-            session.rollback()
+        self._save_new(session, application)
+        return ApplicationResponse.from_application(
+            application, owner, viewer_applied=True
+        )
+
+    def apply_too(
+        self,
+        session: Session,
+        workspace_id: UUID,
+        source_id: UUID,
+        current_user: User,
+    ) -> ApplicationResponse:
+        """Record the requester's own application for a teammate's visible posting.
+
+        Copies the posting's details (not the teammate's notes, date, or status) and
+        credits whoever originally found it. The teammate's record is not changed.
+        The requester's résumé analysis of the teammate's record carries over to the
+        new record, along with any job description they supplied for it because the
+        teammate's record had none.
+        """
+        source = self._require_application(session, workspace_id, source_id)
+        if source.deleted_at is not None:
+            raise AppError(404, "application_not_found", "Application was not found.")
+        if source.owner_id == current_user.id:
             raise AppError(
-                409,
-                "duplicate_application",
-                "You have already recorded an application for this posting.",
-            ) from error
-        session.refresh(application)
-        return ApplicationResponse.from_application(application, owner)
+                400,
+                "own_application",
+                "You have already recorded this posting yourself.",
+            )
+        self.ensure_posting_available(
+            session, workspace_id, current_user, source.normalized_job_posting_url
+        )
+        # Credit the original finder when the source was itself copied, but never the
+        # requester (their own original may have been erased since).
+        finder_id = source.found_by_user_id or source.owner_id
+        if finder_id == current_user.id:
+            finder_id = source.owner_id
+        analysis = self._analyses.get_resume_tailor_analysis(
+            session, source.id, current_user.id, PROMPT_VERSION
+        )
+        job_description = source.job_description
+        if not (job_description and job_description.strip()) and analysis is not None:
+            job_description = analysis.job_description
+        application = JobApplication(
+            # Set now so the copied analysis can reference it in the same commit.
+            id=uuid4(),
+            workspace_id=workspace_id,
+            owner_id=current_user.id,
+            found_by_user_id=finder_id,
+            company_name=source.company_name,
+            job_title=source.job_title,
+            job_posting_url=source.job_posting_url,
+            normalized_job_posting_url=source.normalized_job_posting_url,
+            location=source.location,
+            work_arrangement=source.work_arrangement,
+            employment_type=source.employment_type,
+            application_date=application_today(),
+            status=ApplicationStatus.APPLIED,
+            salary_min=source.salary_min,
+            salary_max=source.salary_max,
+            salary_currency=source.salary_currency,
+            salary_period=source.salary_period,
+            job_description=job_description,
+            posting_highlights=source.posting_highlights,
+            notes=None,
+        )
+        carried = (
+            [
+                ApplicationAiAnalysis(
+                    workspace_id=workspace_id,
+                    application_id=application.id,
+                    user_id=current_user.id,
+                    prompt_version=analysis.prompt_version,
+                    provider_name=analysis.provider_name,
+                    model_name=analysis.model_name,
+                    result=analysis.result,
+                )
+            ]
+            if analysis is not None
+            else []
+        )
+        self._save_new(session, application, *carried)
+        return ApplicationResponse.from_application(
+            application,
+            current_user,
+            session.get(User, finder_id),
+            viewer_applied=True,
+        )
+
+    def pass_posting(
+        self,
+        session: Session,
+        workspace_id: UUID,
+        application_id: UUID,
+        current_user: User,
+    ) -> None:
+        """Drop a teammate's visible posting from the requester's "not applied" view;
+        repeatable."""
+        application = self._require_application(session, workspace_id, application_id)
+        if application.deleted_at is not None:
+            raise AppError(404, "application_not_found", "Application was not found.")
+        if application.owner_id == current_user.id:
+            raise AppError(
+                400, "own_application", "You can't pass on a posting you recorded."
+            )
+        self._repository.add_pass(
+            session,
+            workspace_id,
+            current_user.id,
+            application.normalized_job_posting_url,
+        )
+        session.commit()
+
+    def unpass_posting(
+        self,
+        session: Session,
+        workspace_id: UUID,
+        application_id: UUID,
+        current_user: User,
+    ) -> None:
+        """Return a passed posting to the requester's "not applied" view; a missing
+        pass is fine."""
+        application = self._require_application(session, workspace_id, application_id)
+        self._repository.remove_pass(
+            session,
+            workspace_id,
+            current_user.id,
+            application.normalized_job_posting_url,
+        )
+        session.commit()
 
     def ensure_posting_available(
         self,
@@ -199,7 +340,9 @@ class ApplicationService:
         self,
         session: Session,
         workspace_id: UUID,
+        current_user: User,
         *,
+        view: ApplicationView = ApplicationView.ALL,
         search: str | None,
         owner_id: UUID | None,
         status: ApplicationStatus | None,
@@ -210,10 +353,13 @@ class ApplicationService:
         page: int,
         page_size: int,
     ) -> ApplicationListResponse:
-        """Return one server-filtered page with public owner profiles and total counts."""
+        """Return one server-filtered page with public owner profiles, total counts,
+        and the requester's "not applied" and "passed" counts."""
         rows, total = self._repository.list_active(
             session,
             workspace_id,
+            viewer_id=current_user.id,
+            view=view,
             search=search,
             owner_id=owner_id,
             status=status,
@@ -226,14 +372,31 @@ class ApplicationService:
         )
         return ApplicationListResponse(
             items=[
-                ApplicationResponse.from_application(application, owner)
-                for application, owner in rows
+                ApplicationResponse.from_application(
+                    application,
+                    owner,
+                    found_by,
+                    viewer_applied=viewer_applied,
+                    viewer_passed=viewer_passed,
+                    applicant_count=applicant_count,
+                )
+                for (
+                    application,
+                    owner,
+                    found_by,
+                    viewer_applied,
+                    viewer_passed,
+                    applicant_count,
+                ) in rows
             ],
-            pagination=Pagination(
-                page=page,
-                page_size=page_size,
-                total_items=total,
-                total_pages=(total + page_size - 1) // page_size if total else 0,
+            pagination=_pagination(page, page_size, total),
+            view_counts=ApplicationViewCounts(
+                not_applied=self._repository.to_apply_count(
+                    session, workspace_id, current_user.id
+                ),
+                passed=self._repository.passed_count(
+                    session, workspace_id, current_user.id
+                ),
             ),
         )
 
@@ -426,6 +589,10 @@ class ApplicationService:
         total_applied_all_time = self._repository.owner_total_applications(
             session, user_id
         )
+        to_apply_count = self._repository.to_apply_count(session, workspace_id, user_id)
+        found_applied_count = self._repository.found_applied_count(
+            session, workspace_id, user_id
+        )
 
         return MyWeekResponse(
             weekly_goal=weekly_goal,
@@ -439,6 +606,8 @@ class ApplicationService:
             total_active=total_active,
             recently_updated=recently_updated,
             total_applied_all_time=total_applied_all_time,
+            to_apply_count=to_apply_count,
+            found_applied_count=found_applied_count,
         )
 
     def set_weekly_goal(
@@ -454,7 +623,11 @@ class ApplicationService:
         return self.my_week(session, workspace_id, membership.user_id, weekly_goal)
 
     def get_active(
-        self, session: Session, workspace_id: UUID, application_id: UUID
+        self,
+        session: Session,
+        workspace_id: UUID,
+        application_id: UUID,
+        current_user: User,
     ) -> ApplicationResponse:
         """Return a visible active record; treat soft-deleted records as unavailable."""
         application = self._require_application(session, workspace_id, application_id)
@@ -463,7 +636,18 @@ class ApplicationService:
         owner = session.get(User, application.owner_id)
         if owner is None:
             raise AppError(404, "application_not_found", "Application was not found.")
-        return ApplicationResponse.from_application(application, owner)
+        return ApplicationResponse.from_application(
+            application,
+            owner,
+            self._found_by(session, application),
+            viewer_applied=application.owner_id == current_user.id
+            or self._repository.viewer_applied(
+                session,
+                workspace_id,
+                current_user.id,
+                application.normalized_job_posting_url,
+            ),
+        )
 
     def update(
         self,
@@ -547,7 +731,12 @@ class ApplicationService:
             setattr(application, field, value)
         application.updated_at = utc_now()
         self._commit(session)
-        return ApplicationResponse.from_application(application, current_user)
+        return ApplicationResponse.from_application(
+            application,
+            current_user,
+            self._found_by(session, application),
+            viewer_applied=True,
+        )
 
     def soft_delete(
         self,
@@ -596,16 +785,14 @@ class ApplicationService:
         return DeletedApplicationListResponse(
             items=[
                 DeletedApplicationResponse.from_deleted_application(
-                    application, owner, deleted_by
+                    application,
+                    owner,
+                    deleted_by,
+                    self._found_by(session, application),
                 )
                 for application, owner, deleted_by in applications
             ],
-            pagination=Pagination(
-                page=page,
-                page_size=page_size,
-                total_items=total,
-                total_pages=(total + page_size - 1) // page_size if total else 0,
-            ),
+            pagination=_pagination(page, page_size, total),
         )
 
     def restore(
@@ -634,7 +821,9 @@ class ApplicationService:
         owner = session.get(User, application.owner_id)
         if owner is None:
             raise AppError(404, "application_not_found", "Application was not found.")
-        return ApplicationResponse.from_application(application, owner)
+        return ApplicationResponse.from_application(
+            application, owner, self._found_by(session, application)
+        )
 
     def permanently_delete(
         self,
@@ -708,6 +897,37 @@ class ApplicationService:
                 "Restore the application before updating it.",
             )
         return application
+
+    def _found_by(self, session: Session, application: JobApplication) -> User | None:
+        """Load the credited finder; the identity map usually already holds them."""
+        if application.found_by_user_id is None:
+            return None
+        return session.get(User, application.found_by_user_id)
+
+    def _save_new(
+        self, session: Session, application: JobApplication, *dependents: object
+    ) -> None:
+        """Insert and commit a new record, turning a lost duplicate race into a 409.
+
+        ``dependents`` (rows that reference the new record) are inserted after it, in
+        the same commit.
+        """
+        self._repository.add(session, application)
+        try:
+            if dependents:
+                # Flush first: these rows have no relationship() telling the unit of
+                # work to insert the application before them.
+                session.flush()
+                session.add_all(dependents)
+            session.commit()
+        except IntegrityError as error:
+            session.rollback()
+            raise AppError(
+                409,
+                "duplicate_application",
+                "You have already recorded an application for this posting.",
+            ) from error
+        session.refresh(application)
 
     def _commit(self, session: Session) -> None:
         """Rollback storage conflicts before converting duplicate-key failures to a

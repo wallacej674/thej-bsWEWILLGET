@@ -80,6 +80,8 @@ function buildData({
       total_active: 1,
       recently_updated: 0,
       total_applied_all_time: 7,
+      to_apply_count: 0,
+      found_applied_count: 0,
       ...myWeek,
     },
     team,
@@ -152,6 +154,30 @@ describe("BentoDashboard", () => {
       "The goal could not be saved. Try again.",
     );
     expect(screen.getByLabelText("Applications per week")).toBeInTheDocument();
+  });
+
+  it("points to teammates' postings I haven't applied to and credits the member's finds", () => {
+    renderDashboard(buildData({ myWeek: { to_apply_count: 3, found_applied_count: 2 } }));
+
+    // The count itself animates up once in view, which jsdom never reports.
+    const tile = screen.getByRole("region", { name: "From your team" });
+    expect(tile).toHaveTextContent("postings your team applied to that you haven't yet");
+    expect(tile).toHaveTextContent("Your finds led to 2 teammate applications.");
+    expect(screen.getByRole("link", { name: "Start applying" })).toHaveAttribute(
+      "href",
+      "/applications?view=not_applied",
+    );
+  });
+
+  it("shows a caught-up state when nothing is waiting under Not applied", () => {
+    renderDashboard(buildData());
+
+    const tile = screen.getByRole("region", { name: "From your team" });
+    expect(tile).toHaveTextContent("You’re caught up on your team’s finds");
+    expect(screen.getByRole("link", { name: "View all applications" })).toHaveAttribute(
+      "href",
+      "/applications",
+    );
   });
 
   it("links to the full team when there are more members than rings", () => {

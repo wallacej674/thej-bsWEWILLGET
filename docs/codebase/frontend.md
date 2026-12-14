@@ -110,13 +110,36 @@ move row focus and the wide-screen preview. Filtering/paging falls back to the
 first visible record if the selected ID is absent. Data loading, permission
 checks, and saved-record changes remain in the parent/API layers.
 
+## Not applied and Passed views
+
+The Applications page's view switch (`WallFilterBar`) shows **All applications**,
+**Not applied** (teammates' postings you have no record of and haven't passed
+on, one row per posting) or **Passed**. The view lives in the URL (`?view=`), is
+sent to the list endpoint, and combines with the other filters; the counts come
+from the list response's `view_counts`. `/to-apply` redirects to the Not applied
+view, and the dashboard's "From your team" tile links there.
+
+In the All view, rows for teammates' postings you have no record of
+(`viewer_applied === false`, not closed) carry a "Not applied" or "Passed" pill
+(`wallModel.postingMarker`). The preview and drawer show `PostingActions`:
+**I applied too**, plus **Not for me** or **Bring back**. `postingActions.ts`
+runs those requests with their toasts (Undo after a pass) and is shared with the
+full record page's **I applied too**. In the Not applied and Passed views, rows
+and the preview say how many teammates applied (`applicant_count`). The
+dashboard tile reads `to_apply_count` and `found_applied_count` from `my-week`,
+and the preview and drawer show "found by" for records copied this way.
+
+When a teammate's record has no job description, the résumé tailor offers
+**Fetch from posting** (the autofill endpoint) or **Paste it**;
+`useResumeTailor` sends that text with the analysis request.
+
 ## Feature directories
 
 | Directory | Main responsibility | Read next |
 | --- | --- | --- |
 | `features/auth/` | Login/signup steps, verification, reset, auth context, public credential requests | `AuthProvider.tsx`, `authApi.ts`, `LoginPage.tsx`, `SignupPage.tsx` |
-| `features/applications/` | Application contracts and API functions, numeric/query helpers | `api.ts`, `types.ts`, `query.ts`, `formValidation.ts` |
-| `features/applications/wall/` | Application rows, posting preview, filters, and detail drawer | `CompanyWall.tsx`, `ApplicationSplitView.tsx`, `wallModel.ts` |
+| `features/applications/` | Application contracts and API functions, numeric/query helpers, "I applied too" / "Not for me" actions | `api.ts`, `types.ts`, `query.ts`, `postingActions.ts`, `formValidation.ts` |
+| `features/applications/wall/` | Application rows, posting preview, filters and view switch, posting actions, and detail drawer | `CompanyWall.tsx`, `ApplicationSplitView.tsx`, `PostingActions.tsx`, `wallModel.ts` |
 | `features/dashboard/` | Personal/team progress, activity, charts, and presentation calculations | `BentoDashboard.tsx`, `dashboardModel.ts`, `DashboardCharts.tsx` |
 | `features/invitations/` | Inbox and explicit accept/decline interaction | `InvitationInbox.tsx` |
 | `features/profile/` | Profile summary, workspaces, appearance, password/session controls, export/deletion, deleted bin | `ProfileHub.tsx`, `DeletedBin.tsx`, `AccountData.tsx` |

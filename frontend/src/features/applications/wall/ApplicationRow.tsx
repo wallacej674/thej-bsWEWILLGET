@@ -1,8 +1,9 @@
 /**
  * One application in the Applications list: company monogram, role, when it was sent and
- * salary, with a status-coloured edge. Where the preview is shown (wide screens) a click
- * previews the posting and a double-click opens the details drawer; otherwise a click opens
- * the drawer directly and the row also spells out the status.
+ * salary, with a status-coloured edge, a "Not applied" or "Passed" pill on teammates'
+ * postings you haven't recorded, and how many teammates applied when the list knows. Where the preview is shown (wide screens) a click previews the posting
+ * and a double-click opens the details drawer; otherwise a click opens the drawer directly
+ * and the row also spells out the status.
  */
 
 import { forwardRef, useRef } from "react";
@@ -12,14 +13,16 @@ import { motion } from "motion/react";
 import { STATUS_META } from "../../dashboard/dashboardModel";
 import { EASE_OUT } from "../../dashboard/dashboardStyles";
 import type { JobApplication } from "../types";
-import { compactSalary, sentAgo } from "./wallModel";
-import { Monogram, NewPill } from "./wallParts";
+import { type PostingMarker, compactSalary, sentAgo } from "./wallModel";
+import { Monogram, NewPill, PostingMarkerPill } from "./wallParts";
 
 interface ApplicationRowProps {
   application: JobApplication;
   /** Position on the page, used to stagger the entrance. */
   index: number;
   newest: boolean;
+  /** Marks a teammate's posting you have no record of; null for none. */
+  marker: PostingMarker;
   /** True when a click previews the row beside the list instead of opening the drawer. */
   previews: boolean;
   selected: boolean;
@@ -33,7 +36,7 @@ interface ApplicationRowProps {
  * as they leave.
  */
 export const ApplicationRow = forwardRef<HTMLLIElement, ApplicationRowProps>(function ApplicationRow(
-  { application, index, newest, previews, selected, onActivate, onOpen },
+  { application, index, newest, marker, previews, selected, onActivate, onOpen },
   itemRef,
 ) {
   const button = useRef<HTMLButtonElement>(null);
@@ -41,6 +44,8 @@ export const ApplicationRow = forwardRef<HTMLLIElement, ApplicationRowProps>(fun
   const salary = compactSalary(application);
   const ago = sentAgo(application.application_date);
   const highlighted = previews && selected;
+  const applicants = application.applicant_count ?? 0;
+  const applicantsLabel = applicants > 1 ? `${applicants} teammates applied` : "";
 
   return (
     <motion.li
@@ -66,9 +71,9 @@ export const ApplicationRow = forwardRef<HTMLLIElement, ApplicationRowProps>(fun
         data-row-id={application.id}
         aria-current={highlighted ? "true" : undefined}
         aria-haspopup={previews ? undefined : "dialog"}
-        aria-label={`${application.company_name}, ${application.job_title}. ${status.label}, sent ${ago}. ${
-          previews ? "Show preview" : "Open details"
-        }`}
+        aria-label={`${application.company_name}, ${application.job_title}. ${status.label}, sent ${ago}.${
+          marker === "not_applied" ? " You haven't applied." : marker === "passed" ? " You passed on it." : ""
+        }${applicantsLabel ? ` ${applicantsLabel}.` : ""} ${previews ? "Show preview" : "Open details"}`}
         onClick={() => onActivate(application, button.current)}
         onDoubleClick={previews ? () => onOpen(application, button.current) : undefined}
         className={`group relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 ${
@@ -90,8 +95,12 @@ export const ApplicationRow = forwardRef<HTMLLIElement, ApplicationRowProps>(fun
           <span className="flex items-center gap-2">
             <span className="truncate text-sm font-semibold text-foreground">{application.company_name}</span>
             {newest ? <NewPill /> : null}
+            {marker ? <PostingMarkerPill marker={marker} /> : null}
           </span>
-          <span className="block truncate text-xs text-subtle">{application.job_title}</span>
+          <span className="block truncate text-xs text-subtle">
+            {application.job_title}
+            {applicantsLabel ? <span className="text-muted-foreground"> · {applicantsLabel}</span> : null}
+          </span>
         </span>
         <span aria-hidden="true" className="flex flex-none flex-col items-end gap-1">
           <span className="text-[10px] text-muted-foreground">{ago}</span>

@@ -271,3 +271,105 @@ def test_resume_tailor_is_unconfigured_without_openai_key(
         assert response.json()["error"]["code"] == "ai_provider_unconfigured"
     finally:
         get_settings.cache_clear()
+
+
+class RecordingAiProvider(FakeAiProvider):
+    """Keep each prompt so tests can see which job description was analysed."""
+
+    def __init__(self) -> None:
+        self.prompts: list = []
+
+    def tailor_resume(self, prompt):
+        self.prompts.append(prompt)
+        return super().tailor_resume(prompt)
+
+
+@pytest.fixture
+def recording_ai_provider():
+    """Override the provider with one shared recorder for the whole test."""
+    provider = RecordingAiProvider()
+    app.dependency_overrides[get_ai_provider] = lambda: provider
+    yield provider
+    app.dependency_overrides.pop(get_ai_provider, None)
+
+
+def test_member_can_supply_a_job_description_the_record_lacks(
+    api_client,
+    active_member,
+    second_active_member,
+    shared_workspace,
+    recording_ai_provider,
+) -> None:
+    """A teammate's record without a description no longer blocks the tailor.
+
+    The supplied text is kept with the member's own analysis, reused when they
+    regenerate, and never written to the teammate's record.
+    """
+    application = create_application(
+        api_client,
+        shared_workspace.id,
+        active_member.id,
+        job_posting_url="https://jobs.example.test/no-description",
+        job_description=None,
+    )
+    upload_resume(api_client, second_active_member.id)
+    path = (
+        f"/api/v1/workspaces/{shared_workspace.id}/applications/"
+        f"{application['id']}/ai/resume-tailor"
+    )
+    headers = {"X-User-Id": str(second_active_member.id)}
+
+    supplied = api_client.post(
+        path, headers=headers, json={"job_description": "  Rust services on Kafka  "}
+    )
+    assert supplied.status_code == 200, supplied.text
+    assert supplied.json()["job_description"] == "Rust services on Kafka"
+    assert recording_ai_provider.prompts[-1].job_description == "Rust services on Kafka"
+
+    regenerated = api_client.post(path, headers=headers)
+    assert regenerated.status_code == 200
+    assert regenerated.json()["job_description"] == "Rust services on Kafka"
+    assert recording_ai_provider.prompts[-1].job_description == "Rust services on Kafka"
+
+    record = api_client.get(
+        f"/api/v1/workspaces/{shared_workspace.id}/applications/{application['id']}",
+        headers=headers,
+    )
+    assert record.json()["job_description"] is None
+
+    # Once the owner saves a description, it wins and the supplied one is dropped.
+    updated = api_client.patch(
+        f"/api/v1/workspaces/{shared_workspace.id}/applications/{application['id']}",
+        headers={"X-User-Id": str(active_member.id)},
+        json={"job_description": "Go services on Postgres"},
+    )
+    assert updated.status_code == 200
+    after_owner_edit = api_client.post(
+        path, headers=headers, json={"job_description": "ignored"}
+    )
+    assert after_owner_edit.status_code == 200
+    assert after_owner_edit.json()["job_description"] is None
+    assert (
+        recording_ai_provider.prompts[-1].job_description == "Go services on Postgres"
+    )
+
+
+def test_blank_supplied_description_still_requires_one(
+    api_client, second_active_member, active_member, shared_workspace, fake_ai_provider
+) -> None:
+    application = create_application(
+        api_client,
+        shared_workspace.id,
+        active_member.id,
+        job_posting_url="https://jobs.example.test/blank-description",
+        job_description=None,
+    )
+    upload_resume(api_client, second_active_member.id)
+    response = api_client.post(
+        f"/api/v1/workspaces/{shared_workspace.id}/applications/"
+        f"{application['id']}/ai/resume-tailor",
+        headers={"X-User-Id": str(second_active_member.id)},
+        json={"job_description": "   "},
+    )
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "job_description_required"

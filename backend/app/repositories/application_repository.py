@@ -1,6 +1,7 @@
 """Build workspace-scoped application queries, duplicate lookups, deleted-bin queries,
-bounded dashboard aggregates, and paginated accountability rows. Business
-authorization stays in ApplicationService and route dependencies."""
+bounded dashboard aggregates, paginated accountability rows, and the "not applied" and
+"passed" list views with their personal passes. Business authorization stays in
+ApplicationService and route dependencies."""
 
 from datetime import date, timedelta
 from typing import Any
@@ -8,20 +9,37 @@ from uuid import UUID
 
 from sqlalchemy import (
     ColumnElement,
+    Select,
     and_,
     asc,
     case,
+    delete,
     desc,
+    exists,
     func,
+    null,
     or_,
     select,
 )
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, aliased
 
-from app.core.enums import ApplicationStatus, EmploymentType, WorkArrangement
+from app.core.enums import (
+    ApplicationStatus,
+    ApplicationView,
+    EmploymentType,
+    WorkArrangement,
+)
 from app.models.application import JobApplication
 from app.models.membership import WorkspaceMembership
+from app.models.posting_pass import PostingPass
 from app.models.user import User
+
+# One list row: the record, its author, the found-by user when credited, whether
+# the viewer has their own record of the posting (active or deleted), whether they
+# passed on it, and, in the "not applied" and "passed" views, how many active
+# teammates recorded it.
+ListRow = tuple[JobApplication, User, User | None, bool, bool, int | None]
 
 # Sort keys accepted by the team-accountability endpoint, mapped per-call to the
 # aggregate column they order by. Kept here so the route/service can validate
@@ -395,6 +413,22 @@ class ApplicationRepository:
         total = session.scalar(total_stmt)
         return rows, int(total or 0)
 
+    def viewer_applied(
+        self, session: Session, workspace_id: UUID, user_id: UUID, normalized_url: str
+    ) -> bool:
+        """Report whether this user has any record (active or deleted) of the posting."""
+        return bool(
+            session.scalar(
+                select(
+                    exists().where(
+                        JobApplication.workspace_id == workspace_id,
+                        JobApplication.owner_id == user_id,
+                        JobApplication.normalized_job_posting_url == normalized_url,
+                    )
+                )
+            )
+        )
+
     def find_by_normalized_url(
         self,
         session: Session,
@@ -491,11 +525,127 @@ class ApplicationRepository:
             )
         return list(session.scalars(select(JobApplication).where(*filters)))
 
+    def found_applied_count(
+        self, session: Session, workspace_id: UUID, finder_id: UUID
+    ) -> int:
+        """Count active workspace applications that credit this member as the finder."""
+        return int(
+            session.scalar(
+                select(func.count())
+                .select_from(JobApplication)
+                .where(
+                    JobApplication.workspace_id == workspace_id,
+                    JobApplication.found_by_user_id == finder_id,
+                    JobApplication.deleted_at.is_(None),
+                )
+            )
+            or 0
+        )
+
+    def _queue_candidates(
+        self,
+        columns: list[Any],
+        workspace_id: UUID,
+        user_id: UUID,
+        *,
+        passed: bool,
+    ) -> Select[Any]:
+        """Select teammates' records that can stand for a posting in this user's
+        "not applied" or "passed" view.
+
+        A record qualifies when it is active, owned by an active teammate, and its
+        posting is one the user has never recorded in this workspace (active or
+        deleted, matching the duplicate rule), that nobody has marked closed, and that
+        the user has (``passed=True``) or has not (``passed=False``) passed on.
+        """
+        url = JobApplication.normalized_job_posting_url
+        mine = aliased(JobApplication)
+        closed = aliased(JobApplication)
+        recorded_by_me = exists().where(
+            mine.workspace_id == workspace_id,
+            mine.owner_id == user_id,
+            mine.normalized_job_posting_url == url,
+        )
+        # "Closed" says the posting is gone, so one closed record retires it for all.
+        closed_by_anyone = exists().where(
+            closed.workspace_id == workspace_id,
+            closed.deleted_at.is_(None),
+            closed.status == ApplicationStatus.CLOSED,
+            closed.normalized_job_posting_url == url,
+        )
+        passed_by_me = exists().where(
+            PostingPass.workspace_id == workspace_id,
+            PostingPass.user_id == user_id,
+            PostingPass.normalized_job_posting_url == url,
+        )
+        return (
+            select(*columns)
+            .select_from(JobApplication)
+            .join(User, User.id == JobApplication.owner_id)
+            .where(
+                JobApplication.workspace_id == workspace_id,
+                JobApplication.deleted_at.is_(None),
+                JobApplication.owner_id != user_id,
+                # Deleted accounts are inactive and have anonymized posting URLs.
+                User.is_active.is_(True),
+                ~recorded_by_me,
+                ~closed_by_anyone,
+                passed_by_me if passed else ~passed_by_me,
+            )
+        )
+
+    def to_apply_count(
+        self, session: Session, workspace_id: UUID, user_id: UUID
+    ) -> int:
+        """Count distinct postings in this user's "not applied" view."""
+        return self._queue_posting_count(session, workspace_id, user_id, passed=False)
+
+    def passed_count(self, session: Session, workspace_id: UUID, user_id: UUID) -> int:
+        """Count distinct postings in this user's "passed" view."""
+        return self._queue_posting_count(session, workspace_id, user_id, passed=True)
+
+    def _queue_posting_count(
+        self, session: Session, workspace_id: UUID, user_id: UUID, *, passed: bool
+    ) -> int:
+        url = JobApplication.normalized_job_posting_url
+        statement = self._queue_candidates(
+            [func.count(func.distinct(url))], workspace_id, user_id, passed=passed
+        )
+        return int(session.scalar(statement) or 0)
+
+    def add_pass(
+        self, session: Session, workspace_id: UUID, user_id: UUID, normalized_url: str
+    ) -> None:
+        """Stage a pass; an existing pass for the same posting is left unchanged."""
+        session.execute(
+            insert(PostingPass)
+            .values(
+                workspace_id=workspace_id,
+                user_id=user_id,
+                normalized_job_posting_url=normalized_url,
+            )
+            .on_conflict_do_nothing(constraint="uq_posting_passes_workspace_user_url")
+        )
+
+    def remove_pass(
+        self, session: Session, workspace_id: UUID, user_id: UUID, normalized_url: str
+    ) -> None:
+        """Stage removal of this user's pass, if any, for one workspace posting."""
+        session.execute(
+            delete(PostingPass).where(
+                PostingPass.workspace_id == workspace_id,
+                PostingPass.user_id == user_id,
+                PostingPass.normalized_job_posting_url == normalized_url,
+            )
+        )
+
     def list_active(
         self,
         session: Session,
         workspace_id: UUID,
         *,
+        viewer_id: UUID,
+        view: ApplicationView = ApplicationView.ALL,
         search: str | None,
         owner_id: UUID | None,
         status: ApplicationStatus | None,
@@ -505,9 +655,13 @@ class ApplicationRepository:
         sort_order: str,
         page: int,
         page_size: int,
-    ) -> tuple[list[tuple[JobApplication, User]], int]:
+    ) -> tuple[list[ListRow], int]:
         """Apply filters, stable ordering, and pagination in SQL; return the matching
-        total.
+        total. See ``ListRow`` for what each row carries.
+
+        The "not applied" and "passed" views keep one row per posting: among the
+        records the queue rules allow that also match the other filters, the earliest.
+        Filtering by a member therefore shows that member's records of those postings.
         """
         filters = [
             JobApplication.workspace_id == workspace_id,
@@ -531,6 +685,47 @@ class ApplicationRepository:
         if employment_type is not None:
             filters.append(JobApplication.employment_type == employment_type)
 
+        url = JobApplication.normalized_job_posting_url
+        applicant_count: ColumnElement[Any] = null()
+        if view is not ApplicationView.ALL:
+            ranked = (
+                self._queue_candidates(
+                    [
+                        JobApplication.id.label("id"),
+                        func.row_number()
+                        .over(
+                            partition_by=url,
+                            order_by=(JobApplication.created_at, JobApplication.id),
+                        )
+                        .label("rank"),
+                    ],
+                    workspace_id,
+                    viewer_id,
+                    passed=view is ApplicationView.PASSED,
+                )
+                .where(*filters)
+                .subquery("ranked")
+            )
+            filters = [
+                JobApplication.id.in_(select(ranked.c.id).where(ranked.c.rank == 1))
+            ]
+            # Everyone with an active record of the posting; none of them is the
+            # viewer, and none is closed, or the posting wouldn't be in this view.
+            others = aliased(JobApplication)
+            others_owner = aliased(User)
+            applicant_count = (
+                select(func.count())
+                .select_from(others)
+                .join(others_owner, others_owner.id == others.owner_id)
+                .where(
+                    others.workspace_id == JobApplication.workspace_id,
+                    others.normalized_job_posting_url == url,
+                    others.deleted_at.is_(None),
+                    others_owner.is_active.is_(True),
+                )
+                .scalar_subquery()
+            )
+
         sort_column = {
             "application_date": JobApplication.application_date,
             "created_at": JobApplication.created_at,
@@ -539,9 +734,38 @@ class ApplicationRepository:
             "job_title": JobApplication.job_title,
         }[sort_by]
         ordering = asc(sort_column) if sort_order == "asc" else desc(sort_column)
+        found_by = aliased(User)
+        mine = aliased(JobApplication)
+        viewer_applied = (
+            exists()
+            .where(
+                mine.workspace_id == JobApplication.workspace_id,
+                mine.owner_id == viewer_id,
+                mine.normalized_job_posting_url
+                == JobApplication.normalized_job_posting_url,
+            )
+            .label("viewer_applied")
+        )
+        viewer_passed = (
+            exists()
+            .where(
+                PostingPass.workspace_id == JobApplication.workspace_id,
+                PostingPass.user_id == viewer_id,
+                PostingPass.normalized_job_posting_url == url,
+            )
+            .label("viewer_passed")
+        )
         statement = (
-            select(JobApplication, User)
+            select(
+                JobApplication,
+                User,
+                found_by,
+                viewer_applied,
+                viewer_passed,
+                applicant_count.label("applicant_count"),
+            )
             .join(User, User.id == JobApplication.owner_id)
+            .outerjoin(found_by, found_by.id == JobApplication.found_by_user_id)
             .where(*filters)
             .order_by(ordering, JobApplication.id)
             .offset((page - 1) * page_size)

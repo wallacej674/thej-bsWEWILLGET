@@ -79,6 +79,9 @@ erDiagram
   USERS ||--o{ APPLICATION_AI_ANALYSES : requests
   JOB_APPLICATIONS ||--o{ APPLICATION_AI_ANALYSES : informs
   USERS ||--o{ PASSWORD_RESET_TOKENS : resets
+  USERS ||--o{ JOB_APPLICATIONS : "found (credit)"
+  USERS ||--o{ POSTING_PASSES : passes
+  WORKSPACES ||--o{ POSTING_PASSES : scopes
 ```
 
 | Model/file | What to understand |
@@ -86,13 +89,14 @@ erDiagram
 | `user.py` | Identity and local password state. Safe API profiles omit password hashes. Optional Google fields do not implement Google OAuth. |
 | `workspace.py` | Shared container; `deleted_at` hides it without deleting its memberships/applications. This model does not store the deleting actor. |
 | `membership.py` | Unique user/workspace pair, `owner`/`admin`/`member`, optional goal, and removal history. A null goal means unset. |
-| `application.py` | Original and normalized URLs, immutable author/workspace identity, salary decimals, status, notes, and deletion attribution. URL uniqueness includes soft-deleted rows. |
+| `application.py` | Original and normalized URLs, immutable author/workspace identity, salary decimals, status, notes, deletion attribution, and optional `found_by_user_id` credit for a posting copied from a teammate. URL uniqueness includes soft-deleted rows. |
+| `posting_pass.py` | One member's private "Not for me" on a workspace posting, keyed by normalized URL. Only its own user can read it. |
 | `invitation.py` | Email recipient, inviter, acceptance/decline state; a pending invitation grants no membership. |
 | `auth_session.py` | Active/revoked session state, hashed rotating refresh identifier, expiration, and device metadata. |
 | `pending_registration.py` | Signup data and hashed password/token before email verification; no live user yet. |
 | `password_reset.py` | Expiring single-use reset-token digests. |
 | `resume.py` | One private extracted-text profile per user, with filename and parser warnings. |
-| `ai_analysis.py` | Private result keyed by application, requesting user, and prompt version, plus provider/model metadata. |
+| `ai_analysis.py` | Private result keyed by application, requesting user, and prompt version, plus provider/model metadata and, when the record had none, the job description the requester supplied. |
 | `ai_quota.py` | Shared durable reservations by user/workspace/global scope and date window. |
 | `login_throttle.py` | Source-specific failed-login counts and progressive lock history using keyed identities. |
 | `rate_limit.py` | Shared fixed-window request counters. |
@@ -112,11 +116,34 @@ the intended current schema; migrations define how a database reaches it.
 | Manage members, invitations, roles, or delete workspace | Workspace owner |
 | View other members' email addresses/search by email | Workspace owner/admin; ordinary members see their own email only |
 | Generate/fetch personal resume analysis | Active membership and a visible application; analysis belongs to requesting user |
+| "I applied" on a teammate's posting (`apply-too`) | Active membership and a visible active record the requester does not own; creates the requester's own record and leaves the teammate's unchanged |
+| Pass / bring back a posting | Active membership and a visible record; the pass belongs to the requester and nobody else can read it |
 | Delete account | Correct current password and no active workspace for which this user is the sole active owner |
 
 Routes first check identity/membership; the service then applies action-specific
 rules. Hiding a button in React is useful feedback but does not grant or enforce
 permission. Application ownership and workspace role are separate concepts.
+
+`GET /applications?view=not_applied` lists, per workspace posting (normalized
+URL), one active record owned by an active teammate when the requester has never
+recorded that posting (active or deleted, matching the duplicate rule), nobody
+has marked it `closed`, and the requester has not passed on it; `view=passed`
+lists the postings they passed on. Both combine with the list's other filters,
+showing the earliest matching record per posting with `applicant_count`, and
+every list response carries unfiltered `view_counts`. `apply-too` copies the
+posting's details (not notes, date, or status) into the requester's own record,
+dated today with status `applied`, and credits the original finder in
+`found_by_user_id`. If the requester tailored their résumé to the source first,
+their analysis is copied to the new record, and a description they supplied
+fills the new record when the source had none. `my-week` reports the "not
+applied" count (`to_apply_count`) and how many teammate records credit the member
+(`found_applied_count`). List, detail, create, and apply-too responses set
+`viewer_applied`: whether the requester has any record of that posting; list
+responses also set `viewer_passed`.
+
+`POST .../ai/resume-tailor` accepts an optional `{"job_description": ...}` for a
+record without one; the record's own description always wins. The supplied text
+is stored on the requester's analysis only and reused on regeneration.
 
 The deleted-bin repository shows records the requester deleted. This includes
 records they moderated for another author. `delete_all` currently selects records

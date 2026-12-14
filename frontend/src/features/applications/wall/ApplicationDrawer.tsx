@@ -1,7 +1,9 @@
 /**
- * Expanded application preview opened from the company wall. Shows posting details, what
- * the posting asks for (when autofill saved it), and permitted actions using the wall
- * permission helpers; the parent performs mutations and updates the list.
+ * Expanded application details, opened from the Applications list. Shows posting
+ * details, who found it (when copied from a teammate), what the posting asks for (when
+ * autofill saved it), the résumé tailor beside them, and permitted actions using the wall
+ * permission helpers. Callers can add their own actions ("I applied too", "Not for me");
+ * the parent performs mutations and updates the list.
  */
 
 import { type ReactNode, useEffect, useState } from "react";
@@ -32,6 +34,7 @@ export function ApplicationDrawer({
   onClose,
   onDelete,
   sidePanel,
+  actions,
 }: {
   application: JobApplication | null;
   canEdit: boolean;
@@ -44,6 +47,11 @@ export function ApplicationDrawer({
    * drawer widens into two columns on large screens and stacks below.
    */
   sidePanel?: ReactNode;
+  /**
+   * Extra actions at the end of the footer. When given, they lead and "Open full record"
+   * becomes a secondary link.
+   */
+  actions?: ReactNode;
 }) {
   const [deleting, setDeleting] = useState(false);
   const open = application !== null;
@@ -170,6 +178,18 @@ export function ApplicationDrawer({
                       ["Salary", compactSalary(application) ?? "Not provided"],
                       ["Last updated", timeAgo(application.updated_at)],
                       ["Added", shortDate(application.created_at)],
+                      // Credit for a posting copied from a teammate with "I applied too".
+                      ...(application.found_by
+                        ? [
+                            [
+                              "Found by",
+                              <span key="found-by" className="flex items-center gap-2">
+                                <OwnerAvatar owner={application.found_by} />
+                                {application.found_by.display_name}
+                              </span>,
+                            ],
+                          ]
+                        : []),
                     ] as [string, ReactNode][]
                   ).map(([label, value], index) => (
                     <motion.div
@@ -258,9 +278,13 @@ export function ApplicationDrawer({
                   <Pencil size={12} /> Edit
                 </Link>
               ) : null}
-              <Link to={`/applications/${application.id}`} className={PRIMARY_BUTTON}>
+              <Link
+                to={`/applications/${application.id}`}
+                className={actions ? SECONDARY_LINK : PRIMARY_BUTTON}
+              >
                 Open full record
               </Link>
+              {actions}
             </footer>
           </motion.aside>
         </motion.div>

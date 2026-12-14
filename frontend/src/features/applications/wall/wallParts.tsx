@@ -84,6 +84,15 @@ export function ArrangementChip({ arrangement }: { arrangement: WorkArrangement 
 }
 
 /** Pulsing marker for the newest application; the pulse stops for reduced motion. */
+/** Marks a teammate's posting you haven't applied to yet, or passed on. */
+export function PostingMarkerPill({ marker }: { marker: "not_applied" | "passed" }) {
+  return (
+    <span className="inline-flex flex-none items-center rounded-full border border-border px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+      {marker === "passed" ? "Passed" : "Not applied"}
+    </span>
+  );
+}
+
 export function NewPill() {
   return (
     <span className="inline-flex flex-none items-center gap-1 rounded-full bg-primary/10 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-primary">

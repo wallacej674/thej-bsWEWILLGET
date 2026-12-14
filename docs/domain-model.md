@@ -57,10 +57,49 @@ application date, status, creation timestamp, update timestamp, nullable
 `deleted_at` timestamp, and nullable `deleted_by_user_id`.
 
 Optional information is salary minimum, maximum, currency, period, job
-description, and notes. Salary amounts are precise decimals stored as
+description, notes, and `found_by_user_id`: credit for the teammate whose
+posting this record was copied from with "I applied too". Users are anonymized
+rather than deleted, so the credit outlives the original record. Salary amounts are precise decimals stored as
 `NUMERIC(12, 2)`, never floats. A salary range must be non-negative and ordered;
 a period is required whenever either salary value is present. Currency defaults
 to `USD` and is a three-character uppercase code.
+
+### Posting pass
+
+A posting pass records that one member does not want to apply to one posting in
+one workspace ("Not for me"). It is keyed by the normalized posting URL, so it
+covers every teammate's record of that posting, and it is unique per
+`(workspace_id, user_id, normalized_job_posting_url)`. Row security makes a pass
+readable only by its own user. Removing it ("Bring back") returns the posting to
+that member's "Not applied" view. Account deletion removes the member's passes.
+
+### "Not applied" and "Passed" views
+
+The Applications list shows everyone's records by default. Its "Not applied"
+view is derived, not stored: for each normalized posting URL in a workspace, it
+shows one active record owned by an active teammate when the requester has no
+record of that posting (active or soft-deleted, the same rule as duplicate
+prevention), no active record of it is `closed` (closing says the posting is
+gone), and the requester has not passed on it. The "Passed" view is the same
+with the requester's pass required instead of excluded. Both views combine with
+the list's other filters; the row shown for a posting is the earliest record
+that matches them.
+
+"I applied too" creates the requester's own record from a posting's details with
+today's date and status `applied`; the teammate's notes, date, and status are
+not copied, and the teammate's record is not changed. It is offered on the
+Applications list and the full record page for any teammate posting the
+requester has no record of; application responses carry `viewer_applied` and
+`viewer_passed` so the list can mark those postings.
+
+### Personal résumé analysis
+
+A résumé analysis is private to one member, one application, and one prompt
+version. When a teammate's record has no job description, the member may fetch
+it from the posting or paste it; that text is saved on the member's analysis
+(`job_description`), never on the teammate's record. When the member then
+clicks "I applied", their new record takes that description and their analysis
+is copied to it.
 
 ## Relationships and access
 

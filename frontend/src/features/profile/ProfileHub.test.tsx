@@ -27,6 +27,8 @@ const myWeek: MyWeek = {
   total_active: 3,
   recently_updated: 0,
   total_applied_all_time: 12,
+  to_apply_count: 0,
+  found_applied_count: 0,
 };
 
 const deletedItem = {

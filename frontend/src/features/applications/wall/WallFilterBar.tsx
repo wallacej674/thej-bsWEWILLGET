@@ -1,7 +1,7 @@
 /**
  * Interactive application-list filters: search, status, member, arrangement, employment,
- * and sort controls. Emits filter changes to its parent rather than querying the API
- * directly.
+ * and sort controls, plus the All / Not applied / Passed view switch the page shows under
+ * its title. Emits filter changes to its parent rather than querying the API directly.
  */
 
 import { useEffect, useRef, useState } from "react";
@@ -14,6 +14,8 @@ import { EASE_OUT } from "../../dashboard/dashboardStyles";
 import type {
   ApplicationFilters,
   ApplicationStatus,
+  ApplicationView,
+  ApplicationViewCounts,
   EmploymentType,
   OwnerSummary,
   SortField,
@@ -133,6 +135,75 @@ function StatusPills({
                 {option.label}
                 {option.count !== undefined ? (
                   <span className="font-numeric text-[10px] text-muted-foreground">{option.count}</span>
+                ) : null}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </LayoutGroup>
+  );
+}
+
+const VIEWS: { value: ApplicationView; label: string; hint: string }[] = [
+  { value: "all", label: "All applications", hint: "Everyone's applications" },
+  { value: "not_applied", label: "Not applied", hint: "Teammates' postings you haven't applied to yet" },
+  { value: "passed", label: "Passed", hint: "Postings you marked Not for me" },
+];
+
+/**
+ * Switch between everyone's applications and the postings you haven't applied to (or
+ * passed on). Counts ignore the other filters; null means the list hasn't loaded yet.
+ */
+export function ViewSwitch({
+  value,
+  counts,
+  onChange,
+}: {
+  value: ApplicationView;
+  counts: ApplicationViewCounts | null;
+  onChange(view: ApplicationView): void;
+}) {
+  return (
+    <LayoutGroup id="wall-view">
+      <div
+        role="group"
+        aria-label="Show"
+        className="flex flex-none items-center gap-0.5 rounded-lg border border-border bg-input p-0.5"
+      >
+        {VIEWS.map((view) => {
+          const on = value === view.value;
+          const count = view.value === "all" ? undefined : counts?.[view.value];
+          return (
+            <button
+              key={view.value}
+              type="button"
+              aria-pressed={on}
+              title={view.hint}
+              onClick={() => onChange(view.value)}
+              className={`relative rounded-md px-2.5 py-1.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 ${
+                on ? "text-foreground" : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {on ? (
+                <motion.span
+                  layoutId="wall-view-pill"
+                  className="absolute inset-0 rounded-md bg-card shadow-[var(--shadow-raised)]"
+                  transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                />
+              ) : null}
+              <span className="relative flex items-center gap-1.5 whitespace-nowrap">
+                {view.label}
+                {count !== undefined ? (
+                  <span
+                    className={`font-numeric rounded-full px-1.5 text-[10px] ${
+                      view.value === "not_applied" && count > 0
+                        ? "bg-primary/15 text-primary"
+                        : "text-muted-foreground"
+                    }`}
+                  >
+                    {count}
+                  </span>
                 ) : null}
               </span>
             </button>
@@ -283,7 +354,15 @@ export function WallFilterBar({
 }) {
   const [open, setOpen] = useState(false);
   const active = activeFilterCount(filters);
-  const controls = { filters, statusCounts, total, owners, onChange };
+  // Status counts cover everyone's applications, so they'd mislead in the other views.
+  const everything = filters.view === "all";
+  const controls = {
+    filters,
+    statusCounts: everything ? statusCounts : null,
+    total: everything ? total : null,
+    owners,
+    onChange,
+  };
 
   return (
     <motion.div

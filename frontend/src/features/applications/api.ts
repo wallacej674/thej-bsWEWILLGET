@@ -1,7 +1,7 @@
 /**
  * Typed feature adapters over api/client.ts. Groups session discovery, workspace
  * administration, invitations, resume uploads, application lifecycle, dashboard
- * statistics, autofill, and resume-tailoring endpoints. Backend services remain
+ * statistics, "I applied too" and "Not for me", autofill, and resume-tailoring endpoints. Backend services remain
  * responsible for authorization and persistence.
  */
 
@@ -225,6 +225,23 @@ export const applicationsApi = {
         delete_all: deleteAll,
       },
     ),
+  // Records the member's own application from a teammate's posting.
+  applyToo: (client: ApiClient, workspaceId: string, applicationId: string) =>
+    client.post<JobApplication>(
+      `/workspaces/${workspaceId}/applications/${applicationId}/apply-too`,
+    ),
+  passPosting: (client: ApiClient, workspaceId: string, applicationId: string) =>
+    client.post<void>(
+      `/workspaces/${workspaceId}/applications/${applicationId}/pass`,
+    ),
+  unpassPosting: (
+    client: ApiClient,
+    workspaceId: string,
+    applicationId: string,
+  ) =>
+    client.delete(
+      `/workspaces/${workspaceId}/applications/${applicationId}/pass`,
+    ),
   resumeTailorAnalysis: (
     client: ApiClient,
     workspaceId: string,
@@ -233,12 +250,18 @@ export const applicationsApi = {
     client.get<ResumeTailorAnalysis>(
       `/workspaces/${workspaceId}/applications/${applicationId}/ai/resume-tailor`,
     ),
+  /**
+   * `jobDescription` is used only when the application has none saved; the server keeps
+   * it with your analysis and never writes it to the application.
+   */
   generateResumeTailorAnalysis: (
     client: ApiClient,
     workspaceId: string,
     applicationId: string,
+    jobDescription?: string,
   ) =>
     client.post<ResumeTailorAnalysis>(
       `/workspaces/${workspaceId}/applications/${applicationId}/ai/resume-tailor`,
+      jobDescription ? { job_description: jobDescription } : undefined,
     ),
 };

@@ -1,6 +1,7 @@
 """Define application create/patch/read contracts, salary and URL validation, autofill
-proposals, dashboard summaries, pagination, weekly goals, and deletion requests. PATCH
-fields are merged and revalidated by ApplicationService."""
+proposals, dashboard summaries, pagination with the "not applied" and "passed" view
+counts, weekly goals, and deletion requests. PATCH fields are merged and revalidated by
+ApplicationService."""
 
 from datetime import date, datetime
 from decimal import Decimal
@@ -358,13 +359,34 @@ class ApplicationResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
     owner: ApplicationOwner
+    # The teammate whose posting this came from with "I applied too"; null when the
+    # owner found it themselves.
+    found_by: ApplicationOwner | None = None
+    # Whether the requester has their own record of this posting (active or deleted).
+    # Set on list, detail, create and apply-too responses; null elsewhere.
+    viewer_applied: bool | None = None
+    # Whether the requester marked this posting "Not for me". Set on list responses.
+    viewer_passed: bool | None = None
+    # How many active teammates recorded this posting. Set in the "not applied" and
+    # "passed" list views.
+    applicant_count: int | None = None
 
     @classmethod
     def from_application(
-        cls, application: JobApplication, owner: User
+        cls,
+        application: JobApplication,
+        owner: User,
+        found_by: User | None = None,
+        *,
+        viewer_applied: bool | None = None,
+        viewer_passed: bool | None = None,
+        applicant_count: int | None = None,
     ) -> "ApplicationResponse":
         """Copy public fields explicitly; keep internal URL keys and deletion metadata
         out of this active-record response.
+
+        ``found_by`` must be the user named by ``application.found_by_user_id``; the
+        caller loads it so list queries can join it instead of querying per row.
         """
         return cls(
             id=application.id,
@@ -391,6 +413,10 @@ class ApplicationResponse(BaseModel):
             created_at=application.created_at,
             updated_at=application.updated_at,
             owner=ApplicationOwner.from_user(owner),
+            found_by=ApplicationOwner.from_user(found_by) if found_by else None,
+            viewer_applied=viewer_applied,
+            viewer_passed=viewer_passed,
+            applicant_count=applicant_count,
         )
 
 
@@ -405,11 +431,20 @@ class Pagination(BaseModel):
     total_pages: int
 
 
+class ApplicationViewCounts(BaseModel):
+    """Unfiltered posting counts for the requester's "not applied" and "passed" views."""
+
+    not_applied: int
+    passed: int
+
+
 class ApplicationListResponse(BaseModel):
-    """Pair one bounded application page with the metadata used by browser pagination."""
+    """Pair one bounded application page with the metadata used by browser pagination,
+    plus the requester's view counts for the list's view switch."""
 
     items: list[ApplicationResponse]
     pagination: Pagination
+    view_counts: ApplicationViewCounts | None = None
 
 
 class ApplicationOwnerSummary(BaseModel):
@@ -516,6 +551,11 @@ class MyWeekResponse(BaseModel):
     total_active: int
     recently_updated: int
     total_applied_all_time: int
+    # Teammates' postings in this workspace the member has not recorded or passed on.
+    to_apply_count: int
+    # Active applications in this workspace that teammates copied from this member's
+    # postings with "I applied too".
+    found_applied_count: int
 
 
 class WeeklyGoalUpdate(BaseModel):
@@ -533,10 +573,16 @@ class DeletedApplicationResponse(ApplicationResponse):
 
     @classmethod
     def from_deleted_application(
-        cls, application: JobApplication, owner: User, deleted_by: User
+        cls,
+        application: JobApplication,
+        owner: User,
+        deleted_by: User,
+        found_by: User | None = None,
     ) -> "DeletedApplicationResponse":
         """Require deletion state and derive moderation from the actor/author difference."""
-        response = ApplicationResponse.from_application(application, owner).model_dump()
+        response = ApplicationResponse.from_application(
+            application, owner, found_by
+        ).model_dump()
         if application.deleted_at is None:
             raise ValueError("Deleted application response requires deleted_at")
         return cls(

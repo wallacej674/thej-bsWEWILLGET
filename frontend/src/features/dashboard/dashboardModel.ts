@@ -168,6 +168,19 @@ export function weekSentence(me: MyWeek): string {
   }.`;
 }
 
+/** The words after the "Not applied" count: "posting…" for one, "postings…" otherwise. */
+export function toApplySentence(count: number): string {
+  return count === 1
+    ? "posting your team applied to that you haven't yet"
+    : "postings your team applied to that you haven't yet";
+}
+
+/** Credit for the member's finds, or a nudge when nobody has applied from them yet. */
+export function findsSentence(count: number): string {
+  if (count <= 0) return "Postings you log show up for your team to apply to.";
+  return `Your finds led to ${count} teammate application${count === 1 ? "" : "s"}.`;
+}
+
 // --- Breakdown palettes ----------------------------------------------------
 
 export const STATUS_META: Record<ApplicationStatus, { label: string; color: string }> = {

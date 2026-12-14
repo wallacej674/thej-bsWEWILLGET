@@ -1,9 +1,10 @@
 /**
  * The selected application's posting, shown beside the list on wide screens: a tilting
- * hero with the company's initials in its colour, key facts, what the posting asks for
+ * hero with the company's initials in its colour, key facts (including who found it when
+ * it came from a teammate, and how many teammates applied), what the posting asks for
  * (skill chips and the top few qualifications, with the full text folded away) or else
- * the saved description, notes, and links to the posting, the edit form (author only)
- * and the details drawer.
+ * the saved description, notes, and links to the posting, the edit form (author only),
+ * the caller's actions ("I applied too", "Not for me") and the details drawer.
  * Content cross-fades with a blur when the selection changes.
  */
 
@@ -24,7 +25,7 @@ import { ArrangementChip, OwnerAvatar, StatusBadge, Tag } from "./wallParts";
 const MAX_TILT_DEGREES = 5;
 
 const SECONDARY_ACTION =
-  "inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-xs text-subtle transition-colors hover:border-primary/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60";
+  "inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-xs text-subtle transition-colors hover:border-primary/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 disabled:cursor-not-allowed disabled:opacity-50";
 
 /** One labelled fact; facts settle in one after another when the preview changes. */
 function Fact({ label, order, children }: { label: string; order: number; children: ReactNode }) {
@@ -45,11 +46,14 @@ export function ApplicationPreview({
   application,
   canEdit,
   onOpen,
+  actions,
 }: {
   application: JobApplication;
   canEdit: boolean;
   /** Receives the "Open details" button so focus can return to it when details close. */
   onOpen(application: JobApplication, opener: HTMLElement | null): void;
+  /** Extra footer actions, placed before "Open details". */
+  actions?: ReactNode;
 }) {
   const openButton = useRef<HTMLButtonElement>(null);
   const reduce = useReducedMotion();
@@ -141,6 +145,16 @@ export function ApplicationPreview({
             <Fact label="Logged by" order={3}>
               <OwnerAvatar owner={application.owner} size={20} />
               <span className="truncate">{application.owner.display_name}</span>
+              {application.found_by ? (
+                <span className="truncate text-xs text-muted-foreground">
+                  · found by {application.found_by.display_name}
+                </span>
+              ) : null}
+              {(application.applicant_count ?? 0) > 1 ? (
+                <span className="truncate text-xs text-muted-foreground">
+                  · {application.applicant_count} teammates applied
+                </span>
+              ) : null}
             </Fact>
           </dl>
 
@@ -182,6 +196,7 @@ export function ApplicationPreview({
                 <Pencil size={12} aria-hidden="true" /> Edit
               </Link>
             ) : null}
+            {actions}
             <button
               ref={openButton}
               type="button"

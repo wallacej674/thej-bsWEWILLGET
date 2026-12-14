@@ -1,12 +1,14 @@
 /**
  * Application-specific resume analysis view: readiness checks, generation state, match
  * score, keyword gaps, suggested sections, and copy controls. useResumeTailor owns API
- * state and tailorModel organizes the result.
+ * state and tailorModel organizes the result. On a teammate's record with no saved job
+ * description, the checklist offers to fetch it from the posting or paste it, for your
+ * analysis only.
  */
 
-import { useId } from "react";
+import { useId, useState } from "react";
 import { Link } from "react-router";
-import { Check, Copy, Plus, Sparkles, TriangleAlert } from "lucide-react";
+import { Check, ClipboardPaste, Copy, Download, Plus, Sparkles, TriangleAlert } from "lucide-react";
 import { motion } from "motion/react";
 import { toast } from "sonner";
 
@@ -175,9 +177,86 @@ function GenerateButton({ tailor }: { tailor: ResumeTailor }) {
   );
 }
 
+const LINK = "text-xs font-medium text-primary hover:text-primary/80 disabled:cursor-not-allowed disabled:opacity-50";
+
+/** "Using the description you added" with a way to swap it, for teammates' records. */
+function SuppliedNote({ tailor, owner }: { tailor: ResumeTailor; owner: string }) {
+  return (
+    <p className="text-[11px] text-muted-foreground">
+      Using the description you added ({tailor.suppliedDescription.trim().length.toLocaleString()} characters). Only
+      your analysis uses it; {owner}&rsquo;s record isn&rsquo;t changed.{" "}
+      <button type="button" onClick={() => tailor.setSuppliedDescription("")} className={LINK}>
+        Change
+      </button>
+    </p>
+  );
+}
+
 /**
- * Show missing prerequisites and link to controls the current user can edit; another
- * author must update their own application description.
+ * Where you can't edit the record and it has no description: fetch it from the posting
+ * with autofill, or paste it. Falls back to pasting when the fetch fails.
+ */
+function DescriptionSource({ tailor, owner }: { tailor: ResumeTailor; owner: string }) {
+  const [pasting, setPasting] = useState(false);
+  const [draft, setDraft] = useState("");
+  const fieldId = useId();
+  const open = pasting || Boolean(tailor.fetchError);
+  return (
+    <div className="space-y-2 rounded-lg border border-border bg-card p-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => void tailor.fetchDescription()}
+          disabled={tailor.fetchingDescription}
+          className={SECONDARY_BUTTON}
+        >
+          <Download size={12} aria-hidden="true" />
+          {tailor.fetchingDescription ? "Reading the posting…" : "Fetch from posting"}
+        </button>
+        <button type="button" onClick={() => setPasting(true)} className={SECONDARY_BUTTON}>
+          <ClipboardPaste size={12} aria-hidden="true" /> Paste it
+        </button>
+      </div>
+      {tailor.fetchError ? (
+        <p role="alert" className="text-xs text-warning">
+          {tailor.fetchError}
+        </p>
+      ) : null}
+      {open ? (
+        <div className="space-y-2">
+          <label htmlFor={fieldId} className="block text-xs font-medium text-foreground">
+            Job description
+          </label>
+          <textarea
+            id={fieldId}
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            rows={6}
+            maxLength={20000}
+            placeholder="Paste the posting's description"
+            className="w-full rounded-lg border border-border bg-input px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/40"
+          />
+          <button
+            type="button"
+            onClick={() => tailor.setSuppliedDescription(draft)}
+            disabled={!draft.trim()}
+            className={SECONDARY_BUTTON}
+          >
+            Use this description
+          </button>
+        </div>
+      ) : null}
+      <p className="text-[11px] text-muted-foreground">
+        Only your analysis uses it; {owner}&rsquo;s record isn&rsquo;t changed. If you click &ldquo;I applied&rdquo;, your
+        copy keeps it.
+      </p>
+    </div>
+  );
+}
+
+/**
+ * Show missing prerequisites and link to controls the current user can edit. On another
+ * member's record without a description, offer to fetch or paste one instead.
  */
 function Readiness({
   tailor,
@@ -188,13 +267,15 @@ function Readiness({
   application: JobApplication;
   canEdit: boolean;
 }) {
-  const link = "text-xs font-medium text-primary hover:text-primary/80";
+  const owner = application.owner.display_name.split(" ")[0];
+  const supplying = !canEdit && !tailor.savedDescription;
+  const supplied = tailor.suppliedDescription.trim().length > 0;
   const steps = [
     {
       done: tailor.resumeUploaded === true,
       label: "Upload your résumé",
       action: (
-        <Link to="/profile" className={link}>
+        <Link to="/profile" className={LINK}>
           Go to Profile
         </Link>
       ),
@@ -203,14 +284,10 @@ function Readiness({
       done: tailor.jobDescriptionReady,
       label: "Add the job description",
       action: canEdit ? (
-        <Link to={`/applications/${application.id}/edit`} className={link}>
+        <Link to={`/applications/${application.id}/edit`} className={LINK}>
           Edit application
         </Link>
-      ) : (
-        <span className="text-xs text-muted-foreground">
-          Ask {application.owner.display_name.split(" ")[0]} to add it
-        </span>
-      ),
+      ) : null,
     },
   ];
   return (
@@ -240,6 +317,8 @@ function Readiness({
           </li>
         ))}
       </ol>
+      {supplying && !tailor.jobDescriptionReady ? <DescriptionSource tailor={tailor} owner={owner} /> : null}
+      {supplying && supplied ? <SuppliedNote tailor={tailor} owner={owner} /> : null}
     </div>
   );
 }
@@ -314,7 +393,8 @@ function AnalysisView({
         ))}
       </div>
       <p className="text-[11px] text-muted-foreground">
-        Generated with {analysis.provider_name} · {analysis.model_name}. Review suggestions before using them.
+        Generated with {analysis.provider_name} · {analysis.model_name}
+        {analysis.job_description ? ", from a job description you added" : ""}. Review suggestions before using them.
       </p>
     </>
   );
@@ -387,6 +467,11 @@ export function ResumeTailorWorkspace({
             <div className="mt-4">
               <GenerateButton tailor={tailor} />
             </div>
+            {!tailor.savedDescription && tailor.suppliedDescription.trim() ? (
+              <div className="mx-auto mt-4 max-w-sm">
+                <SuppliedNote tailor={tailor} owner={application.owner.display_name.split(" ")[0]} />
+              </div>
+            ) : null}
           </div>
         )}
       </div>

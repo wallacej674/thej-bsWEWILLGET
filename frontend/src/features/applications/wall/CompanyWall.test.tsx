@@ -1,7 +1,8 @@
 /**
- * Check the application list, the wide-screen posting preview, filters, drawer
- * interactions, and author/moderator action controls using supplied application data and
- * callbacks. jsdom has no matchMedia, so tests run in the narrow (no preview) layout unless
+ * Check the application list, the wide-screen posting preview, filters (including the
+ * All / Not applied / Passed view switch), drawer interactions, author/moderator action
+ * controls, and "I applied too" / "Not for me" / "Bring back" on teammates' postings you
+ * haven't recorded, using supplied application data and callbacks. jsdom has no matchMedia, so tests run in the narrow (no preview) layout unless
  * they opt into a wide screen.
  */
 
@@ -44,6 +45,7 @@ function application(id: string, company: string, owner = jonathan): JobApplicat
 }
 
 const filters: ApplicationFilters = {
+  view: "all",
   search: "",
   ownerId: "",
   status: "",
@@ -278,6 +280,78 @@ describe("CompanyWall", () => {
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(screen.getByRole("button", { name: /^Lakefront Health/ })).toHaveFocus();
+  });
+
+  it("marks teammates' postings I haven't applied to and offers I applied too", async () => {
+    stubWideScreen();
+    const onPostingAction = vi.fn(() => Promise.resolve(true));
+    renderWall({
+      applications: [
+        { ...application("app-2", "Harbor & Pine", kareem), viewer_applied: false, viewer_passed: false },
+        { ...application("app-5", "Passed Co", kareem), viewer_applied: false, viewer_passed: true },
+        { ...application("app-3", "Northwind", kareem), viewer_applied: true, viewer_passed: false },
+        {
+          ...application("app-4", "Closed Co", kareem),
+          viewer_applied: false,
+          viewer_passed: false,
+          status: "closed",
+        },
+        { ...application("app-1", "Lakefront Health"), viewer_applied: true },
+      ],
+      onPostingAction,
+    });
+
+    expect(screen.getByRole("button", { name: /^Harbor & Pine.*You haven't applied/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Passed Co.*You passed on it/ })).toBeInTheDocument();
+    for (const name of [/^Northwind/, /^Closed Co/, /^Lakefront Health/]) {
+      expect(screen.getByRole("button", { name })).not.toHaveAccessibleName(/You haven't applied|You passed/);
+    }
+
+    // The preview shows the first row, Harbor & Pine.
+    fireEvent.click(screen.getByRole("button", { name: "I applied too" }));
+    await waitFor(() =>
+      expect(onPostingAction).toHaveBeenCalledWith(expect.objectContaining({ id: "app-2" }), "apply"),
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Not for me/ }));
+    await waitFor(() =>
+      expect(onPostingAction).toHaveBeenCalledWith(expect.objectContaining({ id: "app-2" }), "pass"),
+    );
+
+    // Also offered in the drawer, but not for a closed posting or one I already have.
+    fireEvent.click(screen.getByRole("button", { name: "Open details" }));
+    const drawer = await screen.findByRole("dialog", { name: "Harbor & Pine" });
+    expect(within(drawer).getByRole("button", { name: /I applied too/ })).toBeInTheDocument();
+    fireEvent.click(within(drawer).getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    // A passed posting offers Bring back instead of Not for me.
+    fireEvent.click(screen.getByRole("button", { name: /^Passed Co/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Bring back/ }));
+    await waitFor(() =>
+      expect(onPostingAction).toHaveBeenCalledWith(expect.objectContaining({ id: "app-5" }), "bring_back"),
+    );
+
+    // The preview cross-fades to the new selection.
+    fireEvent.click(screen.getByRole("button", { name: /^Closed Co/ }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "I applied too" })).toBeNull());
+  });
+
+  it("switches views with counts and shows a caught-up state", () => {
+    const props = renderWall({
+      applications: [],
+      filters: { ...filters, view: "not_applied" },
+      viewCounts: { not_applied: 0, passed: 3 },
+    });
+
+    const views = screen.getByRole("group", { name: "Show" });
+    expect(within(views).getByRole("button", { name: /Not applied/ })).toHaveAttribute("aria-pressed", "true");
+    expect(within(views).getByRole("button", { name: /Passed/ })).toHaveTextContent("3");
+    expect(screen.getByText("You're caught up")).toBeInTheDocument();
+
+    fireEvent.click(within(views).getByRole("button", { name: /Passed/ }));
+    expect(props.onFiltersChange).toHaveBeenCalledWith({ view: "passed" });
+    fireEvent.click(screen.getByRole("button", { name: "Show all applications" }));
+    expect(props.onFiltersChange).toHaveBeenCalledWith({ view: "all" });
   });
 
   it("offers edit to the author and delete to the author or a moderator", async () => {

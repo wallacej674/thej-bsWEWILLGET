@@ -10,6 +10,7 @@ from app.models.login_throttle import LoginThrottleBucket
 from app.models.membership import WorkspaceMembership
 from app.models.password_reset import PasswordResetToken
 from app.models.pending_registration import PendingRegistration
+from app.models.posting_pass import PostingPass
 from app.models.rate_limit import RateLimitCounter
 from app.models.resume import UserResume
 from app.models.user import User
@@ -25,6 +26,7 @@ __all__ = [
     "LoginThrottleBucket",
     "PasswordResetToken",
     "PendingRegistration",
+    "PostingPass",
     "RateLimitCounter",
     "User",
     "UserResume",

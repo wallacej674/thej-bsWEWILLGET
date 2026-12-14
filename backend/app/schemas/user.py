@@ -24,6 +24,8 @@ class AccountExport(BaseModel):
     applications: list[dict[str, Any]]
     resume: dict[str, Any] | None
     analyses: list[dict[str, Any]]
+    # Postings this person marked "Not for me".
+    passed_postings: list[dict[str, Any]]
 
 
 class CurrentUserResponse(BaseModel):

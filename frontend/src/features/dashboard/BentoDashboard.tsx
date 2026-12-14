@@ -6,7 +6,7 @@
 
 import { type ReactNode, useEffect, useId, useState } from "react";
 import { Link } from "react-router";
-import { Check, ChevronRight, Flame, Plus, Target } from "lucide-react";
+import { Check, ChevronRight, Flame, Plus, Sparkles, Target } from "lucide-react";
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
 
 import type {
@@ -27,12 +27,14 @@ import {
   PACE_META,
   appliedAgo,
   deriveDashboard,
+  findsSentence,
   greeting,
   isQuiet,
   lastAppliedLabel,
   paceOf,
   teamForRings,
   timeAgo,
+  toApplySentence,
   weekRange,
   weekSentence,
 } from "./dashboardModel";
@@ -465,6 +467,44 @@ export function BentoDashboard({
             <StatusStrip counts={data.summary.status_counts} />
           </SpotlightTile>
 
+          <SpotlightTile delay={0.15} className="p-5 sm:col-span-2">
+            <section aria-label="From your team" className="flex h-full flex-col">
+              <h2 className={EYEBROW}>From your team</h2>
+              {me.to_apply_count > 0 ? (
+                <div className="mt-3 flex items-end gap-3">
+                  <p className="font-numeric text-[2.6rem] leading-none text-foreground">
+                    <CountUp value={me.to_apply_count} />
+                  </p>
+                  <p className="pb-1 text-xs leading-snug text-muted-foreground">
+                    {toApplySentence(me.to_apply_count)}
+                  </p>
+                </div>
+              ) : (
+                <p className="mt-3 flex items-center gap-2 text-sm text-foreground">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-success/15 text-success">
+                    <Check size={15} aria-hidden="true" />
+                  </span>
+                  You&rsquo;re caught up on your team&rsquo;s finds
+                </p>
+              )}
+              <p className="mt-3 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                <Sparkles size={12} aria-hidden="true" className="text-primary" />
+                {findsSentence(me.found_applied_count)}
+              </p>
+              <Link
+                to={me.to_apply_count > 0 ? "/applications?view=not_applied" : "/applications"}
+                className="group/apply mt-auto flex items-center gap-1 pt-4 text-xs font-semibold text-primary"
+              >
+                {me.to_apply_count > 0 ? "Start applying" : "View all applications"}
+                <ChevronRight
+                  size={14}
+                  aria-hidden="true"
+                  className="transition-transform group-hover/apply:translate-x-1"
+                />
+              </Link>
+            </section>
+          </SpotlightTile>
+
           <SpotlightTile delay={0.18} className="p-5 sm:col-span-2">
             <div className="flex items-center justify-between">
               <h2 className={EYEBROW}>Recent activity</h2>
@@ -531,7 +571,7 @@ export function BentoDashboard({
             <WeekBars weeks={view.weeks} mine={view.mine} />
           </SpotlightTile>
 
-          <SpotlightTile delay={0.36} className="p-5">
+          <SpotlightTile delay={0.36} className="p-5 lg:col-span-2">
             {me.oldest_open ? (
               <Link
                 to={`/applications/${me.oldest_open.application_id}`}
@@ -564,7 +604,7 @@ export function BentoDashboard({
             )}
           </SpotlightTile>
 
-          <SpotlightTile delay={0.42} className="p-5">
+          <SpotlightTile delay={0.42} className="p-5 lg:col-span-2">
             <h2 className={`${EYEBROW} mb-4`}>Work arrangement</h2>
             <ArrangementDonut counts={data.summary.work_arrangement_counts} />
           </SpotlightTile>

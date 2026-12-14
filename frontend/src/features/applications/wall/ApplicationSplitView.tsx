@@ -2,14 +2,17 @@
  * The Applications list beside a sticky preview of the selected posting. On wide screens a
  * click or ↑/↓ moves the preview and "Open details" (or a double-click) opens the drawer;
  * below the lg breakpoint there is no preview, so a row opens the drawer directly.
+ * Teammates' postings you haven't recorded are marked, and their preview offers "I applied
+ * too" when the caller supports it.
  */
 
-import { type KeyboardEvent, useRef, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useRef, useState } from "react";
 import { AnimatePresence } from "motion/react";
 
 import type { JobApplication } from "../types";
 import { ApplicationPreview } from "./ApplicationPreview";
 import { ApplicationRow } from "./ApplicationRow";
+import type { PostingMarker } from "./wallModel";
 import { useMediaQuery } from "./useMediaQuery";
 
 /**
@@ -26,12 +29,18 @@ export function ApplicationSplitView({
   applications,
   newestFirst,
   canEdit,
+  marker,
+  renderActions,
   onOpen,
 }: {
   applications: JobApplication[];
   /** True when the first item is the newest application (default ordering, page 1). */
   newestFirst: boolean;
   canEdit(application: JobApplication): boolean;
+  /** The row pill for a teammate's posting you have no record of. */
+  marker(application: JobApplication): PostingMarker;
+  /** Extra preview actions ("I applied too", "Not for me") for one application. */
+  renderActions?(application: JobApplication): ReactNode;
   onOpen(application: JobApplication, opener: HTMLElement | null): void;
 }) {
   const previews = useMediaQuery(WIDE);
@@ -67,6 +76,7 @@ export function ApplicationSplitView({
               application={application}
               index={index}
               newest={newestFirst && index === 0}
+              marker={marker(application)}
               previews={previews}
               selected={application.id === selected?.id}
               onActivate={activate}
@@ -77,7 +87,12 @@ export function ApplicationSplitView({
       </ul>
       {previews && selected ? (
         <div className="sticky top-6">
-          <ApplicationPreview application={selected} canEdit={canEdit(selected)} onOpen={onOpen} />
+          <ApplicationPreview
+            application={selected}
+            canEdit={canEdit(selected)}
+            onOpen={onOpen}
+            actions={renderActions?.(selected)}
+          />
         </div>
       ) : null}
     </div>

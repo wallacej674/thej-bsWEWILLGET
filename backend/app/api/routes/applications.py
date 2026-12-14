@@ -1,6 +1,6 @@
-"""Translate application CRUD, autofill, deleted-bin, dashboard, and weekly-goal HTTP
-requests into service calls. Workspace access and route-specific rate limits are
-enforced here before business rules run."""
+"""Translate application CRUD, autofill, deleted-bin, dashboard, weekly-goal, and
+"I applied too" / "Not for me" HTTP requests into service calls. Workspace access and
+route-specific rate limits are enforced here before business rules run."""
 
 from typing import Annotated, Literal
 from uuid import UUID
@@ -10,7 +10,12 @@ from fastapi import APIRouter, Depends, Query, Response, status
 from app.api.dependencies.current_user import CurrentUser, DatabaseSession
 from app.api.dependencies.rate_limits import limit_per_user
 from app.api.dependencies.workspace_access import WorkspaceAccess
-from app.core.enums import ApplicationStatus, EmploymentType, WorkArrangement
+from app.core.enums import (
+    ApplicationStatus,
+    ApplicationView,
+    EmploymentType,
+    WorkArrangement,
+)
 from app.core.security_events import security_event
 from app.core.settings import get_settings
 from app.schemas.application import (
@@ -101,8 +106,10 @@ def set_weekly_goal(
 @router.get("", response_model=ApplicationListResponse)
 def list_applications(
     workspace_id: UUID,
+    current_user: CurrentUser,
     _membership: WorkspaceAccess,
     session: DatabaseSession,
+    view: ApplicationView = ApplicationView.ALL,
     search: Annotated[str | None, Query(max_length=200)] = None,
     owner_id: UUID | None = None,
     status_filter: Annotated[ApplicationStatus | None, Query(alias="status")] = None,
@@ -115,10 +122,16 @@ def list_applications(
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
 ) -> ApplicationListResponse:
-    """Read an active workspace page; filters do not choose mutation ownership."""
+    """Read an active workspace page; filters do not choose mutation ownership.
+
+    ``view`` narrows to teammates' postings the requester hasn't recorded
+    (``not_applied``) or passed on (``passed``), one row per posting.
+    """
     return application_service.list_active(
         session,
         workspace_id,
+        current_user,
+        view=view,
         search=search.strip() or None if search else None,
         owner_id=owner_id,
         status=status_filter,
@@ -217,11 +230,14 @@ async def autofill_job_posting(
 def get_application(
     workspace_id: UUID,
     application_id: UUID,
+    current_user: CurrentUser,
     _membership: WorkspaceAccess,
     session: DatabaseSession,
 ) -> ApplicationResponse:
     """Resolve a visible active record using both route IDs and verified membership."""
-    return application_service.get_active(session, workspace_id, application_id)
+    return application_service.get_active(
+        session, workspace_id, application_id, current_user
+    )
 
 
 @router.patch("/{application_id}", response_model=ApplicationResponse)
@@ -254,6 +270,54 @@ def delete_application(
     """
     application_service.soft_delete(
         session, workspace_id, application_id, current_user, membership
+    )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/{application_id}/apply-too",
+    response_model=ApplicationResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def apply_too(
+    workspace_id: UUID,
+    application_id: UUID,
+    current_user: CurrentUser,
+    _membership: WorkspaceAccess,
+    session: DatabaseSession,
+) -> ApplicationResponse:
+    """Create the requester's own record from a teammate's posting; theirs is unchanged."""
+    return application_service.apply_too(
+        session, workspace_id, application_id, current_user
+    )
+
+
+@router.post("/{application_id}/pass", status_code=status.HTTP_204_NO_CONTENT)
+def pass_posting(
+    workspace_id: UUID,
+    application_id: UUID,
+    current_user: CurrentUser,
+    _membership: WorkspaceAccess,
+    session: DatabaseSession,
+) -> Response:
+    """Hide this posting from the requester's "not applied" view only."""
+    application_service.pass_posting(
+        session, workspace_id, application_id, current_user
+    )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.delete("/{application_id}/pass", status_code=status.HTTP_204_NO_CONTENT)
+def unpass_posting(
+    workspace_id: UUID,
+    application_id: UUID,
+    current_user: CurrentUser,
+    _membership: WorkspaceAccess,
+    session: DatabaseSession,
+) -> Response:
+    """Return a passed posting to the requester's "not applied" view."""
+    application_service.unpass_posting(
+        session, workspace_id, application_id, current_user
     )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 

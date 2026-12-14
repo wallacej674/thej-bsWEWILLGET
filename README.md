@@ -154,6 +154,16 @@ members and applications. It prints the new workspace and owner UUIDs:
 uv run python -m app.db.seed_scale --members 150 --apps-per-member 3
 ```
 
+To try team numbers and the Applications "Not applied" view with a realistic
+crowd, add ten fictional teammates and their applications to the seeded workspace
+(development only, safe to rerun). Set `SEED_TEAM_PASSWORD` to give them a shared
+password so you can sign in as them; it is never printed:
+
+```powershell
+$env:SEED_TEAM_PASSWORD = "<a password you choose>"
+uv run python -m app.db.seed_team
+```
+
 In a second terminal, configure and start the frontend:
 
 ```powershell

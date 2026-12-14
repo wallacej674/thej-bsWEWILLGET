@@ -1,6 +1,6 @@
 /**
  * Frontend contracts for backend JSON: users, workspace roles, applications, pagination,
- * dashboard aggregates, autofill suggestions, and resume analyses. Date and decimal salary
+ * dashboard aggregates, list views, autofill suggestions, and resume analyses. Date and decimal salary
  * fields retain the API string representation; changing these types alone does not
  * validate server responses.
  */
@@ -115,6 +115,29 @@ export interface JobApplication {
   created_at: string;
   updated_at: string;
   owner: OwnerSummary;
+  /** The teammate whose posting this was copied from with "I applied too"; null otherwise. */
+  found_by?: OwnerSummary | null;
+  /**
+   * Whether you have your own record of this posting (active or deleted). Set on list
+   * and detail responses; null or absent where the server didn't work it out.
+   */
+  viewer_applied?: boolean | null;
+  /** Whether you marked this posting "Not for me". Set on list responses. */
+  viewer_passed?: boolean | null;
+  /** How many teammates recorded this posting; set in the "not_applied" and "passed" views. */
+  applicant_count?: number | null;
+}
+
+/**
+ * Which applications the list shows: everyone's records, teammates' postings you haven't
+ * applied to or passed on (one row per posting), or the ones you passed on.
+ */
+export type ApplicationView = "all" | "not_applied" | "passed";
+
+/** Posting counts for the view switch; they ignore the list's other filters. */
+export interface ApplicationViewCounts {
+  not_applied: number;
+  passed: number;
 }
 
 /** How strongly a posting asks for a skill or qualification. */
@@ -179,6 +202,8 @@ export interface ResumeTailorAnalysis {
   provider_name: string;
   model_name: string;
   result: ResumeTailorResult;
+  /** The job description you supplied because the application had none saved. */
+  job_description?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -211,6 +236,8 @@ export interface Pagination {
 export interface PaginatedApplications<T = JobApplication> {
   items: T[];
   pagination: Pagination;
+  /** Sent with the applications list only. */
+  view_counts?: ApplicationViewCounts;
 }
 
 /**
@@ -429,6 +456,10 @@ export interface MyWeek {
   total_active: number;
   recently_updated: number;
   total_applied_all_time: number;
+  /** Teammates' postings in this workspace the member hasn't recorded or passed on. */
+  to_apply_count: number;
+  /** Applications teammates recorded from this member's postings with "I applied too". */
+  found_applied_count: number;
 }
 
 /**
@@ -454,6 +485,7 @@ export interface WorkspaceInvitationListResponse {
  * camelCase names to the HTTP parameter contract.
  */
 export interface ApplicationFilters {
+  view: ApplicationView;
   search: string;
   ownerId: string;
   status: ApplicationStatus | "";

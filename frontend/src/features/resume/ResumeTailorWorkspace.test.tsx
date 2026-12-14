@@ -1,6 +1,7 @@
 /**
- * Check saved analysis, generation, prerequisite/provider errors, and the links
- * offered when resume or job-description input is missing.
+ * Check saved analysis, generation, prerequisite/provider errors, the links offered when
+ * resume or job-description input is missing, and fetching or pasting a description for
+ * a teammate's record that has none.
  */
 
 import { fireEvent, render, screen, within } from "@testing-library/react";
@@ -14,6 +15,7 @@ import { ResumeTailorWorkspace } from "./ResumeTailorWorkspace";
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const ANALYSIS_PATH = "/workspaces/workspace-1/applications/application-1/ai/resume-tailor";
+const AUTOFILL_PATH = "/workspaces/workspace-1/applications/autofill";
 
 const application: JobApplication = {
   id: "application-1",
@@ -59,7 +61,10 @@ const analysis: ResumeTailorAnalysis = {
 
 const notFound = () => new ApiError(404, "ai_analysis_not_found", "Not found.");
 
-/** A fake client: `saved` is the stored analysis (null = 404), `resume` the profile résumé. */
+/**
+ * A fake client: `saved` is the stored analysis (null = 404), `resume` the profile résumé,
+ * `generate` answers POSTs (autofill included, so tests can route by path).
+ */
 function fakeClient({
   saved = null as ResumeTailorAnalysis | null,
   resume = { id: "resume-1" } as unknown,
@@ -124,7 +129,8 @@ describe("ResumeTailorWorkspace", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Tailor my résumé/ }));
 
     expect(await screen.findByText("Python engineer focused on AI-ready APIs.")).toBeInTheDocument();
-    expect(client.post).toHaveBeenCalledWith(ANALYSIS_PATH);
+    // The application has its own description, so none is sent.
+    expect(client.post).toHaveBeenCalledWith(ANALYSIS_PATH, undefined);
   });
 
   it("shows provider or prerequisite errors", async () => {
@@ -145,8 +151,55 @@ describe("ResumeTailorWorkspace", () => {
 
     const steps = await screen.findByRole("list", { name: "Before you start" });
     expect(within(steps).getByRole("link", { name: "Go to Profile" })).toHaveAttribute("href", "/profile");
-    expect(within(steps).getByText("Ask Kareem to add it")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Fetch from posting/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Paste it/ })).toBeInTheDocument();
+    expect(screen.getByText(/Kareem’s record isn’t changed/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Tailor my résumé/ })).toBeNull();
+  });
+
+  it("tailors a teammate's posting from a pasted description", async () => {
+    const client = fakeClient();
+    renderWorkspace(client, { application: { ...application, job_description: null }, canEdit: false });
+
+    fireEvent.click(await screen.findByRole("button", { name: /Paste it/ }));
+    fireEvent.change(screen.getByLabelText("Job description"), {
+      target: { value: "Python APIs and evaluation" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Use this description" }));
+    expect(screen.getByText(/Using the description you added/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Tailor my résumé/ }));
+
+    expect(await screen.findByText("Python engineer focused on AI-ready APIs.")).toBeInTheDocument();
+    expect(client.post).toHaveBeenCalledWith(ANALYSIS_PATH, { job_description: "Python APIs and evaluation" });
+  });
+
+  it("fetches the description from the posting", async () => {
+    const generate = vi.fn(async (path: string) => {
+      if (path === AUTOFILL_PATH) return { fields: { job_description: "Build LLM tooling." } };
+      return analysis;
+    });
+    const client = fakeClient({ generate });
+    renderWorkspace(client, { application: { ...application, job_description: null }, canEdit: false });
+
+    fireEvent.click(await screen.findByRole("button", { name: /Fetch from posting/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Tailor my résumé/ }));
+
+    expect(await screen.findByText("Python engineer focused on AI-ready APIs.")).toBeInTheDocument();
+    expect(generate).toHaveBeenCalledWith(AUTOFILL_PATH, { job_posting_url: "https://jobs.example.test/wellfit" });
+    expect(generate).toHaveBeenCalledWith(ANALYSIS_PATH, { job_description: "Build LLM tooling." });
+  });
+
+  it("offers pasting when the posting can't be read", async () => {
+    const generate = vi.fn().mockRejectedValue(new ApiError(422, "autofill_failed", "Nope."));
+    renderWorkspace(fakeClient({ generate }), {
+      application: { ...application, job_description: null },
+      canEdit: false,
+    });
+
+    fireEvent.click(await screen.findByRole("button", { name: /Fetch from posting/ }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't read that posting. Paste the description instead.");
+    expect(screen.getByLabelText("Job description")).toBeInTheDocument();
   });
 
   it("links the owner to editing the job description", async () => {

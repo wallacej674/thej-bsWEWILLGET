@@ -1,6 +1,7 @@
 """Generate or retrieve per-user resume analysis for a visible application. Validate
 resume/job-description readiness, reserve durable quota before provider work, validate
-output, and save provider/model provenance."""
+output, and save provider/model provenance. When the application has no saved job
+description, the requester may supply one; it is kept with their analysis only."""
 
 from dataclasses import dataclass
 from uuid import UUID
@@ -87,17 +88,33 @@ class AiAnalysisService:
         application_id: UUID,
         current_user: User,
         provider: AiProvider,
+        supplied_job_description: str | None = None,
     ) -> ResumeTailorAnalysisResponse:
-        """Reserve durable quota, validate provider output, and save this user's analysis."""
+        """Reserve durable quota, validate provider output, and save this user's analysis.
+
+        The application's saved description always wins. Without one, use the
+        description supplied now, else the one supplied for an earlier run.
+        """
         application = self._require_active_application(
             session, workspace_id, application_id
         )
-        if not application.job_description or not application.job_description.strip():
-            raise AppError(
-                400,
-                "job_description_required",
-                "Add a job description before tailoring a resume.",
+        supplied: str | None = None
+        if application.job_description and application.job_description.strip():
+            job_description = application.job_description
+        else:
+            previous = self._analyses.get_resume_tailor_analysis(
+                session, application.id, current_user.id, PROMPT_VERSION
             )
+            supplied = supplied_job_description or (
+                previous.job_description if previous is not None else None
+            )
+            if not supplied:
+                raise AppError(
+                    400,
+                    "job_description_required",
+                    "Add a job description before tailoring a resume.",
+                )
+            job_description = supplied
         resume = self._resumes.get_for_user(session, current_user.id)
         if resume is None:
             raise AppError(
@@ -115,7 +132,7 @@ class AiAnalysisService:
         prompt = ResumeTailorPrompt(
             company_name=application.company_name,
             job_title=application.job_title,
-            job_description=application.job_description,
+            job_description=job_description,
             resume_text=resume.extracted_text,
             ats_warnings=resume.parser_warnings,
         )
@@ -146,12 +163,14 @@ class AiAnalysisService:
                 provider_name=provider.name,
                 model_name=provider.model,
                 result=result_data,
+                job_description=supplied,
             )
             session.add(analysis)
         else:
             analysis.provider_name = provider.name
             analysis.model_name = provider.model
             analysis.result = result_data
+            analysis.job_description = supplied
             analysis.updated_at = utc_now()
         try:
             session.commit()

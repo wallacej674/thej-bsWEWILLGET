@@ -28,6 +28,7 @@ const salary = (overrides: Partial<JobApplication>) => ({
 });
 
 const filters: ApplicationFilters = {
+  view: "all",
   search: "",
   ownerId: "",
   status: "",

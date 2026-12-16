@@ -1,6 +1,6 @@
 # Complete project file index
 
-This inventory documents **385 project files** in the current checkout. It includes tracked files and meaningful new source/fixtures/reports present while documenting; it excludes installed dependencies, caches, build output, local secret files, and Git internals.
+This inventory documents **392 project files** in the current checkout. It includes tracked files and meaningful new source/fixtures/reports present while documenting; it excludes installed dependencies, caches, build output, local secret files, and Git internals.
 
 Each heading links directly to the source. “Uses” and “Used by” show selected direct local imports, not every runtime call or dependency-injection relationship. “Entry points” names useful symbols to search for. Test names are representative examples; open the test file for all cases.
 
@@ -2668,7 +2668,7 @@ Used by: [frontend/src/features/applications/wall/CompanyWall.tsx](../../fronten
 
 ## Configuration, operations, and existing documentation
 
-63 files.
+70 files.
 
 ### [.github/dependabot.yml](../../.github/dependabot.yml)
 
@@ -2701,6 +2701,14 @@ Record exact accepted secret-scanner finding fingerprints. These suppressions ar
 ### [.pre-commit-config.yaml](../../.pre-commit-config.yaml)
 
 Configure optional local Ruff lint/fix and formatting hooks limited to backend files; CI remains the shared validation gate.
+
+### [AGENTS.md](../../AGENTS.md)
+
+Tell coding agents where this repo tracks issues (GitHub Issues), which triage labels it uses, and where its domain docs live, each pointing to a file under docs/agents/. Claude Code loads it automatically while no CLAUDE.md exists.
+
+### [CONTEXT.md](../../CONTEXT.md)
+
+Define the project's domain terms (Posting, Posting key, Application, Job board) and the words to avoid. A glossary only, with no implementation detail; terms are added as decisions settle them.
 
 ### [README.md](../../README.md)
 
@@ -2774,6 +2782,18 @@ Record user-created workspaces and owner-issued email invitations, including how
 
 Record the admin role as application moderation authority without owner-only workspace/member/invitation management.
 
+### [docs/agents/domain.md](../../docs/agents/domain.md)
+
+Tell agents to read CONTEXT.md, docs/domain-model.md, and the relevant ADRs before exploring, to use the glossary's terms, and to call out any conflict with an ADR.
+
+### [docs/agents/issue-tracker.md](../../docs/agents/issue-tracker.md)
+
+Record the gh commands agents use for issues, and how /wayfinder represents its map, child tickets, blocking, and claims on GitHub. Pull requests are not treated as triage requests.
+
+### [docs/agents/triage-labels.md](../../docs/agents/triage-labels.md)
+
+Map the five triage roles used by the engineering skills to this repo's label names, which are the defaults.
+
 ### [docs/architecture.md](../../docs/architecture.md)
 
 Provide the concise current architecture, request flow, identity/membership/ownership distinctions, and links to the deeper codebase guide.
@@ -2817,6 +2837,14 @@ Explain current user/workspace/application relationships, explicit invitation ac
 ### [docs/frontend-backend-integration.md](../../docs/frontend-backend-integration.md)
 
 Explain the browser/API connection, cookie/CSRF behavior, local startup, route flow, and manual integration smoke checklist.
+
+### [docs/job-discovery/plan.md](../../docs/job-discovery/plan.md)
+
+Plan Job Discovery, the feature that finds postings matching each member: its destination and v1 scope, proposed design, design review, and the seed decision tickets for the /wayfinder map. Once the map exists on GitHub, the map is the source of truth.
+
+### [docs/job-discovery/resume-skill-builder-notes.md](../../docs/job-discovery/resume-skill-builder-notes.md)
+
+Record what Job Discovery can reuse from the earlier Resume Skill Builder project, what to fix rather than copy, and the starting list of 14 checked company job boards.
 
 ### [docs/milestones.md](../../docs/milestones.md)
 

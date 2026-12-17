@@ -209,7 +209,7 @@ Uses: [backend/app/db/session.py](../../backend/app/db/session.py), [backend/app
 
 ### [backend/app/commands/sync_job_boards.py](../../backend/app/commands/sync_job_boards.py)
 
-Download every active job board and record the results, one transaction per board so one failure never undoes another. Run by hand for now with `python -m app.commands.sync_job_boards` (optionally `--board greenhouse:stripe`); requests to one host are a second apart and unchanged boards answer 304.
+Download every active job board and record the results, one transaction per board so one failure never undoes another. Production runs every six hours through `.github/workflows/job-sync.yml`. Manual runs use `python -m app.commands.sync_job_boards` (optionally `--board greenhouse:stripe`); `--fail-on-error` reports any board failure with a failing exit code. Requests to one host are a second apart and unchanged boards answer 304.
 
 Entry points: `sync_boards`, `main`.
 

@@ -1,7 +1,6 @@
 """Download every active job board and update the postings the Jobs page shows.
 
-Run by hand for now (scheduling is decided in the wayfinder ticket "Where the sync
-runs, and with which database role"):
+Production runs every six hours through .github/workflows/job-sync.yml. Run by hand:
 
     python -m app.commands.sync_job_boards
     python -m app.commands.sync_job_boards --board greenhouse:stripe
@@ -92,6 +91,11 @@ def main() -> None:
         metavar="PROVIDER:TOKEN",
         help="Sync only this board, such as greenhouse:stripe (repeatable).",
     )
+    parser.add_argument(
+        "--fail-on-error",
+        action="store_true",
+        help="Exit unsuccessfully if any board fails, while keeping successful updates.",
+    )
     args = parser.parse_args()
     with httpx.Client(event_hooks={"request": [HostPacer()]}) as client:
         outcomes = sync_boards(
@@ -101,7 +105,7 @@ def main() -> None:
         print(_report(outcome))
     failed = sum(outcome.status == "failed" for outcome in outcomes)
     print(f"{len(outcomes)} boards, {failed} failed.")
-    if outcomes and failed == len(outcomes):
+    if failed and (args.fail_on_error or failed == len(outcomes)):
         raise SystemExit(1)
 
 

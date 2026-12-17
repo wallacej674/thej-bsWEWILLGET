@@ -58,6 +58,8 @@ import { DarkSelect } from "./components/DarkSelect";
 import { SignedOutRoutes } from "./SignedOutRoutes";import { ThemeToggle } from "./theme/ThemeToggle";
 import { useTheme } from "./theme/themeStore";
 import { CompanyWall } from "../features/applications/wall/CompanyWall";
+import { postingsApi } from "../features/jobs/api";
+import { JobsPage } from "../features/jobs/JobsPage";
 import { JobPostingCompensation, JobPostingReview } from "../features/applications/JobPostingReview";
 import { PostingHighlightsView } from "../features/applications/PostingHighlightsView";
 import {
@@ -470,6 +472,7 @@ function AppShell({ context }: { context: AppContext }) {
   const nav = [
     { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
     { to: "/applications", label: "Applications", icon: FileText },
+    { to: "/jobs", label: "Jobs", icon: Briefcase },
     { to: "/workspace", label: "Workspace", icon: Users },
     { to: "/profile", label: "Profile", icon: User },
   ];
@@ -665,6 +668,7 @@ function AppShell({ context }: { context: AppContext }) {
             path="/workspace"
             element={<WorkspacePage context={context} />}
           />
+          <Route path="/jobs" element={<JobsPage client={context.client} workspaceId={context.session.workspace.id} />} />
           <Route path="/profile" element={<ProfilePage context={context} />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
@@ -1702,6 +1706,8 @@ export function ApplicationFormPage({
   }>();
   const [formError, setFormError] = useState<string>();
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [searchParams] = useSearchParams();
+  const fromPosting = mode === "create" ? searchParams.get("posting") : null;
 
   useEffect(() => {
     autofillRequest.current += 1;
@@ -1723,6 +1729,49 @@ export function ApplicationFormPage({
     applicationId,
     updateForm,
   ]);
+
+  // "Add to my applications" on the Jobs page: start from the posting's own details, and
+  // from what AI read in it (highlights and salary) when it has been read. The reset
+  // above runs first, so this fills a fresh form.
+  useEffect(() => {
+    if (!fromPosting) return;
+    let current = true;
+    postingsApi
+      .get(context.client, fromPosting)
+      .then((posting) => {
+        if (!current) return;
+        const insight = posting.insight;
+        const salary: Partial<FormValues> =
+          insight && (insight.salary_min || insight.salary_max)
+            ? {
+                salary_min: insight.salary_min ?? "",
+                salary_max: insight.salary_max ?? "",
+                salary_currency: insight.salary_currency ?? "USD",
+                salary_period: insight.salary_period ?? "",
+              }
+            : {};
+        updateForm({
+          ...formRef.current,
+          company_name: posting.company_name,
+          job_title: posting.title.slice(0, 200),
+          job_posting_url: posting.url,
+          location: posting.location.slice(0, 200),
+          work_arrangement: posting.work_arrangement,
+          employment_type: posting.employment_type,
+          job_description: posting.description,
+          ...salary,
+        });
+        if (insight?.highlights) setHighlights(insight.highlights);
+      })
+      .catch(() => {
+        if (current) {
+          setFormError("That posting couldn't be loaded. Fill the form in by hand.");
+        }
+      });
+    return () => {
+      current = false;
+    };
+  }, [fromPosting, context.client, updateForm]);
 
   useEffect(() => {
     if (mode !== "edit") return;

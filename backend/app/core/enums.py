@@ -64,3 +64,21 @@ class ApplicationView(StrEnum):
     ALL = "all"
     NOT_APPLIED = "not_applied"
     PASSED = "passed"
+
+
+class JobBoardProvider(StrEnum):
+    """The hiring systems whose public job boards ApplyHuddle reads."""
+
+    GREENHOUSE = "greenhouse"
+    LEVER = "lever"
+
+
+class PostingLevel(StrEnum):
+    """The career level a posting's title states; ``unspecified`` when it states none."""
+
+    INTERNSHIP = "internship"
+    NEW_GRAD = "new_grad"
+    ENTRY = "entry"
+    MID = "mid"
+    SENIOR = "senior"
+    UNSPECIFIED = "unspecified"

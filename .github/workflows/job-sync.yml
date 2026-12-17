@@ -1,9 +1,6 @@
-name: Production job board sync
+name: Manual production job board sync
 
 on:
-  schedule:
-    # UTC; avoid the busy start of the hour.
-    - cron: "17 */6 * * *"
   workflow_dispatch:
 
 permissions:
@@ -49,35 +46,6 @@ jobs:
 
       - name: Sync production job boards
         env:
-          DATABASE_URL: ${{ secrets.JOB_SYNC_DATABASE_URL }}
+          JOB_SYNC_DATABASE_URL: ${{ secrets.JOB_SYNC_DATABASE_URL }}
         run: |
-          # Settings requires a signing key; this command never issues sessions.
-          export AUTH_JWT_SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')"
-          uv run --locked --no-dev python - <<'PY'
-          import os
-          from urllib.parse import parse_qs, urlsplit
-
-          from sqlalchemy import text
-
-          from app.db.session import get_engine
-
-          url = urlsplit(os.environ.get("DATABASE_URL", ""))
-          if (
-              url.username != "applytogether_job_sync"
-              or url.hostname != "ep-late-waterfall-aj1lqi7p.c-3.us-east-2.aws.neon.tech"
-              or url.path != "/neondb"
-              or parse_qs(url.query).get("sslmode") != ["verify-full"]
-          ):
-              raise SystemExit("Configure the restricted direct production JOB_SYNC_DATABASE_URL secret.")
-          with get_engine().connect() as connection:
-              identity = connection.execute(text("""
-                  SELECT current_user, rolsuper, rolbypassrls,
-                      has_table_privilege(current_user, 'public.users', 'SELECT'),
-                      has_schema_privilege(current_user, 'public', 'CREATE')
-                  FROM pg_roles WHERE rolname = current_user
-              """)).one()
-              if tuple(identity) != ("applytogether_job_sync", False, False, False, False):
-                  raise SystemExit("The production sync login has unexpected privileges.")
-          print("Verified the restricted production sync login and TLS configuration.")
-          PY
-          uv run --locked --no-dev python -m app.commands.sync_job_boards --fail-on-error
+          uv run --locked --no-dev python -m app.jobs.job_board_sync

@@ -295,18 +295,20 @@ and [`PGOPTIONS`](https://www.postgresql.org/docs/current/libpq-envars.html).
 
 ### Automatic job board refresh
 
-Production job boards refresh through `.github/workflows/job-sync.yml` every six
-hours, at 00:17, 06:17, 12:17, and 18:17 UTC. The workflow runs only from `main`,
-serializes overlapping runs, and times out after ten minutes. It uses the existing
-sync command with `--fail-on-error`, so a failed board makes the run visibly fail
+Production job boards refresh through the private Vercel schedule
+`job-sync.refresh` every six hours, at 00:17, 06:17, 12:17, and 18:17 UTC. The
+schedule continues when the GitHub repository is idle. Vercel may add up to
+15 minutes of jitter on Hobby. The handler has no public HTTP route, skips
+preview environments, and has a five-minute execution limit. A database advisory
+lock prevents overlapping refreshes. Failed boards make the run visibly fail
 after successful boards have committed. Board downloads do not call AI.
 
-The `Production` GitHub environment holds `JOB_SYNC_DATABASE_URL`. It must use
-the dedicated `applytogether_job_sync` login on Neon's direct endpoint, with
-`sslmode=verify-full` and `connect_timeout=15`. The workflow supplies the runner's
-trusted root certificate bundle. Never use the API or maintenance login in this
-secret. Its password is stored only in the environment secret and PostgreSQL's
-password verifier.
+The backend Vercel project's production environment holds
+`JOB_SYNC_DATABASE_URL`. It uses the dedicated `applytogether_job_sync` login on
+Neon's direct endpoint, with `sslmode=verify-full` and `connect_timeout=15`. The
+worker uses the trusted certifi root certificate bundle. The API retains its own
+database settings. The same secret remains in GitHub's `Production` environment
+for the manual fallback; neither scheduler uses the API or maintenance login.
 
 To provision that login once, use the trusted maintenance connection described
 above. Load a generated random password into the process-only
@@ -314,21 +316,27 @@ above. Load a generated random password into the process-only
 `backend/scripts/provision_job_sync_role.sql` with `psql`. The script reads the
 password from that variable and gives the login only the privileges listed in
 [ADR 0007](docs/adr/0007-production-job-board-sync.md). Store the matching
-connection URL in `Production` / `JOB_SYNC_DATABASE_URL`, then clear the local
-password and connection variables. Rotate the login password and GitHub secret
-together when needed.
+connection URL in the backend Vercel project's production
+`JOB_SYNC_DATABASE_URL` and GitHub's `Production` / `JOB_SYNC_DATABASE_URL`, then
+clear the local password and connection variables. Rotate the login password and
+both stored secrets together when needed. See
+[ADR 0008](docs/adr/0008-repository-independent-job-board-schedule.md) for the
+scheduler and concurrency decision.
 
-Run an additional refresh with:
+Use the backend project's **Schedules** page to inspect `job-sync.refresh`,
+review execution history, run it immediately, or pause automatic refreshes. New
+preview schedules start inactive. The manual GitHub fallback uses the same worker
+and lock:
 
 ```powershell
 gh workflow run job-sync.yml --ref main
 gh run list --workflow job-sync.yml --limit 5
 ```
 
-Inspect the per-board report in Actions when a run fails. Disable this workflow
-in Actions to pause refreshes. GitHub schedules may run late or be dropped during
-busy periods; public-repository schedules are disabled after 60 days without
-repository activity, so re-enable the workflow after extended inactivity.
+Inspect the per-board report in Vercel's execution history or the manual Actions
+run when a refresh fails. Pausing the GitHub workflow only pauses the manual
+fallback; pause the Vercel schedule to stop automatic refreshes. The production
+schedule has no dependency on GitHub's 60-day inactivity policy.
 
 ### Database operations checklist
 

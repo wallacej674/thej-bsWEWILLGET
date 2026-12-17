@@ -97,7 +97,8 @@ Node audit-policy tests, and the production bundle build.
 | `.github/workflows/frontend-ci.yml` | Install locked npm dependencies, audit them, and run lint/type/test/build checks |
 | `.github/workflows/supply-chain.yml` | Scan full Git history for secrets and review dependency changes in pull requests |
 | `.github/workflows/codeql.yml` | Analyze Python and JavaScript/TypeScript security patterns, including on its configured weekly schedule |
-| `.github/workflows/job-sync.yml` | Refresh production job boards every six hours and on manual dispatch, using the restricted sync login |
+| `.github/workflows/job-sync.yml` | Manually refresh production job boards using the restricted sync login and the same worker as Vercel |
+| `backend/vercel.json` | Declare the private Vercel Python service that refreshes production job boards every six hours without relying on repository activity |
 | `.github/dependabot.yml` | Request weekly dependency/image/Actions updates with configured grouping |
 | `.pre-commit-config.yaml` | Optional local Ruff lint/fix and formatting hooks for backend files |
 | `.gitleaksignore` | Exact accepted finding fingerprints; not a general exemption for new secrets |

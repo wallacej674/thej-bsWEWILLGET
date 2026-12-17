@@ -1,6 +1,6 @@
 """Download every active job board and update the postings the Jobs page shows.
 
-Production runs every six hours through .github/workflows/job-sync.yml. Run by hand:
+Production runs every six hours through the private Vercel schedule. Run by hand:
 
     python -m app.commands.sync_job_boards
     python -m app.commands.sync_job_boards --board greenhouse:stripe
@@ -82,6 +82,15 @@ def _report(outcome: BoardOutcome) -> str:
     )
 
 
+def report_outcomes(outcomes: list[BoardOutcome]) -> int:
+    """Print the per-board report and return how many downloads failed."""
+    for outcome in outcomes:
+        print(_report(outcome))
+    failed = sum(outcome.status == "failed" for outcome in outcomes)
+    print(f"{len(outcomes)} boards, {failed} failed.")
+    return failed
+
+
 def main() -> None:
     """Parse options, run the sync against the configured database, and report."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -101,10 +110,7 @@ def main() -> None:
         outcomes = sync_boards(
             get_session_factory(), client, only=set(args.board) if args.board else None
         )
-    for outcome in outcomes:
-        print(_report(outcome))
-    failed = sum(outcome.status == "failed" for outcome in outcomes)
-    print(f"{len(outcomes)} boards, {failed} failed.")
+    failed = report_outcomes(outcomes)
     if failed and (args.fail_on_error or failed == len(outcomes)):
         raise SystemExit(1)
 

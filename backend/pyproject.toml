@@ -22,6 +22,8 @@ dependencies = [
     "extruct>=0.18.0",
     "selectolax>=0.4.10",
     "trafilatura>=2.1.0",
+    "vercel-schedules>=0.1.5",
+    "certifi>=2026.10.18",
 ]
 
 # Development tools are installed by the normal locked development environment.

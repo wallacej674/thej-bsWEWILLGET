@@ -54,6 +54,7 @@ source = { virtual = "." }
 dependencies = [
     { name = "alembic" },
     { name = "authx" },
+    { name = "certifi" },
     { name = "email-validator" },
     { name = "extruct" },
     { name = "fastapi" },
@@ -68,6 +69,7 @@ dependencies = [
     { name = "sqlalchemy" },
     { name = "trafilatura" },
     { name = "uvicorn", extra = ["standard"] },
+    { name = "vercel-schedules" },
 ]
 
 [package.dev-dependencies]
@@ -81,6 +83,7 @@ dev = [
 requires-dist = [
     { name = "alembic", specifier = ">=1.15,<2" },
     { name = "authx", specifier = ">=1,<2" },
+    { name = "certifi", specifier = ">=2026.10.18" },
     { name = "email-validator", specifier = ">=2,<3" },
     { name = "extruct", specifier = ">=0.18.0" },
     { name = "fastapi", specifier = ">=0.115,<1" },
@@ -95,6 +98,7 @@ requires-dist = [
     { name = "sqlalchemy", specifier = ">=2.0,<3" },
     { name = "trafilatura", specifier = ">=2.1.0" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.34,<1" },
+    { name = "vercel-schedules", specifier = ">=0.1.5" },
 ]
 
 [package.metadata.requires-dev]
@@ -1381,6 +1385,58 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/5f/6f/e62b4dfc7ad6518e7eff2516f680d02a0f6eb62c0c212e152ca708a0085e/uvloop-0.22.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:7b5b1ac819a3f946d3b2ee07f09149578ae76066d70b44df3fa990add49a82e4", size = 4426307, upload-time = "2025-10-16T22:16:32.917Z" },
     { url = "https://files.pythonhosted.org/packages/90/60/97362554ac21e20e81bcef1150cb2a7e4ffdaf8ea1e5b2e8bf7a053caa18/uvloop-0.22.1-cp312-cp312-musllinux_1_2_aarch64.whl", hash = "sha256:e047cc068570bac9866237739607d1313b9253c3051ad84738cbb095be0537b2", size = 4131970, upload-time = "2025-10-16T22:16:34.015Z" },
     { url = "https://files.pythonhosted.org/packages/99/39/6b3f7d234ba3964c428a6e40006340f53ba37993f46ed6e111c6e9141d18/uvloop-0.22.1-cp312-cp312-musllinux_1_2_x86_64.whl", hash = "sha256:512fec6815e2dd45161054592441ef76c830eddaad55c8aa30952e6fe1ed07c0", size = 4296343, upload-time = "2025-10-16T22:16:35.149Z" },
+]
+
+[[package]]
+name = "vercel-headers"
+version = "0.8.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/29/94/016d2de42b653d7100d6de68f4711402660ba439d553a308d3c8e553f7ef/vercel_headers-0.8.0.tar.gz", hash = "sha256:6cf3aa1cb34772c3c708db80dba86127dfffb683158459ea1ec193c3edd2d9c1", size = 6091, upload-time = "2026-11-13T19:10:04.117Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/81/63/129feb85d027ba780ba5ac65ee0e74dda5953f27cd4adc94ec18b3d34052/vercel_headers-0.8.0-py3-none-any.whl", hash = "sha256:b565d966a4aff1a85410eed5f47e1edfa4c83a6d6b1870477d43bd78d16f16d5", size = 3920, upload-time = "2026-11-13T19:10:03.17Z" },
+]
+
+[[package]]
+name = "vercel-internal-core"
+version = "0.3.4"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "anyio" },
+    { name = "httpx2" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/1b/51/b9c7da9344354055157789cbb3dd0b1d8fa313d12f87ec162da2e25a1278/vercel_internal_core-0.3.4.tar.gz", hash = "sha256:0721763ca0181c112536ae3bef2363115d06bf29fea6bc2e69b1932980399676", size = 22913, upload-time = "2026-12-16T23:26:48.982Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/60/d3/7068f6195fa536a876bd328d0cf002cec3e6502e521acf0be47ef6d4d876/vercel_internal_core-0.3.4-py3-none-any.whl", hash = "sha256:338619e6d515d8c41acf6e6b107f0ee72067ec0aa905f97e6a4ad588e8678e61", size = 27735, upload-time = "2026-12-16T23:26:48.218Z" },
+]
+
+[[package]]
+name = "vercel-oidc"
+version = "0.13.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "anyio" },
+    { name = "httpx2" },
+    { name = "vercel-headers" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/78/9c/a32d7fc216c3eef983702a8f97ccf847c9a1f2030bb5e96086d32ea9c917/vercel_oidc-0.13.0.tar.gz", hash = "sha256:5855274b794408ba2f8bb6a4bf54525c1525561b97257270c81cee8c25bb9923", size = 17074, upload-time = "2026-12-10T17:41:28.846Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/7a/30/4237788c86593a21a183fe61d6994f595ed5106e51bd5bf488487ce2ca81/vercel_oidc-0.13.0-py3-none-any.whl", hash = "sha256:b9ac4a748012cfc6c72b317dd683037840ceb76f752c6b5958d270d3a0d45259", size = 17057, upload-time = "2026-12-10T17:41:28.124Z" },
+]
+
+[[package]]
+name = "vercel-schedules"
+version = "0.1.5"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "anyio" },
+    { name = "httpx2" },
+    { name = "pydantic" },
+    { name = "vercel-internal-core" },
+    { name = "vercel-oidc" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/6a/9a/6e38348f10373e7c406ef5eac596b59ac52b7b830cf1e055c070add198df/vercel_schedules-0.1.5.tar.gz", hash = "sha256:96555fc9f0b9fd31f21e83e282fc41b6f40d39046407fd0e9da93d48d25f0fe7", size = 29427, upload-time = "2026-12-16T23:27:14.277Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/6c/50/bf9d6210fa77eb4911f55a4dfda118a2a6f60013b1ff50b13be343a892f6/vercel_schedules-0.1.5-py3-none-any.whl", hash = "sha256:af524749aaadc532a09d933c5caa8484b45bf566a2b0274cc70912f356f214c4", size = 35820, upload-time = "2026-12-16T23:27:13.525Z" },
 ]
 
 [[package]]

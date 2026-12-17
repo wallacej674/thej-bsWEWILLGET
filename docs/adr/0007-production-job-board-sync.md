@@ -2,7 +2,9 @@
 
 ## Status
 
-Accepted. Resolves the hosting and credential decision in issue #104.
+Superseded in scheduler choice by [ADR 0008](0008-repository-independent-job-board-schedule.md).
+The restricted login and table privileges remain in effect. Originally resolved
+the hosting and credential decision in issue #104.
 
 ## Context
 

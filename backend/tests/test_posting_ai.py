@@ -216,6 +216,29 @@ def test_the_salary_comes_from_rules_when_the_reading_misses_it(
     assert body["highlights"]["skills"]
 
 
+@pytest.mark.parametrize(
+    ("posting_key", "url", "expected"),
+    [
+        # Boards often link to the company's own careers site.
+        (
+            "greenhouse:instacart:8372848",
+            "https://instacart.careers/job/?gh_jid=8372848",
+            "greenhouse",
+        ),
+        ("lever:palantir:abc-123", "https://jobs.lever.co/palantir/abc-123", "lever"),
+        # A board's name in the link says nothing about where the posting came from.
+        ("unknown:board:1", "https://example.com/?next=boards.greenhouse.io", "html"),
+    ],
+)
+def test_the_source_comes_from_the_posting_key_not_the_link(
+    posting_key, url, expected
+) -> None:
+    from app.models.job_posting import JobPosting
+    from app.services.posting_ai_service import _source
+
+    assert _source(JobPosting(posting_key=posting_key, url=url)) == expected
+
+
 def test_the_reading_supplies_a_period_the_rules_cannot_find() -> None:
     from app.schemas.application import (
         JobPostingAutofillFields,

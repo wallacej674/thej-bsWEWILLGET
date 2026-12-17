@@ -21,6 +21,7 @@ from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.enums import JobBoardProvider
 from app.core.errors import AppError
 from app.core.settings import Settings
 from app.core.time import utc_now
@@ -54,13 +55,16 @@ from app.services.job_posting_extraction_validation import (
 from app.services.resume_tailor import PROMPT_VERSION, run_resume_tailor
 
 
-def _source(url: str) -> str:
-    """The board a posting came from, as autofill names sources."""
-    if "greenhouse.io" in url:
-        return "greenhouse"
-    if "lever.co" in url:
-        return "lever"
-    return "html"
+def _source(posting: JobPosting) -> str:
+    """The board a posting came from, as autofill names sources.
+
+    Taken from the posting key, which starts with the board's provider, not from the
+    link: boards often point a posting at the company's own careers site
+    ("instacart.careers/job/?gh_jid=..."), and a link is not a trustworthy source.
+    """
+    provider = posting.posting_key.split(":", 1)[0]
+    known = {board.value for board in JobBoardProvider}
+    return provider if provider in known else "html"
 
 
 class PostingAiService:
@@ -154,7 +158,7 @@ class PostingAiService:
                     validate_posting_extraction,
                     document,
                     extraction,
-                    _source(posting.url),
+                    _source(posting),
                 )
                 salary_min, salary_max, currency, period = reading_salary(
                     posting.description, response

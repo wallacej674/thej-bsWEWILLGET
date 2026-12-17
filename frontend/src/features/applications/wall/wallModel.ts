@@ -51,7 +51,9 @@ export function compactSalary(
   } catch {
     format = (value) => String(value);
   }
-  const range = values.map((value) => format(Number(value))).join("–");
+  // A one-figure range ("$72—$72") reads as the single figure.
+  const shown = values.length === 2 && Number(values[0]) === Number(values[1]) ? [values[0]] : values;
+  const range = shown.map((value) => format(Number(value))).join("–");
   return application.salary_period ? `${range}${PERIOD_SUFFIX[application.salary_period]}` : range;
 }
 

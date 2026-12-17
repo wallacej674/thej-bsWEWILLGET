@@ -1,6 +1,6 @@
 # Complete project file index
 
-This inventory documents **392 project files** in the current checkout. It includes tracked files and meaningful new source/fixtures/reports present while documenting; it excludes installed dependencies, caches, build output, local secret files, and Git internals.
+This inventory documents **428 project files** in the current checkout. It includes tracked files and meaningful new source/fixtures/reports present while documenting; it excludes installed dependencies, caches, build output, local secret files, and Git internals.
 
 Each heading links directly to the source. “Uses” and “Used by” show selected direct local imports, not every runtime call or dependency-injection relationship. “Entry points” names useful symbols to search for. Test names are representative examples; open the test file for all cases.
 
@@ -8,7 +8,7 @@ Each heading links directly to the source. “Uses” and “Used by” show sel
 
 ## Backend application
 
-84 files.
+102 files.
 
 ### [backend/app/__init__.py](../../backend/app/__init__.py)
 
@@ -16,9 +16,9 @@ ApplyHuddle backend package.
 
 ### [backend/app/api/dependencies/ai_provider.py](../../backend/app/api/dependencies/ai_provider.py)
 
-Choose the resume-tailoring provider from server configuration. Route dependency injection makes a fake provider replaceable in tests without changing the analysis service.
+Choose the resume-tailoring provider and the posting reader from server configuration. Route dependency injection makes fakes replaceable in tests without changing the services.
 
-Entry points: `get_ai_provider`.
+Entry points: `get_ai_provider`, `get_posting_reader`.
 
 Uses: [backend/app/core/settings.py](../../backend/app/core/settings.py), [backend/app/services/ai_provider.py](../../backend/app/services/ai_provider.py).
 
@@ -80,7 +80,7 @@ Uses: [backend/app/main.py](../../backend/app/main.py).
 
 ### [backend/app/api/router.py](../../backend/app/api/router.py)
 
-Combine authentication, applications, resume analysis, profile, users, invitations, and workspaces routers. app/main.py mounts this collection under the configured API version prefix.
+Combine authentication, applications, resume analysis, postings (and their AI routes), profile, users, invitations, and workspaces routers. app/main.py mounts this collection under the configured API version prefix.
 
 Uses: [backend/app/api/routes/ai_analysis.py](../../backend/app/api/routes/ai_analysis.py), [backend/app/api/routes/applications.py](../../backend/app/api/routes/applications.py), [backend/app/api/routes/auth.py](../../backend/app/api/routes/auth.py), [backend/app/api/routes/invitations.py](../../backend/app/api/routes/invitations.py), [backend/app/api/routes/profile.py](../../backend/app/api/routes/profile.py).
 
@@ -135,6 +135,17 @@ Entry points: `list_invitation_inbox`, `accept_invitation`, `decline_invitation`
 Uses: [backend/app/api/dependencies/current_user.py](../../backend/app/api/dependencies/current_user.py), [backend/app/core/security_events.py](../../backend/app/core/security_events.py), [backend/app/schemas/workspace.py](../../backend/app/schemas/workspace.py), [backend/app/services/workspace_service.py](../../backend/app/services/workspace_service.py).
 
 Used by: [backend/app/api/router.py](../../backend/app/api/router.py).
+
+### [backend/app/api/routes/postings.py](../../backend/app/api/routes/postings.py)
+
+Expose open job-board postings to signed-in members: the Jobs page's list (search, level, remote and company filters, newest first) and one posting with its description and AI reading, not workspace-scoped. Workspace-scoped AI routes read a posting and run your résumé match, so the AI quota has a workspace to count against.
+
+Entry points: `list_postings`, `get_posting`.
+
+Uses: [backend/app/api/dependencies/current_user.py](../../backend/app/api/dependencies/current_user.py), [backend/app/schemas/posting.py](../../backend/app/schemas/posting.py), [backend/app/services/posting_service.py](../../backend/app/services/posting_service.py).
+
+Used by: [backend/app/api/router.py](../../backend/app/api/router.py).
+
 
 ### [backend/app/api/routes/profile.py](../../backend/app/api/routes/profile.py)
 
@@ -196,6 +207,17 @@ Entry points: `parse_args`, `main`.
 
 Uses: [backend/app/db/session.py](../../backend/app/db/session.py), [backend/app/models/user.py](../../backend/app/models/user.py), [backend/app/services/auth_service.py](../../backend/app/services/auth_service.py).
 
+### [backend/app/commands/sync_job_boards.py](../../backend/app/commands/sync_job_boards.py)
+
+Download every active job board and record the results, one transaction per board so one failure never undoes another. Run by hand for now with `python -m app.commands.sync_job_boards` (optionally `--board greenhouse:stripe`); requests to one host are a second apart and unchanged boards answer 304.
+
+Entry points: `sync_boards`, `main`.
+
+Uses: [backend/app/db/row_security.py](../../backend/app/db/row_security.py), [backend/app/repositories/posting_repository.py](../../backend/app/repositories/posting_repository.py), [backend/app/services/job_boards/fetch.py](../../backend/app/services/job_boards/fetch.py), [backend/app/services/job_boards/sync.py](../../backend/app/services/job_boards/sync.py).
+
+Used by: [backend/tests/test_job_postings.py](../../backend/tests/test_job_postings.py).
+
+
 ### [backend/app/core/auth.py](../../backend/app/core/auth.py)
 
 Configure the cached AuthX JWT/cookie integration from Settings. This defines token lifetimes, cookie behavior, and CSRF cookie/header names shared with the frontend client.
@@ -236,7 +258,7 @@ Used by: [backend/app/api/routes/auth.py](../../backend/app/api/routes/auth.py),
 
 ### [backend/app/core/enums.py](../../backend/app/core/enums.py)
 
-Define the string values shared by membership roles and application status, work arrangement, employment type, and salary period, plus the applications list views (all, not applied, passed). Schemas and database checks must agree with these values.
+Define the string values shared by membership roles and application status, work arrangement, employment type, and salary period, plus the applications list views (all, not applied, passed), job board providers and posting levels. Schemas and database checks must agree with these values.
 
 Entry points: `MembershipRole`, `ApplicationStatus`, `WorkArrangement`, `EmploymentType`, `SalaryPeriod`, `ApplicationView`.
 
@@ -280,7 +302,7 @@ Used by: [backend/app/main.py](../../backend/app/main.py).
 
 ### [backend/app/core/settings.py](../../backend/app/core/settings.py)
 
-Load typed environment settings, cache them per process, and reject unsafe startup configuration. This is the complete list of runtime settings; .env.example is the editable setup template.
+Load typed environment settings, cache them per process, and reject unsafe startup configuration. This is the complete list of runtime settings, including separate AI models for autofill (`openai_job_posting_model`), Jobs readings (`openai_posting_reading_model`) and résumé tailoring; .env.example is the editable setup template.
 
 Entry points: `Settings`, `jwt_secret_is_strong`, `database_ssl_mode`, `get_settings`.
 
@@ -324,7 +346,7 @@ Used by: [backend/alembic/env.py](../../backend/alembic/env.py), [backend/app/mo
 
 ### [backend/app/db/row_security.py](../../backend/app/db/row_security.py)
 
-Set transaction-local PostgreSQL identity and narrow bootstrap, invitation, or account-data flags. The Session after_begin listener restores identity and clears temporary exceptions for every new transaction.
+Set transaction-local PostgreSQL identity and narrow bootstrap, invitation, account-data, job-sync or posting-insight flags. The Session after_begin listener restores identity and clears temporary exceptions for every new transaction.
 
 Entry points: `set_workspace_actor`, `allow_invitation_response`, `allow_account_data`, `allow_workspace_bootstrap`.
 
@@ -434,6 +456,38 @@ Uses: [backend/app/db/base.py](../../backend/app/db/base.py).
 
 Used by: [backend/app/models/__init__.py](../../backend/app/models/__init__.py), [backend/app/repositories/workspace_repository.py](../../backend/app/repositories/workspace_repository.py), [backend/app/services/account_data.py](../../backend/app/services/account_data.py), [backend/app/services/workspace_service.py](../../backend/app/services/workspace_service.py) (additional imports in source).
 
+### [backend/app/models/job_board.py](../../backend/app/models/job_board.py)
+
+Map one company's public board on a hiring system (Greenhouse or Lever) and the health of its downloads: the ETag for 304 caching, the classifier version that produced its postings, and consecutive failures. Only the sync may read or write boards.
+
+Entry points: `JobBoard`.
+
+Uses: [backend/app/core/enums.py](../../backend/app/core/enums.py), [backend/app/db/base.py](../../backend/app/db/base.py).
+
+Used by: [backend/app/commands/sync_job_boards.py](../../backend/app/commands/sync_job_boards.py), [backend/app/repositories/posting_repository.py](../../backend/app/repositories/posting_repository.py), [backend/app/services/job_boards/sync.py](../../backend/app/services/job_boards/sync.py).
+
+
+### [backend/app/models/job_posting.py](../../backend/app/models/job_posting.py)
+
+Map one downloaded software posting: its posting key (provider, board token and job number), title, place, plain-text description, the level, work arrangement and employment type the classifier read, and first-seen, last-seen and closed times. Any signed-in member may read postings; only the sync writes them.
+
+Entry points: `JobPosting`.
+
+Uses: [backend/app/core/enums.py](../../backend/app/core/enums.py), [backend/app/db/base.py](../../backend/app/db/base.py).
+
+Used by: [backend/app/repositories/posting_repository.py](../../backend/app/repositories/posting_repository.py), [backend/app/schemas/posting.py](../../backend/app/schemas/posting.py).
+
+
+### [backend/app/models/job_posting_insight.py](../../backend/app/models/job_posting_insight.py)
+
+Map job_posting_insights: the AI's reading of one Jobs posting (skills, qualifications, responsibilities and any stated salary), tied to the description it came from. Shared by every member; only the reading service, which sets `app.posting_insights`, writes it.
+
+Entry points: `JobPostingInsight`.
+
+Uses: [backend/app/db/base.py](../../backend/app/db/base.py).
+
+Used by: [backend/app/repositories/posting_repository.py](../../backend/app/repositories/posting_repository.py), [backend/app/services/job_boards/reading.py](../../backend/app/services/job_boards/reading.py), [backend/tests/test_posting_ai.py](../../backend/tests/test_posting_ai.py).
+
 ### [backend/app/models/login_throttle.py](../../backend/app/models/login_throttle.py)
 
 Map login-failure buckets for an email/source digest pair and progressive lock history. Digests avoid storing the typed email or address as counter keys.
@@ -473,6 +527,16 @@ Entry points: `PendingRegistration`.
 Uses: [backend/app/db/base.py](../../backend/app/db/base.py).
 
 Used by: [backend/app/commands/purge.py](../../backend/app/commands/purge.py), [backend/app/models/__init__.py](../../backend/app/models/__init__.py), [backend/app/services/account_data.py](../../backend/app/services/account_data.py), [backend/app/services/registration_service.py](../../backend/app/services/registration_service.py) (additional imports in source).
+
+### [backend/app/models/posting_ai_analysis.py](../../backend/app/models/posting_ai_analysis.py)
+
+Map posting_ai_analyses: one member's private résumé match for a Jobs posting, unique per posting, member and prompt version. Row security shows each row to its member only.
+
+Entry points: `PostingAiAnalysis`.
+
+Uses: [backend/app/db/base.py](../../backend/app/db/base.py).
+
+Used by: [backend/app/services/posting_ai_service.py](../../backend/app/services/posting_ai_service.py), [backend/app/services/account_data.py](../../backend/app/services/account_data.py), [backend/app/schemas/posting.py](../../backend/app/schemas/posting.py).
 
 ### [backend/app/models/posting_pass.py](../../backend/app/models/posting_pass.py)
 
@@ -544,6 +608,17 @@ Uses: [backend/app/core/enums.py](../../backend/app/core/enums.py), [backend/app
 
 Used by: [backend/app/services/ai_analysis_service.py](../../backend/app/services/ai_analysis_service.py), [backend/app/services/application_service.py](../../backend/app/services/application_service.py).
 
+### [backend/app/repositories/posting_repository.py](../../backend/app/repositories/posting_repository.py)
+
+Queries over job boards and postings: add missing seed boards, upsert a board's postings (reopening any that reappear), close what a complete download no longer lists, page through open postings with the Jobs page's filters and company counts, and read or save a posting's AI reading and a member's résumé match.
+
+Entry points: `PostingRepository`.
+
+Uses: [backend/app/models/job_board.py](../../backend/app/models/job_board.py), [backend/app/models/job_posting.py](../../backend/app/models/job_posting.py).
+
+Used by: [backend/app/services/job_boards/sync.py](../../backend/app/services/job_boards/sync.py), [backend/app/services/posting_service.py](../../backend/app/services/posting_service.py), [backend/app/commands/sync_job_boards.py](../../backend/app/commands/sync_job_boards.py).
+
+
 ### [backend/app/repositories/resume_repository.py](../../backend/app/repositories/resume_repository.py)
 
 Find the private resume row belonging to one user. ResumeService owns upload validation, parsing, replacement, and transaction decisions.
@@ -612,6 +687,17 @@ Uses: [backend/app/core/enums.py](../../backend/app/core/enums.py).
 
 Used by: [backend/app/schemas/application.py](../../backend/app/schemas/application.py), [backend/app/services/job_posting_extraction_provider.py](../../backend/app/services/job_posting_extraction_provider.py), [backend/app/services/job_posting_extraction_validation.py](../../backend/app/services/job_posting_extraction_validation.py), [backend/scripts/check_job_posting_sources_llm.py](../../backend/scripts/check_job_posting_sources_llm.py) (additional imports in source).
 
+### [backend/app/schemas/posting.py](../../backend/app/schemas/posting.py)
+
+Response shapes for the Jobs page: posting summaries for the list, one posting with its description and AI reading (highlights and stated salary), the company filter's choices, and a member's résumé match for a posting.
+
+Entry points: `PostingSummary`, `PostingDetail`, `PostingListResponse`.
+
+Uses: [backend/app/schemas/application.py](../../backend/app/schemas/application.py).
+
+Used by: [backend/app/api/routes/postings.py](../../backend/app/api/routes/postings.py), [backend/app/services/posting_service.py](../../backend/app/services/posting_service.py).
+
+
 ### [backend/app/schemas/resume.py](../../backend/app/schemas/resume.py)
 
 Describe resume parser status, warnings, upload extraction output, and safe profile responses. Persistence conversion avoids exposing PDF bytes.
@@ -624,7 +710,7 @@ Used by: [backend/app/api/routes/profile.py](../../backend/app/api/routes/profil
 
 ### [backend/app/schemas/user.py](../../backend/app/schemas/user.py)
 
-Describe the safe current-user response, personal data export, and password-confirmed deletion request. Secret authentication fields are excluded from the public profile.
+Describe the safe current-user response, personal data export (including résumé matches on Jobs postings), and password-confirmed deletion request. Secret authentication fields are excluded from the public profile.
 
 Entry points: `DeleteAccountRequest`, `AccountExport`, `CurrentUserResponse`.
 
@@ -644,7 +730,7 @@ Used by: [backend/app/api/routes/invitations.py](../../backend/app/api/routes/in
 
 ### [backend/app/services/account_data.py](../../backend/app/services/account_data.py)
 
-Coordinate account export and password-confirmed deletion with user/workspace locks. Deletion clears private data, revokes access, and anonymizes retained shared history while preventing removal of a sole active workspace owner.
+Coordinate account export and password-confirmed deletion with user/workspace locks. Export and deletion cover résumé matches on Jobs postings too. Deletion clears private data, revokes access, and anonymizes retained shared history while preventing removal of a sole active workspace owner.
 
 Entry points: `lock_active_user`, `export_account`, `delete_account`.
 
@@ -654,7 +740,7 @@ Used by: [backend/app/api/dependencies/current_user.py](../../backend/app/api/de
 
 ### [backend/app/services/ai_analysis_service.py](../../backend/app/services/ai_analysis_service.py)
 
-Generate or retrieve per-user resume analysis for a visible application. Validate resume/job-description readiness, reserve durable quota before provider work, validate output, and save provider/model provenance.
+Generate or retrieve per-user resume analysis for a visible application. Resolve the job description (saved or supplied), run the shared match in resume_tailor.py, and save provider/model provenance.
 
 Entry points: `ResumeTailorPrompt`, `AiAnalysisService`.
 
@@ -674,7 +760,7 @@ Used by: [backend/app/api/dependencies/ai_provider.py](../../backend/app/api/dep
 
 ### [backend/app/services/ai_quota.py](../../backend/app/services/ai_quota.py)
 
-Reserve daily user/workspace and monthly global AI capacity in PostgreSQL. Resume tailoring and job autofill use separate feature-scoped buckets. Reservations commit before provider calls, so admitted attempts count even if the provider fails.
+Reserve daily user/workspace and monthly global AI capacity in PostgreSQL, in separate buckets for résumé tailoring, job autofill and reading Jobs postings. Reservations commit before provider calls.
 
 Entry points: `reserve_ai_request`.
 
@@ -711,6 +797,75 @@ Entry points: `EmailDeliveryError`, `EmailSender`, `SmtpEmailSender`.
 Uses: [backend/app/core/settings.py](../../backend/app/core/settings.py).
 
 Used by: [backend/app/api/dependencies/email_delivery.py](../../backend/app/api/dependencies/email_delivery.py), [backend/app/api/routes/auth.py](../../backend/app/api/routes/auth.py), [backend/app/services/password_reset_service.py](../../backend/app/services/password_reset_service.py), [backend/app/services/registration_service.py](../../backend/app/services/registration_service.py) (additional imports in source).
+
+### [backend/app/services/job_boards/__init__.py](../../backend/app/services/job_boards/__init__.py)
+
+Package for Job Discovery's board downloads, classifier and sync.
+
+
+### [backend/app/services/job_boards/classifier.py](../../backend/app/services/job_boards/classifier.py)
+
+Rules (no AI) that read facts from a posting: whether the title names a software role, the level the title states (descriptions are ignored, per the skill-rule research), and remote or hybrid work. Bump `CLASSIFIER_VERSION` when a rule changes so the sync reclassifies every board.
+
+Entry points: `classify`, `is_software_title`, `level_from_title`, `CLASSIFIER_VERSION`.
+
+Uses: [backend/app/core/enums.py](../../backend/app/core/enums.py).
+
+Used by: [backend/app/services/job_boards/sync.py](../../backend/app/services/job_boards/sync.py), [backend/tests/test_job_board_classifier.py](../../backend/tests/test_job_board_classifier.py).
+
+
+### [backend/app/services/job_boards/fetch.py](../../backend/app/services/job_boards/fetch.py)
+
+Download one Greenhouse or Lever board and return a complete `BoardSnapshot` or a named `BoardFailure`, never a partial list. Sends the stored ETag, tries Lever's EU host after a 404, treats 429, 5xx, timeouts and odd bodies as temporary, refuses tokens that could change the URL, and turns HTML descriptions into plain text.
+
+Entry points: `fetch_board`, `html_to_text`, `BoardSnapshot`, `BoardFailure`, `RawPosting`.
+
+Uses: [backend/app/core/enums.py](../../backend/app/core/enums.py).
+
+Used by: [backend/app/commands/sync_job_boards.py](../../backend/app/commands/sync_job_boards.py), [backend/app/services/job_boards/sync.py](../../backend/app/services/job_boards/sync.py), [backend/tests/test_job_board_fetch.py](../../backend/tests/test_job_board_fetch.py).
+
+
+### [backend/app/services/job_boards/reading.py](../../backend/app/services/job_boards/reading.py)
+
+Turn a downloaded posting into the section document autofill's AI reads (bullets become list items), decide whether a saved reading is current, and convert the checked reading into saved highlights, the salary (the rules' range first, the AI's as the fallback) and the API shape.
+
+Entry points: `posting_document`, `is_current`, `highlights_from_details`, `reading_salary`, `stated_salary`, `insight_response`, `READING_VERSION`.
+
+Uses: [backend/app/services/job_boards/salary.py](../../backend/app/services/job_boards/salary.py), [backend/app/services/job_posting_document.py](../../backend/app/services/job_posting_document.py), [backend/app/services/job_posting_extraction_provider.py](../../backend/app/services/job_posting_extraction_provider.py), [backend/app/schemas/posting.py](../../backend/app/schemas/posting.py).
+
+Used by: [backend/app/services/posting_ai_service.py](../../backend/app/services/posting_ai_service.py), [backend/app/services/posting_service.py](../../backend/app/services/posting_service.py).
+
+### [backend/app/services/job_boards/salary.py](../../backend/app/services/job_boards/salary.py)
+
+Read the pay range a posting states with rules, no AI: "$212,000—$265,000 USD" under an "Annual Salary Range" heading, "Estimated annual salary of $166,000 - $208,000", "$29 to $46 per hour". One range per location becomes a span, US dollars win over other currencies, and a period is taken only from words on the pay line or the short heading above it, never guessed. Bonus, stipend and funding amounts are skipped.
+
+Entry points: `salary_from_text`, `StatedSalary`.
+
+Uses: [backend/app/core/enums.py](../../backend/app/core/enums.py).
+
+Used by: [backend/app/services/job_boards/reading.py](../../backend/app/services/job_boards/reading.py).
+
+### [backend/app/services/job_boards/seed.py](../../backend/app/services/job_boards/seed.py)
+
+The 14 job boards ApplyHuddle starts with (13 Greenhouse, 1 Lever), taken from Resume Skill Builder and checked on 2026-12-15.
+
+Entry points: `SEED_BOARDS`.
+
+Uses: [backend/app/core/enums.py](../../backend/app/core/enums.py).
+
+Used by: [backend/app/services/job_boards/sync.py](../../backend/app/services/job_boards/sync.py).
+
+
+### [backend/app/services/job_boards/sync.py](../../backend/app/services/job_boards/sync.py)
+
+Record one board download: store its software postings, close the ones a complete snapshot no longer lists, keep failures from closing anything, and track board health. Also paces requests a second apart per host.
+
+Entry points: `record_board_result`, `ensure_seed_boards`, `usable_etag`, `HostPacer`, `BoardOutcome`.
+
+Uses: [backend/app/repositories/posting_repository.py](../../backend/app/repositories/posting_repository.py), [backend/app/services/job_boards/classifier.py](../../backend/app/services/job_boards/classifier.py), [backend/app/services/job_boards/fetch.py](../../backend/app/services/job_boards/fetch.py), [backend/app/services/job_boards/seed.py](../../backend/app/services/job_boards/seed.py).
+
+Used by: [backend/app/commands/sync_job_boards.py](../../backend/app/commands/sync_job_boards.py), [backend/tests/test_job_postings.py](../../backend/tests/test_job_postings.py).
+
 
 ### [backend/app/services/job_posting_autofill_service.py](../../backend/app/services/job_posting_autofill_service.py)
 
@@ -772,6 +927,27 @@ Uses: [backend/app/core/breached_passwords.py](../../backend/app/core/breached_p
 
 Used by: [backend/app/api/routes/auth.py](../../backend/app/api/routes/auth.py).
 
+### [backend/app/services/posting_ai_service.py](../../backend/app/services/posting_ai_service.py)
+
+Bring Applications' two AI features to Jobs postings: read a posting once for everyone (same prompt and evidence checks as autofill, on the smaller `openai_posting_reading_model`, salary by rules first, its own quota bucket, in-flight readings shared in the process) and run a member's private résumé match.
+
+Entry points: `PostingAiService.read`, `PostingAiService.get_match`, `PostingAiService.run_match`.
+
+Uses: [backend/app/services/job_boards/reading.py](../../backend/app/services/job_boards/reading.py), [backend/app/services/resume_tailor.py](../../backend/app/services/resume_tailor.py), [backend/app/services/ai_quota.py](../../backend/app/services/ai_quota.py), [backend/app/repositories/posting_repository.py](../../backend/app/repositories/posting_repository.py).
+
+Used by: [backend/app/api/routes/postings.py](../../backend/app/api/routes/postings.py).
+
+### [backend/app/services/posting_service.py](../../backend/app/services/posting_service.py)
+
+Serve the Jobs page: one page of open postings with pagination and the company filter's choices, or one open posting with its description and, when current, its AI reading (404 once it has closed).
+
+Entry points: `PostingService`.
+
+Uses: [backend/app/repositories/posting_repository.py](../../backend/app/repositories/posting_repository.py), [backend/app/schemas/posting.py](../../backend/app/schemas/posting.py).
+
+Used by: [backend/app/api/routes/postings.py](../../backend/app/api/routes/postings.py).
+
+
 ### [backend/app/services/rate_limit.py](../../backend/app/services/rate_limit.py)
 
 Request rate limits shared by every API worker (SEC-02). Counts live in Postgres, in fixed windows aligned to the clock, so limits hold across processes without extra infrastructure. Each limit counts one thing: an IP address, an email address, a user or a session. Keys are stored as keyed hashes. Limits are written like "10/minute" in Settings, and switched off with RATE_LIMITS_ENABLED=false (the test suite does this by default).
@@ -802,6 +978,16 @@ Uses: [backend/app/core/errors.py](../../backend/app/core/errors.py), [backend/a
 
 Used by: [backend/app/api/routes/profile.py](../../backend/app/api/routes/profile.py), [backend/tests/test_resume_upload_limits.py](../../backend/tests/test_resume_upload_limits.py).
 
+### [backend/app/services/resume_tailor.py](../../backend/app/services/resume_tailor.py)
+
+Run one résumé match: check the member's résumé, reserve tailoring quota, call the provider and validate the result. Applications and Jobs share it; each saves the result its own way.
+
+Entry points: `run_resume_tailor`, `ResumeTailorPrompt`, `PROMPT_VERSION`.
+
+Uses: [backend/app/repositories/resume_repository.py](../../backend/app/repositories/resume_repository.py), [backend/app/services/ai_quota.py](../../backend/app/services/ai_quota.py), [backend/app/schemas/ai_analysis.py](../../backend/app/schemas/ai_analysis.py).
+
+Used by: [backend/app/services/ai_analysis_service.py](../../backend/app/services/ai_analysis_service.py), [backend/app/services/posting_ai_service.py](../../backend/app/services/posting_ai_service.py).
+
 ### [backend/app/services/signup_abuse.py](../../backend/app/services/signup_abuse.py)
 
 Share signup/resend budgets across workers and validate the Turnstile signup challenge. IP request limits and recipient-domain delivery limits protect distinct parts of the email flow.
@@ -824,7 +1010,7 @@ Used by: [backend/app/api/routes/invitations.py](../../backend/app/api/routes/in
 
 ## Backend tests and fixtures
 
-58 files.
+63 files.
 
 ### [backend/tests/conftest.py](../../backend/tests/conftest.py)
 
@@ -994,6 +1180,32 @@ Exercise process liveness and database readiness endpoints. Read the test names 
 
 Behavior examples: `test_health_endpoints_report_process_and_database_readiness`.
 
+### [backend/tests/test_job_board_classifier.py](../../backend/tests/test_job_board_classifier.py)
+
+Check the Job Discovery classifier against real titles from the seed boards: software roles kept, sales, support, hardware and other roles dropped, levels read from the title, and remote or hybrid read from the location unless the board states it.
+
+Behavior examples: `test_software_roles_are_kept`, `test_other_roles_are_dropped`, `test_level_comes_from_the_title`.
+
+Uses: [backend/app/services/job_boards/classifier.py](../../backend/app/services/job_boards/classifier.py).
+
+
+### [backend/tests/test_job_board_fetch.py](../../backend/tests/test_job_board_fetch.py)
+
+Check board downloads with faked responses (no network): complete snapshots, 304 for an unchanged board, Lever's EU fallback, failures that are never empty boards, refused tokens, plain-text descriptions, and request pacing.
+
+Behavior examples: `test_a_greenhouse_board_becomes_a_complete_snapshot`, `test_a_board_is_missing_only_when_every_host_says_404`, `test_server_errors_timeouts_and_odd_bodies_are_failures_not_empty_boards`.
+
+Uses: [backend/app/services/job_boards/fetch.py](../../backend/app/services/job_boards/fetch.py), [backend/app/services/job_boards/sync.py](../../backend/app/services/job_boards/sync.py).
+
+
+### [backend/tests/test_job_board_salary.py](../../backend/tests/test_job_board_salary.py)
+
+Check the salary rules against the formats real board postings use: headings that name the period, the period on the pay line, ranges with no period (kept, not guessed), other currencies, one range per location, and bonus, stipend, funding and nonsense ranges that are not pay.
+
+Behavior examples: `test_reads_the_stated_range`, `test_one_range_per_location_becomes_a_span`, `test_us_dollars_win_over_other_currencies`, `test_no_salary_when_none_is_stated`.
+
+Uses: [backend/app/services/job_boards/salary.py](../../backend/app/services/job_boards/salary.py).
+
 ### [backend/tests/test_job_posting_autofill.py](../../backend/tests/test_job_posting_autofill.py)
 
 Exercise posting identity, provider markup, salary/location evidence, safe public fetching, DNS pinning, and request/body limits. Read the test names as behavioral examples; shared database and API fixtures live in tests/conftest.py.
@@ -1013,6 +1225,15 @@ Behavior examples: `test_llm_preserves_salary_without_period_locations_and_prefe
 Entry points: `output_for`, `FakeProvider`, `run`.
 
 Uses: [backend/app/core/errors.py](../../backend/app/core/errors.py), [backend/app/core/settings.py](../../backend/app/core/settings.py), [backend/app/models/ai_quota.py](../../backend/app/models/ai_quota.py), [backend/app/schemas/job_posting_extraction.py](../../backend/app/schemas/job_posting_extraction.py), [backend/app/services/ai_quota.py](../../backend/app/services/ai_quota.py).
+
+### [backend/tests/test_job_postings.py](../../backend/tests/test_job_postings.py)
+
+Check how downloads are recorded (only software stored, missing postings closed, failures never close, reappearing postings reopen), the sync command, the postings API and its filters, and the row security that lets members read postings while only the sync writes them.
+
+Behavior examples: `test_a_later_snapshot_closes_what_it_no_longer_lists`, `test_a_failed_download_never_closes_postings`, `test_jobs_list_filters`, `test_members_read_postings_but_only_the_sync_writes_them`.
+
+Uses: [backend/app/commands/sync_job_boards.py](../../backend/app/commands/sync_job_boards.py), [backend/app/services/job_boards/sync.py](../../backend/app/services/job_boards/sync.py), [backend/tests/test_workspace_rls.py](../../backend/tests/test_workspace_rls.py).
+
 
 ### [backend/tests/test_large_workspace_scale.py](../../backend/tests/test_large_workspace_scale.py)
 
@@ -1117,6 +1338,12 @@ Exercise Argon2 verification and password policy preserving the user's exact spa
 Behavior examples: `test_argon2_hash_verifies_the_original_unicode_password`, `test_password_policy_preserves_spaces_and_rejects_short_passwords`.
 
 Uses: [backend/app/core/passwords.py](../../backend/app/core/passwords.py).
+
+### [backend/tests/test_posting_ai.py](../../backend/tests/test_posting_ai.py)
+
+Jobs postings get Applications' AI: a posting is read once for every member and again when its description changes, the salary comes from rules when the reading misses it, readings use their own quota and need membership, only the reading service writes readings, and résumé matches are private, replaceable and covered by account export and deletion.
+
+Entry points: `test_reading_a_posting_finds_what_it_asks_for_and_its_salary`, `test_a_posting_is_read_once_for_every_member`, `test_a_match_is_private_to_its_member`.
 
 ### [backend/tests/test_production_configuration.py](../../backend/tests/test_production_configuration.py)
 
@@ -1286,7 +1513,7 @@ Uses: [backend/app/core/enums.py](../../backend/app/core/enums.py), [backend/app
 
 ## Database migrations
 
-23 files.
+25 files.
 
 ### [backend/alembic/env.py](../../backend/alembic/env.py)
 
@@ -1472,6 +1699,17 @@ Add nullable `application_ai_analyses.job_description`: the job description a me
 
 Entry points: `upgrade`, `downgrade`.
 
+### [backend/alembic/versions/20261216_0017_job_postings.py](../../backend/alembic/versions/20261216_0017_job_postings.py)
+
+Create `job_boards` and `job_postings` for Job Discovery, with row security: any signed-in member reads postings, and only a transaction that set `app.job_sync` (the sync command) writes boards or postings.
+
+Entry points: `upgrade`, `downgrade`.
+
+
+### [backend/alembic/versions/20261216_0018_posting_ai.py](../../backend/alembic/versions/20261216_0018_posting_ai.py)
+
+Create job_posting_insights (shared AI readings; members read, only `app.posting_insights` writes) and posting_ai_analyses (each member's private résumé match), with their row security and grants.
+
 ### [backend/alembic/versions/a40908e3b1e6_merge_authentication_and_workspace_.py](../../backend/alembic/versions/a40908e3b1e6_merge_authentication_and_workspace_.py)
 
 Merge authentication and workspace administration heads Revision ID: a40908e3b1e6 Revises: 20260620_0003, 20260620_0005 Create Date: 2026-06-20 16:45:22.030523
@@ -1482,7 +1720,7 @@ Entry points: `upgrade`, `downgrade`.
 
 ## Frontend application
 
-157 files.
+168 files.
 
 ### [frontend/src/api/client.test.ts](../../frontend/src/api/client.test.ts)
 
@@ -1500,7 +1738,7 @@ Used by: [frontend/src/api/client.test.ts](../../frontend/src/api/client.test.ts
 
 ### [frontend/src/app/App.tsx](../../frontend/src/app/App.tsx)
 
-Application composition and page orchestration. App installs the router and toast host; SecureIntegratedApp builds the cookie-aware client; AuthenticatedApp restores identity and selects a workspace; AppShell hosts the signed-in routes. Dashboard, list, detail, form, and workspace page controllers also live here. Feature folders contain their reusable views and pure rules.
+Application composition and page orchestration. App installs the router and toast host; SecureIntegratedApp builds the cookie-aware client; AuthenticatedApp restores identity and selects a workspace; AppShell hosts the signed-in routes. Dashboard, list, detail, form, and workspace page controllers also live here; the Jobs page lives in features/jobs, and the add form can start from one of its postings, including its AI highlights and salary. Feature folders contain their reusable views and pure rules.
 
 Entry points: `TeamAccountabilityCard`, `ExpandableText`, `ApplicationFormPage`, `WorkspacePage`, `LegacyDevelopmentIdentityApp`.
 
@@ -2004,7 +2242,7 @@ Uses: [frontend/src/features/applications/types.ts](../../frontend/src/features/
 
 ### [frontend/src/features/applications/wall/CompanyWall.tsx](../../frontend/src/features/applications/wall/CompanyWall.tsx)
 
-Application-list presentation: composes filters (including the All / Not applied / Passed view switch), the list with its posting preview, result states (including a caught-up state), pagination, and the detail drawer with "I applied too" / "Not for me" / "Bring back". Receives data and mutation callbacks from its page controller in App.tsx.
+Application-list presentation: composes filters (including the All / Not applied / Passed view switch), the list with its posting preview, result states (including a caught-up state), pagination (the pager is shared with the Jobs page), and the detail drawer with "I applied too" / "Not for me" / "Bring back". Receives data and mutation callbacks from its page controller in App.tsx.
 
 Entry points: `WallFacets`, `CompanyWall`.
 
@@ -2014,7 +2252,7 @@ Used by: [frontend/src/app/App.tsx](../../frontend/src/app/App.tsx), [frontend/s
 
 ### [frontend/src/features/applications/wall/WallFilterBar.tsx](../../frontend/src/features/applications/wall/WallFilterBar.tsx)
 
-Interactive application-list filters: the All / Not applied / Passed view switch with counts, search, status, member, arrangement, employment, and sort controls. Emits filter changes to its parent rather than querying the API directly.
+Interactive application-list filters: the All / Not applied / Passed view switch with counts, a search box the Jobs page reuses, search, status, member, arrangement, employment, and sort controls. Emits filter changes to its parent rather than querying the API directly.
 
 Entry points: `WallFilterBar`.
 
@@ -2040,7 +2278,7 @@ Used by: [frontend/src/features/applications/wall/CompanyWall.tsx](../../fronten
 
 ### [frontend/src/features/applications/wall/wallModel.ts](../../frontend/src/features/applications/wall/wallModel.ts)
 
-Pure wall display and permission helpers: compact salary formatting, relative dates, filter counts, newest-tile rules, and when "I applied too", "Not for me" and "Bring back" fit a teammate's posting. UI edit/delete checks mirror expected permissions; backend authorization is authoritative.
+Pure wall display and permission helpers: compact salary formatting (one figure when both ends match), relative dates, filter counts, newest-tile rules, and when "I applied too", "Not for me" and "Bring back" fit a teammate's posting. UI edit/delete checks mirror expected permissions; backend authorization is authoritative.
 
 Entry points: `EMPLOYMENT_LABELS`, `SORT_OPTIONS`, `compactSalary`, `sentAgo`, `canEditApplication`, `canApplyToo`, `canPass`, `canBringBack`, `postingMarker`, `canDeleteApplication`, `featuresNewest`, `activeFilterCount`.
 
@@ -2356,6 +2594,107 @@ Uses: [frontend/src/features/applications/api.ts](../../frontend/src/features/ap
 
 Used by: [frontend/src/app/App.tsx](../../frontend/src/app/App.tsx), [frontend/src/features/invitations/InvitationInbox.test.tsx](../../frontend/src/features/invitations/InvitationInbox.test.tsx).
 
+### [frontend/src/features/jobs/JobsPage.tsx](../../frontend/src/features/jobs/JobsPage.tsx)
+
+The Jobs page (top-bar tab, `/jobs`): software postings from company job boards with search, level, remote and company filters in the URL, laid out like Applications: the filters in a sticky panel, then posting rows beside a preview of the selected one (↑/↓ move it), or the preview in place of the list on narrow screens. An unread posting is read with AI once the selection rests, one at a time; "Open details" opens the drawer with the résumé match.
+
+Entry points: `JobsPage`.
+
+Uses: [frontend/src/features/jobs/api.ts](../../frontend/src/features/jobs/api.ts), [frontend/src/features/jobs/jobsModel.ts](../../frontend/src/features/jobs/jobsModel.ts), [frontend/src/features/applications/wall/WallFilterBar.tsx](../../frontend/src/features/applications/wall/WallFilterBar.tsx), [frontend/src/features/applications/wall/CompanyWall.tsx](../../frontend/src/features/applications/wall/CompanyWall.tsx).
+
+Used by: [frontend/src/app/App.tsx](../../frontend/src/app/App.tsx).
+
+
+### [frontend/src/features/jobs/PostingDrawer.tsx](../../frontend/src/features/jobs/PostingDrawer.tsx)
+
+A posting's details in the same slide-out frame as an application's: facts, everything the posting asks for, the full description, and the résumé tailor matching your résumé against the posting.
+
+Entry points: `PostingDrawer`.
+
+Uses: [frontend/src/features/jobs/usePostingMatch.ts](../../frontend/src/features/jobs/usePostingMatch.ts), [frontend/src/features/resume/ResumeTailorWorkspace.tsx](../../frontend/src/features/resume/ResumeTailorWorkspace.tsx), [frontend/src/features/jobs/jobsParts.tsx](../../frontend/src/features/jobs/jobsParts.tsx).
+
+Used by: [frontend/src/features/jobs/JobsPage.tsx](../../frontend/src/features/jobs/JobsPage.tsx).
+
+### [frontend/src/features/jobs/PostingPreview.tsx](../../frontend/src/features/jobs/PostingPreview.tsx)
+
+The selected posting in the same frame as an application's preview: level badge and posted date in the hero, location, salary, work and team facts, what the posting asks for (read by AI) above the full description, and "Job posting", "Add to my applications" and "Open details".
+
+Entry points: `PostingPreview`.
+
+Uses: [frontend/src/features/applications/wall/previewParts.tsx](../../frontend/src/features/applications/wall/previewParts.tsx), [frontend/src/features/applications/wall/wallParts.tsx](../../frontend/src/features/applications/wall/wallParts.tsx), [frontend/src/features/jobs/jobsModel.ts](../../frontend/src/features/jobs/jobsModel.ts).
+
+Used by: [frontend/src/features/jobs/JobsPage.tsx](../../frontend/src/features/jobs/JobsPage.tsx).
+
+### [frontend/src/features/jobs/PostingRow.tsx](../../frontend/src/features/jobs/PostingRow.tsx)
+
+One posting in the Jobs list, built like an application row: monogram, company, role and place, when it went up and its level, with a level-coloured edge and the same selection highlight and chevron.
+
+Entry points: `PostingRow`.
+
+Uses: [frontend/src/features/applications/wall/wallParts.tsx](../../frontend/src/features/applications/wall/wallParts.tsx), [frontend/src/features/jobs/jobsModel.ts](../../frontend/src/features/jobs/jobsModel.ts).
+
+Used by: [frontend/src/features/jobs/JobsPage.tsx](../../frontend/src/features/jobs/JobsPage.tsx).
+
+### [frontend/src/features/jobs/api.ts](../../frontend/src/features/jobs/api.ts)
+
+Read open postings and one posting's details from the postings API, have AI read a posting, and load or run your résumé match for it.
+
+Entry points: `postingsApi`.
+
+Uses: [frontend/src/features/jobs/types.ts](../../frontend/src/features/jobs/types.ts).
+
+Used by: [frontend/src/features/jobs/JobsPage.tsx](../../frontend/src/features/jobs/JobsPage.tsx), [frontend/src/app/App.tsx](../../frontend/src/app/App.tsx).
+
+
+### [frontend/src/features/jobs/jobsModel.test.ts](../../frontend/src/features/jobs/jobsModel.test.ts)
+
+Check the Jobs page's URL filters (round trip, defaults left out, unknown values ignored), filter counts, posted-ago wording, the add-application link, salary wording and why a posting couldn't be read.
+
+Uses: [frontend/src/features/jobs/jobsModel.ts](../../frontend/src/features/jobs/jobsModel.ts).
+
+
+### [frontend/src/features/jobs/jobsModel.ts](../../frontend/src/features/jobs/jobsModel.ts)
+
+The Jobs page's pure helpers: filters to and from the URL, level labels and colours, how long ago and on what date a posting went up, its stated salary, what to say when AI couldn't read it, and the link that opens the add form filled in from a posting.
+
+Entry points: `postingFiltersFromParams`, `paramsFromPostingFilters`, `postedAgo`, `postedOn`, `addApplicationLink`, `LEVEL_META`.
+
+Uses: [frontend/src/features/jobs/types.ts](../../frontend/src/features/jobs/types.ts).
+
+Used by: [frontend/src/features/jobs/JobsPage.tsx](../../frontend/src/features/jobs/JobsPage.tsx).
+
+
+### [frontend/src/features/jobs/jobsParts.tsx](../../frontend/src/features/jobs/jobsParts.tsx)
+
+Pieces the Jobs preview and drawer share: the level badge, the reading state type, and the note shown while AI reads a posting or when it couldn't.
+
+Entry points: `LevelBadge`, `ReadingNote`, `PostingReading`.
+
+Uses: [frontend/src/features/jobs/jobsModel.ts](../../frontend/src/features/jobs/jobsModel.ts).
+
+Used by: [frontend/src/features/jobs/PostingPreview.tsx](../../frontend/src/features/jobs/PostingPreview.tsx), [frontend/src/features/jobs/PostingDrawer.tsx](../../frontend/src/features/jobs/PostingDrawer.tsx).
+
+### [frontend/src/features/jobs/types.ts](../../frontend/src/features/jobs/types.ts)
+
+Frontend contracts for postings downloaded from job boards: summaries, details with a plain-text description and AI reading, the list envelope with company counts, your résumé match, and the Jobs page's filters.
+
+Entry points: `PostingSummary`, `PostingDetail`, `PostingList`, `PostingFilters`, `PostingLevel`.
+
+Uses: [frontend/src/features/applications/types.ts](../../frontend/src/features/applications/types.ts).
+
+Used by: [frontend/src/features/jobs/api.ts](../../frontend/src/features/jobs/api.ts), [frontend/src/features/jobs/JobsPage.tsx](../../frontend/src/features/jobs/JobsPage.tsx).
+
+
+### [frontend/src/features/jobs/usePostingMatch.ts](../../frontend/src/features/jobs/usePostingMatch.ts)
+
+Load and run your résumé match for a Jobs posting in the tailor's shared state shape; a missing match (404) is the empty state, and only the résumé can be missing.
+
+Entry points: `usePostingMatch`.
+
+Uses: [frontend/src/features/jobs/api.ts](../../frontend/src/features/jobs/api.ts), [frontend/src/features/resume/useResumeTailor.ts](../../frontend/src/features/resume/useResumeTailor.ts).
+
+Used by: [frontend/src/features/jobs/PostingDrawer.tsx](../../frontend/src/features/jobs/PostingDrawer.tsx).
+
 ### [frontend/src/features/landing/LandingHero.tsx](../../frontend/src/features/landing/LandingHero.tsx)
 
 Compose the public mission headline and an illustrative crew orbiting a shared weekly goal. Coordinate avatar positions, timed application-count cues, and shared landing animation helpers without reading live workspace activity.
@@ -2548,7 +2887,7 @@ Uses: [frontend/src/api/client.ts](../../frontend/src/api/client.ts), [frontend/
 
 ### [frontend/src/features/resume/ResumeTailorWorkspace.tsx](../../frontend/src/features/resume/ResumeTailorWorkspace.tsx)
 
-Application-specific resume analysis view: readiness checks, generation state, match score, keyword gaps, suggested sections, and copy controls. On a teammate's record with no description, offers to fetch it from the posting or paste it, for the member's analysis only. useResumeTailor owns API state and tailorModel organizes the result.
+Résumé analysis view: readiness checks, generation state, match score, keyword gaps, suggested sections, and copy controls. On a teammate's record with no description, offers to fetch it from the posting or paste it, for the member's analysis only. TailorPanel and Readiness are shared with the Jobs details drawer.
 
 Entry points: `ResumeTailorWorkspace`.
 
@@ -2574,7 +2913,7 @@ Used by: [frontend/src/features/resume/ResumeTailorWorkspace.tsx](../../frontend
 
 ### [frontend/src/features/resume/useResumeTailor.ts](../../frontend/src/features/resume/useResumeTailor.ts)
 
-Loads saved application-specific analysis and resume availability, then exposes generation state/actions to ResumeTailorWorkspace, including a fetched or pasted job description sent with the request when the record has none. A missing analysis (404) is an empty state, while an unknown resume check leaves final validation to the server.
+Loads saved application-specific analysis and resume availability, then exposes generation state/actions to ResumeTailorWorkspace, including a fetched or pasted job description sent with the request when the record has none. Defines TailorState, the shape the Jobs match hook also returns. A missing analysis (404) is an empty state.
 
 Entry points: `useResumeTailor`, `ResumeTailor`.
 
@@ -2634,6 +2973,16 @@ Shared Vitest/jsdom setup. Adds DOM assertions, cleans rendered React trees betw
 
 Type declarations for Vite client globals and project environment variables. These declarations assist TypeScript; Vite still loads the actual values at development startup or build time.
 
+### [frontend/src/features/applications/wall/previewParts.tsx](../../frontend/src/features/applications/wall/previewParts.tsx)
+
+The frame both wide-screen previews share, so Applications and Jobs look the same: a hero that tilts toward the pointer (not for reduced motion) with the company's initials, an accent bar, a badge and date, company and role; labelled facts that settle in one after another; and the secondary button style.
+
+Entry points: `PreviewHero`, `PreviewFact`, `SECONDARY_ACTION`.
+
+Uses: [frontend/src/features/members/avatar.ts](../../frontend/src/features/members/avatar.ts).
+
+Used by: [frontend/src/features/applications/wall/ApplicationPreview.tsx](../../frontend/src/features/applications/wall/ApplicationPreview.tsx), [frontend/src/features/jobs/PostingPreview.tsx](../../frontend/src/features/jobs/PostingPreview.tsx).
+
 ### [frontend/src/features/applications/wall/useMediaQuery.ts](../../frontend/src/features/applications/wall/useMediaQuery.ts)
 
 Subscribe to a CSS media query through React useSyncExternalStore. Recreate the change subscription when the query changes, remove its listener on cleanup, and return false when matchMedia is unavailable or during server rendering. The responsive wall layouts use it to keep React choices aligned with CSS breakpoints.
@@ -2644,7 +2993,7 @@ Used by: [frontend/src/features/applications/wall/ApplicationSplitView.tsx](../.
 
 ### [frontend/src/features/applications/wall/ApplicationPreview.tsx](../../frontend/src/features/applications/wall/ApplicationPreview.tsx)
 
-Show the selected posting's saved description, notes, facts (including who found it and how many teammates applied), and links in the split layout. The parent supplies canEdit, extra actions, and the shared drawer opener; cursor tilt is disabled for reduced-motion preferences. This presentation component does not fetch, save, or authorize records.
+Show the selected posting's saved description, notes, facts (including who found it and how many teammates applied), and links in the split layout. The parent supplies canEdit, extra actions, and the shared drawer opener; the hero and facts come from previewParts.tsx, which Jobs uses too. This presentation component does not fetch, save, or authorize records.
 
 Uses: [frontend/src/features/applications/types.ts](../../frontend/src/features/applications/types.ts), [frontend/src/features/applications/wall/wallModel.ts](../../frontend/src/features/applications/wall/wallModel.ts), [frontend/src/features/applications/wall/wallParts.tsx](../../frontend/src/features/applications/wall/wallParts.tsx), [frontend/src/features/dashboard/dashboardModel.ts](../../frontend/src/features/dashboard/dashboardModel.ts), [frontend/src/features/dashboard/dashboardStyles.ts](../../frontend/src/features/dashboard/dashboardStyles.ts).
 

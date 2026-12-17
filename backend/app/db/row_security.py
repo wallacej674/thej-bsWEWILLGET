@@ -1,6 +1,6 @@
-"""Set transaction-local PostgreSQL identity and narrow bootstrap, invitation, or
-account-data flags. The Session after_begin listener restores identity and clears
-temporary exceptions for every new transaction."""
+"""Set transaction-local PostgreSQL identity and narrow bootstrap, invitation,
+account-data, job-sync or posting-insight flags. The Session after_begin listener restores identity
+and clears temporary exceptions for every new transaction."""
 
 from uuid import UUID
 
@@ -14,6 +14,10 @@ _SET_PERSONAL_EXPORT = text("SELECT set_config('app.account_data', :enabled, tru
 _SET_USER = text("SELECT set_config('app.user_id', :user_id, true)")
 _SET_BOOTSTRAP = text(
     "SELECT set_config('app.bootstrap_workspace', :workspace_id, true)"
+)
+_SET_JOB_SYNC = text("SELECT set_config('app.job_sync', :enabled, true)")
+_SET_POSTING_INSIGHTS = text(
+    "SELECT set_config('app.posting_insights', :enabled, true)"
 )
 
 
@@ -32,6 +36,16 @@ def allow_invitation_response(session: Session, invitation_id: UUID) -> None:
 def allow_account_data(session: Session) -> None:
     """Enable the authenticated account-data policy branch for this transaction only."""
     session.execute(_SET_PERSONAL_EXPORT, {"enabled": "true"})
+
+
+def allow_job_sync(session: Session) -> None:
+    """Let this transaction write job boards and postings; only the sync command calls it."""
+    session.execute(_SET_JOB_SYNC, {"enabled": "true"})
+
+
+def allow_posting_insights(session: Session) -> None:
+    """Let this transaction save the shared AI reading of a posting, and nothing else."""
+    session.execute(_SET_POSTING_INSIGHTS, {"enabled": "true"})
 
 
 def allow_workspace_bootstrap(session: Session, workspace_id: UUID) -> None:
@@ -55,3 +69,5 @@ def _set_transaction_actor(
         connection.execute(_SET_BOOTSTRAP, {"workspace_id": ""})
         connection.execute(_SET_PERSONAL_EXPORT, {"enabled": ""})
         connection.execute(_SET_INVITATION, {"invitation_id": ""})
+        connection.execute(_SET_JOB_SYNC, {"enabled": ""})
+        connection.execute(_SET_POSTING_INSIGHTS, {"enabled": ""})

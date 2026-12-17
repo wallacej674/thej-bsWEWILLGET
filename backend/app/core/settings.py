@@ -120,6 +120,14 @@ class Settings(BaseSettings):
     ai_tailor_daily_user_limit: int = Field(default=20, ge=0)
     ai_tailor_daily_workspace_limit: int = Field(default=100, ge=0)
     ai_tailor_monthly_request_limit: int = Field(default=1000, ge=0)
+    # Reading a Jobs posting with AI. Board postings are clean text, so a smaller model
+    # than autofill's reads them as well at about a third of the cost; the salary is read
+    # by rules first. Each posting is read once for everyone, so the limits are higher
+    # than autofill's.
+    openai_posting_reading_model: str = "gpt-5.4-mini"
+    ai_posting_daily_user_limit: int = Field(default=100, ge=0)
+    ai_posting_daily_workspace_limit: int = Field(default=300, ge=0)
+    ai_posting_monthly_request_limit: int = Field(default=3000, ge=0)
     log_level: str = "INFO"
     app_timezone: str = "America/Chicago"
     # Hard cap on active members per workspace, enforced on invite and accept.

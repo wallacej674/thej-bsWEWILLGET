@@ -1,24 +1,25 @@
 /**
- * Application-specific resume analysis view: readiness checks, generation state, match
- * score, keyword gaps, suggested sections, and copy controls. useResumeTailor owns API
- * state and tailorModel organizes the result. On a teammate's record with no saved job
+ * Résumé analysis view: readiness checks, generation state, match score, keyword gaps,
+ * suggested sections, and copy controls. useResumeTailor owns an application's API state
+ * and tailorModel organizes the result. On a teammate's record with no saved job
  * description, the checklist offers to fetch it from the posting or paste it, for your
- * analysis only.
+ * analysis only. TailorPanel and Readiness are shared with the Jobs page, whose postings
+ * always carry their description.
  */
 
-import { useId, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { Link } from "react-router";
 import { Check, ClipboardPaste, Copy, Download, Plus, Sparkles, TriangleAlert } from "lucide-react";
 import { motion } from "motion/react";
 import { toast } from "sonner";
 
 import type { ApiClient } from "../applications/api";
-import type { JobApplication, ResumeTailorAnalysis } from "../applications/types";
+import type { JobApplication } from "../applications/types";
 import { timeAgo } from "../dashboard/dashboardModel";
 import { EASE_OUT, PRIMARY_BUTTON } from "../dashboard/dashboardStyles";
 import { CountUp } from "../dashboard/motion";
 import { type TailorSection, matchVerdict, tailorSections } from "./tailorModel";
-import { type ResumeTailor, useResumeTailor } from "./useResumeTailor";
+import { type ResumeTailor, type TailorAnalysisView, useResumeTailor } from "./useResumeTailor";
 
 const SECONDARY_BUTTON =
   "inline-flex items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-xs font-medium text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50";
@@ -256,21 +257,23 @@ function DescriptionSource({ tailor, owner }: { tailor: ResumeTailor; owner: str
 
 /**
  * Show missing prerequisites and link to controls the current user can edit. On another
- * member's record without a description, offer to fetch or paste one instead.
+ * member's record without a description, offer to fetch or paste one instead. Without an
+ * application (a Jobs posting, which always has its description) only the résumé is
+ * asked for.
  */
-function Readiness({
+export function Readiness({
   tailor,
   application,
-  canEdit,
+  canEdit = false,
 }: {
   tailor: ResumeTailor;
-  application: JobApplication;
-  canEdit: boolean;
+  application?: JobApplication;
+  canEdit?: boolean;
 }) {
-  const owner = application.owner.display_name.split(" ")[0];
-  const supplying = !canEdit && !tailor.savedDescription;
+  const owner = application?.owner.display_name.split(" ")[0] ?? "";
+  const supplying = Boolean(application) && !canEdit && !tailor.savedDescription;
   const supplied = tailor.suppliedDescription.trim().length > 0;
-  const steps = [
+  const allSteps = [
     {
       done: tailor.resumeUploaded === true,
       label: "Upload your résumé",
@@ -283,19 +286,22 @@ function Readiness({
     {
       done: tailor.jobDescriptionReady,
       label: "Add the job description",
-      action: canEdit ? (
-        <Link to={`/applications/${application.id}/edit`} className={LINK}>
-          Edit application
-        </Link>
-      ) : null,
+      action:
+        application && canEdit ? (
+          <Link to={`/applications/${application.id}/edit`} className={LINK}>
+            Edit application
+          </Link>
+        ) : null,
     },
   ];
+  const steps = application ? allSteps : allSteps.slice(0, 1);
   return (
     <div className="space-y-4">
       <div>
         <p className="text-sm font-medium text-foreground">See how your résumé matches this role</p>
         <p className="mt-1 text-xs text-muted-foreground">
-          AI compares your résumé with the job description and suggests edits. Two things first:
+          AI compares your résumé with the job description and suggests edits.{" "}
+          {steps.length > 1 ? "Two things first:" : "First:"}
         </p>
       </div>
       <ol aria-label="Before you start" className="space-y-2">
@@ -360,7 +366,7 @@ function AnalysisView({
   tailor,
   sectionId,
 }: {
-  analysis: ResumeTailorAnalysis;
+  analysis: TailorAnalysisView;
   tailor: ResumeTailor;
   sectionId(key: string): string;
 }) {
@@ -401,21 +407,19 @@ function AnalysisView({
 }
 
 /**
- * The AI résumé tailor for one application: a header with jump links, then
- * a checklist, an empty state, a loading state or the analysis.
+ * The AI résumé tailor's frame: a header with jump links, then a checklist (`readiness`),
+ * an empty state, a loading state or the analysis. `supplyOwner` names whose record a
+ * supplied description belongs to.
  */
-export function ResumeTailorWorkspace({
-  client,
-  workspaceId,
-  application,
-  canEdit,
+export function TailorPanel({
+  tailor,
+  readiness,
+  supplyOwner = "",
 }: {
-  client: ApiClient;
-  workspaceId: string;
-  application: JobApplication;
-  canEdit: boolean;
+  tailor: ResumeTailor;
+  readiness: ReactNode;
+  supplyOwner?: string;
 }) {
-  const tailor = useResumeTailor(client, workspaceId, application);
   const idPrefix = useId().replace(/:/g, "");
   const sectionId = (key: string) => `${idPrefix}-tailor-${key}`;
   const sections = tailor.analysis && !tailor.generating ? tailorSections(tailor.analysis.result) : [];
@@ -456,7 +460,7 @@ export function ResumeTailorWorkspace({
         ) : tailor.analysis ? (
           <AnalysisView analysis={tailor.analysis} tailor={tailor} sectionId={sectionId} />
         ) : !tailor.ready ? (
-          <Readiness tailor={tailor} application={application} canEdit={canEdit} />
+          readiness
         ) : (
           <div className="rounded-xl border border-dashed border-primary/40 bg-primary/[0.03] p-6 text-center">
             <Sparkles size={22} aria-hidden="true" className="mx-auto text-primary" />
@@ -469,12 +473,34 @@ export function ResumeTailorWorkspace({
             </div>
             {!tailor.savedDescription && tailor.suppliedDescription.trim() ? (
               <div className="mx-auto mt-4 max-w-sm">
-                <SuppliedNote tailor={tailor} owner={application.owner.display_name.split(" ")[0]} />
+                <SuppliedNote tailor={tailor} owner={supplyOwner} />
               </div>
             ) : null}
           </div>
         )}
       </div>
     </section>
+  );
+}
+
+/** The AI résumé tailor for one application. */
+export function ResumeTailorWorkspace({
+  client,
+  workspaceId,
+  application,
+  canEdit,
+}: {
+  client: ApiClient;
+  workspaceId: string;
+  application: JobApplication;
+  canEdit: boolean;
+}) {
+  const tailor = useResumeTailor(client, workspaceId, application);
+  return (
+    <TailorPanel
+      tailor={tailor}
+      readiness={<Readiness tailor={tailor} application={application} canEdit={canEdit} />}
+      supplyOwner={application.owner.display_name.split(" ")[0]}
+    />
   );
 }

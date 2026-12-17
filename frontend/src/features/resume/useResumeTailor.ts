@@ -14,14 +14,43 @@ import { toast } from "sonner";
 
 import { ApiError } from "../../api/client";
 import { type ApiClient, applicationsApi, profileApi } from "../applications/api";
-import type { JobApplication, ResumeTailorAnalysis } from "../applications/types";
+import type { JobApplication, ResumeTailorAnalysis, ResumeTailorResult } from "../applications/types";
 import { hasJobDescription } from "./tailorModel";
+
+/** What the tailor shows of a saved analysis, for an application or a Jobs posting. */
+export interface TailorAnalysisView {
+  provider_name: string;
+  model_name: string;
+  result: ResumeTailorResult;
+  updated_at: string;
+  /** The description you supplied, when the application had none saved. */
+  job_description?: string | null;
+}
+
+/** Everything the tailor panel needs: saved analysis, readiness, and actions. */
+export interface TailorState {
+  analysis: TailorAnalysisView | null;
+  loading: boolean;
+  generating: boolean;
+  error: string | undefined;
+  generate(): Promise<void>;
+  /** null = unknown (the check failed); only a confirmed "no résumé" blocks generating. */
+  resumeUploaded: boolean | null;
+  jobDescriptionReady: boolean;
+  savedDescription: boolean;
+  suppliedDescription: string;
+  setSuppliedDescription(value: string): void;
+  fetchDescription(): Promise<void>;
+  fetchingDescription: boolean;
+  fetchError: string | undefined;
+  ready: boolean;
+}
 
 /**
  * Loads the saved résumé analysis for an application (404 means none yet),
  * checks whether a résumé is uploaded, and generates a new analysis.
  */
-export function useResumeTailor(client: ApiClient, workspaceId: string, application: JobApplication) {
+export function useResumeTailor(client: ApiClient, workspaceId: string, application: JobApplication): TailorState {
   const [analysis, setAnalysis] = useState<ResumeTailorAnalysis | null>(null);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
@@ -139,4 +168,4 @@ export function useResumeTailor(client: ApiClient, workspaceId: string, applicat
   };
 }
 
-export type ResumeTailor = ReturnType<typeof useResumeTailor>;
+export type ResumeTailor = TailorState;

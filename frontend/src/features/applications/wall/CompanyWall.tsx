@@ -162,16 +162,19 @@ function EmptyWall({ filtered, onClear }: { filtered: boolean; onClear(): void }
  * Build a bounded page-number window around the current server page, always retaining
  * first/last pages and delegating all loading to callbacks.
  */
-function WallPager({
+export function WallPager({
   pagination,
   pageSize,
   onPage,
   onPageSize,
+  noun = "application",
 }: {
   pagination: Pagination;
   pageSize: number;
   onPage(page: number): void;
   onPageSize(size: number): void;
+  /** What the list counts, singular. */
+  noun?: string;
 }) {
   const last = Math.max(1, pagination.total_pages);
   const page = pagination.page;
@@ -186,12 +189,13 @@ function WallPager({
     <div className="mt-6 flex flex-col items-center justify-between gap-3 sm:flex-row">
       <p className="text-xs text-muted-foreground">
         <span className="font-numeric text-foreground">{pagination.total_items}</span>{" "}
-        application{pagination.total_items === 1 ? "" : "s"}
+        {noun}
+        {pagination.total_items === 1 ? "" : "s"}
       </p>
       <div className="flex items-center gap-3">
         <div className="w-28">
           <DarkSelect
-            ariaLabel="Applications per page"
+            ariaLabel={`${noun[0].toUpperCase()}${noun.slice(1)}s per page`}
             value={String(pageSize)}
             onChange={(value) => onPageSize(Number(value))}
             options={[10, 20, 50].map((size) => ({ value: String(size), label: `${size} per page` }))}

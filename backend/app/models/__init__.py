@@ -6,10 +6,14 @@ from app.models.ai_quota import AiQuotaBucket
 from app.models.application import JobApplication
 from app.models.auth_session import AuthenticationSession
 from app.models.invitation import WorkspaceInvitation
+from app.models.job_board import JobBoard
+from app.models.job_posting import JobPosting
+from app.models.job_posting_insight import JobPostingInsight
 from app.models.login_throttle import LoginThrottleBucket
 from app.models.membership import WorkspaceMembership
 from app.models.password_reset import PasswordResetToken
 from app.models.pending_registration import PendingRegistration
+from app.models.posting_ai_analysis import PostingAiAnalysis
 from app.models.posting_pass import PostingPass
 from app.models.rate_limit import RateLimitCounter
 from app.models.resume import UserResume
@@ -23,9 +27,13 @@ __all__ = [
     "ApplicationAiAnalysis",
     "AuthenticationSession",
     "JobApplication",
+    "JobBoard",
+    "JobPosting",
+    "JobPostingInsight",
     "LoginThrottleBucket",
     "PasswordResetToken",
     "PendingRegistration",
+    "PostingAiAnalysis",
     "PostingPass",
     "RateLimitCounter",
     "User",

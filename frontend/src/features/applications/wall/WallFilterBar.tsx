@@ -28,7 +28,15 @@ const STATUSES = Object.keys(STATUS_META) as ApplicationStatus[];
 const ARRANGEMENTS = Object.keys(ARRANGEMENT_META) as WorkArrangement[];
 
 /** Search box that waits for a pause in typing before applying the query. */
-function SearchBox({ value, onChange }: { value: string; onChange(value: string): void }) {
+export function SearchBox({
+  value,
+  onChange,
+  placeholder = "Search company or role",
+}: {
+  value: string;
+  onChange(value: string): void;
+  placeholder?: string;
+}) {
   const [draft, setDraft] = useState(value);
   const sent = useRef(value);
 
@@ -50,7 +58,7 @@ function SearchBox({ value, onChange }: { value: string; onChange(value: string)
 
   return (
     <label className="relative block min-w-0 flex-1 sm:max-w-64">
-      <span className="sr-only">Search company or role</span>
+      <span className="sr-only">{placeholder}</span>
       <Search
         size={14}
         aria-hidden="true"
@@ -59,7 +67,7 @@ function SearchBox({ value, onChange }: { value: string; onChange(value: string)
       <input
         value={draft}
         onChange={(event) => setDraft(event.target.value)}
-        placeholder="Search company or role"
+        placeholder={placeholder}
         className="h-9 w-full rounded-lg border border-border bg-input pl-9 pr-8 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary/60 focus:outline-none focus:ring-2 focus:ring-primary/15"
       />
       {draft ? (

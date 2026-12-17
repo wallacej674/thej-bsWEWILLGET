@@ -88,6 +88,15 @@ The input limit conservatively counts UTF-8 bytes, so it may reject a document
 before its actual model-token count would reach the configured limit. No database
 migration is needed; autofill quotas use separate existing quota-bucket scopes.
 
+Jobs postings are read with `OPENAI_POSTING_READING_MODEL` (default `gpt-5.4-mini`),
+not the autofill model. Board postings arrive as clean text, and on a sample posting
+mini found the same skills, qualifications and responsibilities as `gpt-5.4` in half
+the time at about a third of the cost (about 0.9¢ against 2.9¢ a reading). Its weak
+spot, a pay range with no stated period, is covered by rules: `job_boards/salary.py`
+reads the stated range first, without AI, and the model's salary is used only when the
+rules find no period. Each posting is read once for everyone and saved, so the cost
+scales with the number of distinct postings opened, not with members or visits.
+
 The processing path is `job_posting_document.py` →
 `job_posting_extraction_provider.py` → `job_posting_extraction_validation.py`.
 The schema is in `app/schemas/job_posting_extraction.py`; the existing autofill

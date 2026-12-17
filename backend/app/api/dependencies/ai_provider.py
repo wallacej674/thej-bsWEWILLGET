@@ -1,6 +1,6 @@
-"""Choose the resume-tailoring provider from server configuration. Route dependency
-injection makes a fake provider replaceable in tests without changing the analysis
-service."""
+"""Choose the resume-tailoring provider and the posting reader from server
+configuration. Route dependency injection makes fakes replaceable in tests without
+changing the services."""
 
 from typing import Annotated
 
@@ -12,6 +12,7 @@ from app.services.ai_provider import (
     OpenAiResumeTailorProvider,
     UnconfiguredAiProvider,
 )
+from app.services.job_posting_extraction_provider import JobPostingExtractionProvider
 
 
 def get_ai_provider() -> AiProvider:
@@ -31,3 +32,15 @@ def get_ai_provider() -> AiProvider:
 
 
 AiProviderDependency = Annotated[AiProvider, Depends(get_ai_provider)]
+
+
+def get_posting_reader() -> JobPostingExtractionProvider | None:
+    """None means the configured OpenAI reader, built per reading; tests override this
+    with a fake.
+    """
+    return None
+
+
+PostingReaderDependency = Annotated[
+    JobPostingExtractionProvider | None, Depends(get_posting_reader)
+]

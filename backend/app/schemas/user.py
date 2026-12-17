@@ -26,6 +26,8 @@ class AccountExport(BaseModel):
     analyses: list[dict[str, Any]]
     # Postings this person marked "Not for me".
     passed_postings: list[dict[str, Any]]
+    # Résumé matches this person ran on Jobs postings.
+    posting_matches: list[dict[str, Any]]
 
 
 class CurrentUserResponse(BaseModel):

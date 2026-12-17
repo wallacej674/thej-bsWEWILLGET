@@ -52,6 +52,7 @@ describe("compactSalary", () => {
 
   it("shows a single hourly figure", () => {
     expect(compactSalary(salary({ salary_min: "45", salary_period: "hourly" }))).toBe("$45/hr");
+    expect(compactSalary(salary({ salary_min: "72.00", salary_max: "72", salary_period: "hourly" }))).toBe("$72/hr");
   });
 
   it("is empty when no salary is saved", () => {

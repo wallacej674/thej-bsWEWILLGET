@@ -39,6 +39,8 @@ function RotatingWord() {
 
 const OUTER = ["maya", "dev", "priya", "sam", "leo"];
 const INNER = ["ana", "noor", "jules"];
+// Keep the track, comet and avatars aligned as the center badge needs more room.
+const INNER_INSET = "inset-[22%] sm:inset-[26%]";
 const EVERYONE = [...OUTER, ...INNER];
 const ORBIT_GOAL = 30;
 const ORBIT_START = 17;
@@ -67,11 +69,11 @@ function Orbiter({
   return (
     <span className="absolute" style={ringPoint(angle)}>
       <motion.span style={{ rotate: upright }} className="block -translate-x-1/2 -translate-y-1/2">
-        <span className="relative block">
+        <span className="relative block max-[400px]:scale-90 max-[360px]:scale-80">
           {pinging ? (
             <span aria-hidden="true" className="landing-ping absolute inset-0 rounded-full bg-primary/50" />
           ) : null}
-          <span className="relative block rounded-full shadow-[var(--shadow-raised)]">
+          <span className="relative flex rounded-full shadow-[var(--shadow-raised)] sm:block">
             <Avatar id={id} size={44} ring />
           </span>
           <AnimatePresence>
@@ -110,7 +112,7 @@ function Orbit() {
     <div ref={ref} className="relative mx-auto aspect-square w-[min(84vw,30rem)]" aria-hidden="true">
       <div className="absolute inset-0 rounded-full [background:radial-gradient(closest-side,color-mix(in_srgb,var(--primary)_16%,transparent),transparent)]" />
       <div className="absolute inset-[6%] rounded-full border border-dashed border-primary/30" />
-      <div className="absolute inset-[26%] rounded-full border border-primary/20 bg-card/40" />
+      <div className={`absolute ${INNER_INSET} rounded-full border border-primary/20 bg-card/40`} />
       {/* Comets that lap each ring. */}
       <svg
         className="landing-orbit absolute inset-[6%]"
@@ -120,7 +122,7 @@ function Orbit() {
         <circle cx="50" cy="50" r="49.6" fill="none" stroke="var(--primary)" strokeWidth="0.7" strokeLinecap="round" strokeDasharray="40 272" />
       </svg>
       <svg
-        className="landing-orbit-counter absolute inset-[26%]"
+        className={`landing-orbit-counter absolute ${INNER_INSET}`}
         style={{ ["--orbit-duration" as string]: "5s" }}
         viewBox="0 0 100 100"
       >
@@ -133,19 +135,19 @@ function Orbit() {
         ))}
       </motion.div>
       {/* The inner ring turns the other way. */}
-      <motion.div className="absolute inset-[26%]" style={{ rotate: inner.counter }}>
+      <motion.div className={`absolute ${INNER_INSET}`} style={{ rotate: inner.counter }}>
         {INNER.map((id, index) => (
           <Orbiter key={id} id={id} angle={index * 120 + 30} pinging={pinging === id} step={step} upright={inner.angle} />
         ))}
       </motion.div>
 
       <div className="absolute inset-[38%] flex items-center justify-center">
-        <div className="rounded-full bg-card p-2 shadow-[var(--shadow-raised)]">
+        <div className="flex scale-65 rounded-full bg-card p-2 shadow-[var(--shadow-raised)] min-[360px]:scale-75 min-[400px]:scale-85 min-[450px]:scale-100 sm:block">
           <GoalRing done={sent} goal={ORBIT_GOAL} size={132} stroke={10}>
             <span className="font-display text-3xl font-bold leading-none text-foreground">
               <CountUp value={sent} duration={0.5} />
             </span>
-            <span className="mt-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+            <span className="mt-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-muted-foreground max-[400px]:max-w-20 max-[400px]:text-xs max-[400px]:leading-tight">
               sent together
             </span>
           </GoalRing>

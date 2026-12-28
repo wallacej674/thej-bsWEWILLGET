@@ -3117,6 +3117,22 @@ Select trusted unsuccessful main releases, build metadata-only alerts, and dedup
 
 Exercise failure and timeout alerts, successful/untrusted-run exclusions, duplicate prevention, labeled manual tests, and notification errors using Node's built-in test runner and a recording GitHub API fake.
 
+### [.github/workflows/production-deployment-alerts.yml](../../.github/workflows/production-deployment-alerts.yml)
+
+Listen for Vercel production deployment errors/failures, test deployment and migration notification behavior, and send assigned-issue alerts. Healthy events verify routing without alerting; manual runs test either project without deploying.
+
+### [.github/scripts/production-deployment-alert.cjs](../../.github/scripts/production-deployment-alert.cjs)
+
+Filter Vercel's documented dispatch metadata to the two production projects, build deployment-specific recovery links, and use shared assigned-issue delivery. Handle failures before a deployment ID exists without copying provider error text or logs.
+
+### [.github/scripts/production-deployment-alert.test.cjs](../../.github/scripts/production-deployment-alert.test.cjs)
+
+Cover both projects, early failures, preview/lifecycle exclusions, trusted-event selection, duplicate prevention, manual delivery tests, malformed metadata, and visible notification errors with recording GitHub API fakes.
+
+### [.github/scripts/assigned-alert.cjs](../../.github/scripts/assigned-alert.cjs)
+
+Deliver deployment and migration alerts as issues assigned to Jonathan. Scan bot-authored issues across pages and closed state to suppress replays; verify assignment and propagate API failures without extra credentials.
+
 ### [.github/workflows/codeql.yml](../../.github/workflows/codeql.yml)
 
 Run security-extended CodeQL analysis for Python and JavaScript/TypeScript on PRs, main pushes, manual dispatch, and the configured weekly schedule.

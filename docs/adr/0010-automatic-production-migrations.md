@@ -49,6 +49,13 @@ errors. Running a migration workflow without a promotion gate would retain that 
   issue write permission without production secrets. A manual run sends a labeled
   test alert. GitHub/Actions outages can delay delivery; this is not independent
   external uptime monitoring.
+- A separate **Production deployment alerts** workflow listens for Vercel's
+  `vercel.deployment.error` and `vercel.deployment.failed` repository dispatch
+  events for the two production projects. It uses the same assigned-issue delivery
+  as migration alerts, filters the Vercel bot and production environment, and
+  deduplicates by project/deployment ID (project/commit for pre-deployment failures).
+  Healthy events verify integration delivery without sending alerts. Manual tests
+  are labeled and do not deploy. No Vercel token or production secret is required.
 
 ## Activation verification
 

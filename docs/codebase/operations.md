@@ -97,6 +97,7 @@ Node audit-policy tests, and the production bundle build.
 | `.github/workflows/production-migrations.yml` | Run backend validation on every main commit, then migrate production using the protected Production environment; its unique migration check gates both Vercel projects |
 | `.github/workflows/production-migration-alerts.yml` | Independently watch completed production migration runs and create failure issues assigned to Jonathan for GitHub/email delivery; manual runs send labeled test alerts |
 | `.github/workflows/production-deployment-alerts.yml` | Watch Vercel production error/failed events for both projects and use the same GitHub/email delivery; successful and preview deployments never alert |
+| `.github/workflows/production-uptime.yml` | Probe the production website, entry script, API routing, and database about every five minutes and after production deployments; send one outage issue and one recovery notice per incident |
 | `.github/workflows/frontend-ci.yml` | Install locked npm dependencies, audit them, and run lint/type/test/build checks |
 | `.github/workflows/supply-chain.yml` | Scan full Git history for secrets and review dependency changes in pull requests |
 | `.github/workflows/codeql.yml` | Analyze Python and JavaScript/TypeScript security patterns, including on its configured weekly schedule |
@@ -118,6 +119,13 @@ prevention. Their workflows execute trusted default-branch code for provider eve
 without production credentials. The deployment workflow also records minimal routing
 metadata on healthy Vercel events so integration delivery can be checked safely.
 The root deployment failure alert runbook covers both project-specific test runs.
+
+Uptime probes and incident transitions live in `.github/scripts/production-uptime-*.cjs`,
+with mocked HTTP/GitHub behavioral tests in `production-uptime.test.cjs`. Incident
+state persists in bot-authored issues rather than a production database or runner
+cache. The test delivery mode has an isolated namespace and simulates recovery.
+See the root uptime runbook and ADR 0011 for maintenance, GitHub schedule delays,
+60-day inactivity suspension, and the limits of unauthenticated public probes.
 
 The frontend audit runner parses npm's report and applies the explicit policy in
 `frontend/scripts/audit-policy.mjs`. Its check file tests that exceptions stay

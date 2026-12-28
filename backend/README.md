@@ -90,6 +90,10 @@ API and frontend production deployment failures also send GitHub/email alerts
 through issues assigned to Jonathan. The [deployment alert runbook](../README.md#production-deployment-failure-alerts)
 explains recovery and safe delivery tests for either project.
 
+The [uptime monitor](../README.md#production-uptime-alerts) also checks the public
+website, API, database, and frontend API routing about every five minutes. It sends
+outage and recovery notices through the same GitHub/email delivery.
+
 ## Job-posting LLM autofill
 
 Set `OPENAI_API_KEY` in the local backend `.env`. `JOB_POSTING_EXTRACTION_MODE=llm`

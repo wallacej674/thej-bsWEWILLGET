@@ -95,6 +95,7 @@ Node audit-policy tests, and the production bundle build.
 | --- | --- |
 | `.github/workflows/backend-ci.yml` | Reusable backend validation: install locked dependencies, audit, check code, migrate the test database, and run backend tests; also runs directly on feature pushes and backend pull requests |
 | `.github/workflows/production-migrations.yml` | Run backend validation on every main commit, then migrate production using the protected Production environment; its unique migration check gates both Vercel projects |
+| `.github/workflows/production-migration-alerts.yml` | Independently watch completed production migration runs and create failure issues assigned to Jonathan for GitHub/email delivery; manual runs send labeled test alerts |
 | `.github/workflows/frontend-ci.yml` | Install locked npm dependencies, audit them, and run lint/type/test/build checks |
 | `.github/workflows/supply-chain.yml` | Scan full Git history for secrets and review dependency changes in pull requests |
 | `.github/workflows/codeql.yml` | Analyze Python and JavaScript/TypeScript security patterns, including on its configured weekly schedule |
@@ -104,6 +105,11 @@ Node audit-policy tests, and the production bundle build.
 | `.pre-commit-config.yaml` | Optional local Ruff lint/fix and formatting hooks for backend files |
 | `.gitleaksignore` | Exact accepted finding fingerprints; not a general exemption for new secrets |
 | `.gitignore` | Keep local credentials, dependencies, caches, generated output, and editor files out of version control |
+
+Migration alert selection and duplicate prevention are tested with Node's built-in
+test runner in `.github/scripts/production-migration-alert.test.cjs`. The workflow
+runs these tests before notification and on relevant pull requests. See the root
+README's production migration failure alert runbook for delivery settings and tests.
 
 The frontend audit runner parses npm's report and applies the explicit policy in
 `frontend/scripts/audit-policy.mjs`. Its check file tests that exceptions stay

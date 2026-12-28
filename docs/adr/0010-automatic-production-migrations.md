@@ -40,6 +40,15 @@ errors. Running a migration workflow without a promotion gate would retain that 
 - Backend CI remains the reusable source for audit, lint, typing, migrations and
   tests. Feature pushes and backend pull requests run it directly; main runs it
   through the production workflow to avoid duplicate main jobs.
+- An independent `workflow_run` notifier observes completed **Production migrations**
+  runs from this repository's `main`. Unsuccessful runs create one issue per attempt,
+  assigned to `wallacej674`, so notification does not depend on who triggered the
+  release or on a notification step surviving inside a failed workflow. Account
+  participation notifications deliver both GitHub and email alerts. The notifier
+  reads only run metadata, checks out trusted default-branch code, and has job-scoped
+  issue write permission without production secrets. A manual run sends a labeled
+  test alert. GitHub/Actions outages can delay delivery; this is not independent
+  external uptime monitoring.
 
 ## Activation verification
 

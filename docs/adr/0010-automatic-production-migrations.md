@@ -41,6 +41,18 @@ errors. Running a migration workflow without a promotion gate would retain that 
   tests. Feature pushes and backend pull requests run it directly; main runs it
   through the production workflow to avoid duplicate main jobs.
 
+## Activation verification
+
+Activated through [PR #126](https://github.com/wallacej674/thej-bsWEWILLGET/pull/126).
+The dedicated login is provisioned, and its connection credential is stored in
+GitHub's main-restricted **Production** environment. Both Vercel projects list
+**Production database migrations** as a required production deployment check.
+
+The [first production workflow run](https://github.com/wallacej674/thej-bsWEWILLGET/actions/runs/52214755828)
+passed backend validation and committed its migration transaction after verifying
+Alembic head `20261222_0019`. New releases verify their own checked-out migration
+head; this recorded revision is an activation reference, not a pinned target.
+
 ## Consequences
 
 Existing code must work with the next schema while migration runs. Use additive

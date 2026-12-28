@@ -50,6 +50,24 @@ npm run dev
 
 Open `http://localhost:5173`.
 
+## Production releases
+
+Every merge to `main` runs backend validation and production database migrations,
+including frontend-only releases. Both the API (`thej-bs-wewillget`) and frontend
+(`thej-bs-wewillget-lss1`) require the **Production database migrations** GitHub
+check before Vercel promotes a production build. A failed or missing check holds
+promotion while the previous release continues serving.
+
+To restore this gate if a Vercel project is recreated, open **Settings → Build
+and Deployment → Deployment Checks → Add Checks → GitHub → Select checks to add**.
+Enable **Show All Checks**, select **Production database migrations** from a main
+release, and add it for **Production**. Keep automatic production aliasing enabled.
+The database migration secret belongs only in GitHub's **Production** environment.
+
+See the [production database runbook](../README.md#production-database) and
+[ADR 0010](../docs/adr/0010-automatic-production-migrations.md) for release recovery
+and migration compatibility requirements.
+
 ## Integrated behavior
 
 - The normal application flow uses cookie-based email/password authentication.

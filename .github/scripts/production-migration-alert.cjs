@@ -65,7 +65,6 @@ module.exports = async function notify({ github, context }) {
 
   const { data: issue } = await github.rest.issues.create({
     owner, repo, title, body, assignees: [RECIPIENT],
-    labels: test ? [] : ['ready-for-human'],
   });
   return requireRecipient(issue);
 };

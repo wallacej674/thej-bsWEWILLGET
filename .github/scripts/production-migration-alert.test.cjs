@@ -37,7 +37,7 @@ test('a failed release assigns Jonathan an actionable alert without copying logs
   await notify(f);
   assert.equal(f.created.length, 1);
   assert.deepEqual(f.created[0].assignees, ['wallacej674']);
-  assert.deepEqual(f.created[0].labels, ['ready-for-human']);
+  assert.equal(f.created[0].labels, undefined); // Delivery does not depend on repository labels.
   assert.match(f.created[0].body, /actions\/runs\/1234/);
   assert.match(f.created[0].body, /backend validation/);
   assert.match(f.created[0].body, /do not bypass/);

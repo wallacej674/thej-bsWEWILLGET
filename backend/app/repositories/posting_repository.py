@@ -11,9 +11,18 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID, uuid4
 
-from sqlalchemy import Boolean, Select, func, literal_column, or_, select, update
+from sqlalchemy import (
+    Boolean,
+    Select,
+    delete,
+    func,
+    literal_column,
+    or_,
+    select,
+    update,
+)
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, defer
 
 from app.core.enums import JobBoardProvider, PostingLevel, WorkArrangement
 from app.models.job_board import JobBoard
@@ -35,6 +44,8 @@ _REFRESHED = (
     "employment_type",
     "classifier_version",
     "posted_at",
+    "application_deadline",
+    "deadline_may_change",
 )
 
 
@@ -127,6 +138,14 @@ class PostingRepository:
         )
         return int(getattr(result, "rowcount", 0) or 0)
 
+    def delete_closed_before(self, session: Session, cutoff: datetime) -> int:
+        """Delete postings that closed before the cutoff. Their AI readings and résumé
+        matches go with them; applications keep their own copy of the job."""
+        result = session.execute(
+            delete(JobPosting).where(JobPosting.closed_at < cutoff)
+        )
+        return int(getattr(result, "rowcount", 0) or 0)
+
     # Postings: read by members.
 
     def _open(
@@ -136,8 +155,10 @@ class PostingRepository:
         level: PostingLevel | None,
         work_arrangement: WorkArrangement | None,
         company: str | None,
+        may_be_closed_before: datetime | None,
     ) -> Select[JobPosting]:
-        """Open postings matching the Jobs page's filters."""
+        """Open postings matching the Jobs page's filters. ``may_be_closed_before``
+        leaves out those listed before then that state no deadline."""
         query = select(JobPosting).where(JobPosting.closed_at.is_(None))
         if search:
             query = query.where(
@@ -153,6 +174,14 @@ class PostingRepository:
             query = query.where(JobPosting.work_arrangement == work_arrangement)
         if company:
             query = query.where(JobPosting.company_name == company)
+        if may_be_closed_before is not None:
+            listed_at = func.coalesce(JobPosting.posted_at, JobPosting.first_seen_at)
+            query = query.where(
+                or_(
+                    JobPosting.application_deadline.is_not(None),
+                    listed_at >= may_be_closed_before,
+                )
+            )
         return query
 
     def list_open(
@@ -163,6 +192,7 @@ class PostingRepository:
         level: PostingLevel | None,
         work_arrangement: WorkArrangement | None,
         company: str | None,
+        may_be_closed_before: datetime | None,
         page: int,
         page_size: int,
     ) -> tuple[list[JobPosting], int]:
@@ -172,6 +202,7 @@ class PostingRepository:
             level=level,
             work_arrangement=work_arrangement,
             company=company,
+            may_be_closed_before=may_be_closed_before,
         )
         total = session.scalar(select(func.count()).select_from(query.subquery())) or 0
         items = session.scalars(
@@ -202,6 +233,19 @@ class PostingRepository:
                 JobPosting.id == posting_id, JobPosting.closed_at.is_(None)
             )
         )
+
+    def by_url(self, session: Session, urls: Iterable[str]) -> dict[str, JobPosting]:
+        """Postings, open or closed, that these links point to, by link. Descriptions
+        aren't loaded. Each posting has its own link."""
+        wanted = set(urls)
+        if not wanted:
+            return {}
+        postings = session.scalars(
+            select(JobPosting)
+            .where(JobPosting.url.in_(wanted))
+            .options(defer(JobPosting.description))
+        )
+        return {posting.url: posting for posting in postings}
 
     def get_insight(
         self, session: Session, posting_id: UUID

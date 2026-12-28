@@ -138,7 +138,7 @@ Used by: [backend/app/api/router.py](../../backend/app/api/router.py).
 
 ### [backend/app/api/routes/postings.py](../../backend/app/api/routes/postings.py)
 
-Expose open job-board postings to signed-in members: the Jobs page's list (search, level, remote and company filters, newest first) and one posting with its description and AI reading, not workspace-scoped. Workspace-scoped AI routes read a posting and run your résumé match, so the AI quota has a workspace to count against.
+Expose open job-board postings to signed-in members: the Jobs page's list (search, level, remote, company and hide "May be closed" filters, newest first) and one posting with its description and AI reading, not workspace-scoped. Workspace-scoped AI routes read a posting and run your résumé match, so the AI quota has a workspace to count against.
 
 Entry points: `list_postings`, `get_posting`.
 
@@ -768,6 +768,16 @@ Uses: [backend/app/core/errors.py](../../backend/app/core/errors.py), [backend/a
 
 Used by: [backend/app/api/routes/applications.py](../../backend/app/api/routes/applications.py), [backend/app/services/ai_analysis_service.py](../../backend/app/services/ai_analysis_service.py), [backend/tests/test_job_posting_llm.py](../../backend/tests/test_job_posting_llm.py).
 
+### [backend/app/services/application_deadline.py](../../backend/app/services/application_deadline.py)
+
+Work out what an application's posting says about its deadline: from the downloaded posting with the same link when there is one, including whether its board dropped it, otherwise from the saved description. Nothing is stored (ADR 0009).
+
+Entry points: `application_deadline`.
+
+Uses: [backend/app/services/job_boards/deadline.py](../../backend/app/services/job_boards/deadline.py), [backend/app/schemas/application.py](../../backend/app/schemas/application.py).
+
+Used by: [backend/app/services/application_service.py](../../backend/app/services/application_service.py).
+
 ### [backend/app/services/application_service.py](../../backend/app/services/application_service.py)
 
 Apply application ownership, duplicate URL, validation, moderation, deletion/restoration, and accountability rules. The repository handles SQL; this service controls mutations, commits, and response construction.
@@ -813,6 +823,16 @@ Uses: [backend/app/core/enums.py](../../backend/app/core/enums.py).
 
 Used by: [backend/app/services/job_boards/sync.py](../../backend/app/services/job_boards/sync.py), [backend/tests/test_job_board_classifier.py](../../backend/tests/test_job_board_classifier.py).
 
+
+### [backend/app/services/job_boards/deadline.py](../../backend/app/services/job_boards/deadline.py)
+
+Read the application deadline a description states with rules, no AI ("Applications will be accepted until November 25, 2026"), ignoring ambiguous dates, and judge whether a listed posting is past its deadline or old enough that it may be closed. Neither closes a posting (ADR 0009).
+
+Entry points: `deadline_from_text`, `deadline_sentence`, `availability`, `may_be_closed_before`, `StatedDeadline`, `MAY_BE_CLOSED_AFTER`.
+
+Uses: [backend/app/core/enums.py](../../backend/app/core/enums.py).
+
+Used by: [backend/app/services/job_boards/sync.py](../../backend/app/services/job_boards/sync.py), [backend/app/services/posting_service.py](../../backend/app/services/posting_service.py), [backend/app/services/application_deadline.py](../../backend/app/services/application_deadline.py), [backend/app/services/job_posting_extraction_validation.py](../../backend/app/services/job_posting_extraction_validation.py), [backend/tests/test_job_board_deadline.py](../../backend/tests/test_job_board_deadline.py).
 
 ### [backend/app/services/job_boards/fetch.py](../../backend/app/services/job_boards/fetch.py)
 
@@ -1104,6 +1124,14 @@ Exercise authenticated ownership, required application data, and database-safe s
 
 Behavior examples: `test_active_member_can_create_an_owned_application`, `test_application_creation_rejects_an_invalid_salary_currency_code`, `test_application_creation_rejects_salary_outside_database_precision`.
 
+### [backend/tests/test_application_deadline.py](../../backend/tests/test_application_deadline.py)
+
+Check that applications report their posting's deadline from the saved description or the downloaded posting, follow edits, and say when the job's board dropped it.
+
+Behavior examples: `test_the_saved_description_states_the_deadline`, `test_the_job_board_outranks_the_saved_description`, `test_a_job_its_board_dropped_is_closed_until_it_is_listed_again`.
+
+Uses: [backend/app/services/job_boards/sync.py](../../backend/app/services/job_boards/sync.py).
+
 ### [backend/tests/test_application_lifecycle.py](../../backend/tests/test_application_lifecycle.py)
 
 Exercise owner edits, owner/admin moderation, deleting-user restoration, and scoped permanent deletion. Read the test names as behavioral examples; shared database and API fixtures live in tests/conftest.py.
@@ -1188,6 +1216,14 @@ Behavior examples: `test_software_roles_are_kept`, `test_other_roles_are_dropped
 
 Uses: [backend/app/services/job_boards/classifier.py](../../backend/app/services/job_boards/classifier.py).
 
+
+### [backend/tests/test_job_board_deadline.py](../../backend/tests/test_job_board_deadline.py)
+
+Check the deadline rules against sentences real postings use, dates that must not be guessed, and when a posting counts as past its deadline or possibly closed.
+
+Behavior examples: `test_reads_stated_deadlines`, `test_states_no_deadline_rather_than_guessing`, `test_availability`.
+
+Uses: [backend/app/services/job_boards/deadline.py](../../backend/app/services/job_boards/deadline.py).
 
 ### [backend/tests/test_job_board_fetch.py](../../backend/tests/test_job_board_fetch.py)
 
@@ -1710,6 +1746,10 @@ Entry points: `upgrade`, `downgrade`.
 
 Create job_posting_insights (shared AI readings; members read, only `app.posting_insights` writes) and posting_ai_analyses (each member's private résumé match), with their row security and grants.
 
+### [backend/alembic/versions/20261222_0019_posting_deadlines.py](../../backend/alembic/versions/20261222_0019_posting_deadlines.py)
+
+Add the stated `application_deadline` and `deadline_may_change` to job_postings; the next sync fills them.
+
 ### [backend/alembic/versions/a40908e3b1e6_merge_authentication_and_workspace_.py](../../backend/alembic/versions/a40908e3b1e6_merge_authentication_and_workspace_.py)
 
 Merge authentication and workspace administration heads Revision ID: a40908e3b1e6 Revises: 20260620_0003, 20260620_0005 Create Date: 2026-06-20 16:45:22.030523
@@ -2156,6 +2196,32 @@ Binary ApplyHuddle brand image imported by navigation, landing, and authenticati
 
 Used by: [frontend/src/app/App.tsx](../../frontend/src/app/App.tsx), [frontend/src/features/auth/AuthGoalRing.tsx](../../frontend/src/features/auth/AuthGoalRing.tsx), [frontend/src/features/auth/AuthLayout.tsx](../../frontend/src/features/auth/AuthLayout.tsx), [frontend/src/features/auth/AuthShell.tsx](../../frontend/src/features/auth/AuthShell.tsx) (additional imports in source).
 
+### [frontend/src/features/applications/DeadlineNote.tsx](../../frontend/src/features/applications/DeadlineNote.tsx)
+
+A posting's deadline as Jobs and Applications show it: a tag for list rows and a sentence for previews and details.
+
+Entry points: `DeadlineTag`, `DeadlineBanner`.
+
+Uses: [frontend/src/features/applications/deadlineModel.ts](../../frontend/src/features/applications/deadlineModel.ts).
+
+Used by: [frontend/src/features/jobs/PostingRow.tsx](../../frontend/src/features/jobs/PostingRow.tsx), [frontend/src/features/jobs/PostingPreview.tsx](../../frontend/src/features/jobs/PostingPreview.tsx), [frontend/src/features/jobs/PostingDrawer.tsx](../../frontend/src/features/jobs/PostingDrawer.tsx), [frontend/src/features/applications/wall/ApplicationRow.tsx](../../frontend/src/features/applications/wall/ApplicationRow.tsx), [frontend/src/features/applications/wall/ApplicationPreview.tsx](../../frontend/src/features/applications/wall/ApplicationPreview.tsx), [frontend/src/features/applications/wall/ApplicationDrawer.tsx](../../frontend/src/features/applications/wall/ApplicationDrawer.tsx), [frontend/src/app/App.tsx](../../frontend/src/app/App.tsx).
+
+### [frontend/src/features/applications/deadlineModel.test.ts](../../frontend/src/features/applications/deadlineModel.test.ts)
+
+Check how a deadline is worded on the Jobs page, on a teammate's posting, and on one you've applied to.
+
+Uses: [frontend/src/features/applications/deadlineModel.ts](../../frontend/src/features/applications/deadlineModel.ts).
+
+### [frontend/src/features/applications/deadlineModel.ts](../../frontend/src/features/applications/deadlineModel.ts)
+
+Word a posting's deadline for whoever is reading: someone browsing Jobs, someone who could apply to a teammate's posting, or someone who already applied.
+
+Entry points: `deadlineNote`, `applicationDeadlineNote`, `DeadlineNote`.
+
+Uses: [frontend/src/features/applications/types.ts](../../frontend/src/features/applications/types.ts).
+
+Used by: [frontend/src/features/applications/DeadlineNote.tsx](../../frontend/src/features/applications/DeadlineNote.tsx), [frontend/src/features/applications/wall/CompanyWall.tsx](../../frontend/src/features/applications/wall/CompanyWall.tsx), [frontend/src/features/jobs/PostingRow.tsx](../../frontend/src/features/jobs/PostingRow.tsx), [frontend/src/features/jobs/PostingPreview.tsx](../../frontend/src/features/jobs/PostingPreview.tsx), [frontend/src/features/jobs/PostingDrawer.tsx](../../frontend/src/features/jobs/PostingDrawer.tsx), [frontend/src/app/App.tsx](../../frontend/src/app/App.tsx).
+
 ### [frontend/src/features/applications/JobPostingReview.tsx](../../frontend/src/features/applications/JobPostingReview.tsx)
 
 Review views for structured posting suggestions returned by autofill. Keep compensation bands and their source wording separate; only base-salary bands offer a selection callback. Locations, qualifications, and responsibilities remain reviewable evidence, with persistence handled by the application form.
@@ -2596,7 +2662,7 @@ Used by: [frontend/src/app/App.tsx](../../frontend/src/app/App.tsx), [frontend/s
 
 ### [frontend/src/features/jobs/JobsPage.tsx](../../frontend/src/features/jobs/JobsPage.tsx)
 
-The Jobs page (top-bar tab, `/jobs`): software postings from company job boards with search, level, remote and company filters in the URL, laid out like Applications: the filters in a sticky panel, then posting rows beside a preview of the selected one (↑/↓ move it), or the preview in place of the list on narrow screens. An unread posting is read with AI once the selection rests, one at a time; "Open details" opens the drawer with the résumé match.
+The Jobs page (top-bar tab, `/jobs`): software postings from company job boards with search, level, remote, company and hide "May be closed" filters in the URL, laid out like Applications: the filters in a sticky panel, then posting rows beside a preview of the selected one (↑/↓ move it), or the preview in place of the list on narrow screens. An unread posting is read with AI once the selection rests, one at a time; "Open details" opens the drawer with the résumé match.
 
 Entry points: `JobsPage`.
 

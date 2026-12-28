@@ -4,18 +4,21 @@ choices, and a member's résumé match for a posting."""
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
+from typing import Self
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
 
 from app.core.enums import (
     EmploymentType,
+    PostingAvailability,
     PostingLevel,
     SalaryPeriod,
     WorkArrangement,
 )
+from app.models.job_posting import JobPosting
 from app.models.posting_ai_analysis import PostingAiAnalysis
 from app.schemas.ai_analysis import ResumeTailorResult
 from app.schemas.application import Pagination, PostingHighlights
@@ -37,6 +40,23 @@ class PostingSummary(BaseModel):
     employment_type: EmploymentType
     posted_at: datetime | None
     first_seen_at: datetime
+    # The last day to apply, when the posting states one.
+    application_deadline: date | None
+    deadline_may_change: bool
+    # Worked out when the posting is read, not stored, so it can't go stale.
+    availability: PostingAvailability
+
+    @classmethod
+    def from_posting(
+        cls, posting: JobPosting, availability: PostingAvailability
+    ) -> Self:
+        """The stored posting, with the availability the service worked out for today."""
+        values = {
+            name: getattr(posting, name)
+            for name in cls.model_fields
+            if hasattr(posting, name)
+        }
+        return cls(**values, availability=availability)
 
 
 class PostingInsight(BaseModel):

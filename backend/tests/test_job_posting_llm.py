@@ -536,6 +536,33 @@ def test_reference_repair_does_not_search_unselected_jobs_on_multi_job_page():
     assert result.posting_details.qualifications == []
 
 
+def without_boilerplate(result):
+    """Select only the opening section, as a model does when it skips boilerplate."""
+    result.description_sections = result.company_name.evidence_ids
+    return result
+
+
+def test_the_stated_deadline_is_kept_when_the_model_leaves_its_section_out():
+    page = SCALE + "<h2>Application Deadline</h2><p>January 15, 2027</p>"
+
+    result = run(FakeProvider(without_boilerplate), document=page)
+
+    assert result.fields.job_description.endswith(
+        "\n\nApplication Deadline January 15, 2027"
+    )
+    # Already in the description: not repeated.
+    kept = run(document=page).fields.job_description
+    assert kept.count("January 15, 2027") == 1
+
+
+def test_a_deadline_is_not_taken_from_a_page_with_several_jobs():
+    page = SCALE + "<h1>Other job</h1><p>Please apply by January 15, 2027.</p>"
+
+    result = run(FakeProvider(without_boilerplate), document=page)
+
+    assert "January 15" not in (result.fields.job_description or "")
+
+
 def test_period_and_currency_cannot_be_invented_from_amount_only_evidence():
     def transform(result):
         band = result.compensation_ranges[0]

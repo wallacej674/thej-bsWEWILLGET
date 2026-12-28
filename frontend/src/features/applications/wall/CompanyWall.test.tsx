@@ -282,6 +282,29 @@ describe("CompanyWall", () => {
     expect(screen.getByRole("button", { name: /^Lakefront Health/ })).toHaveFocus();
   });
 
+  it("shows a posting's deadline on the row, in the preview and in the drawer", async () => {
+    stubWideScreen();
+    const deadline = {
+      application_deadline: "2026-11-01",
+      deadline_may_change: false,
+      availability: "deadline_passed" as const,
+    };
+    renderWall({
+      applications: [
+        { ...application("app-2", "Harbor & Pine", kareem), viewer_applied: false, deadline },
+        { ...application("app-1", "Lakefront Health"), deadline: { ...deadline, application_deadline: null, availability: "open" } },
+      ],
+    });
+
+    expect(screen.getByRole("button", { name: /^Harbor & Pine.*Deadline passed/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Lakefront Health/ })).not.toHaveAccessibleName(/deadline|closed/i);
+    const preview = screen.getByRole("region", { name: "Harbor & Pine preview" });
+    expect(within(preview).getByText(/The deadline was Nov 1, 2026/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Open details" }));
+    const drawer = await screen.findByRole("dialog", { name: "Harbor & Pine" });
+    expect(within(drawer).getByText(/The deadline was Nov 1, 2026/)).toBeInTheDocument();
+  });
+
   it("marks teammates' postings I haven't applied to and offers I applied too", async () => {
     stubWideScreen();
     const onPostingAction = vi.fn(() => Promise.resolve(true));

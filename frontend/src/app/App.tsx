@@ -61,6 +61,8 @@ import { CompanyWall } from "../features/applications/wall/CompanyWall";
 import { postingsApi } from "../features/jobs/api";
 import { JobsPage } from "../features/jobs/JobsPage";
 import { JobPostingCompensation, JobPostingReview } from "../features/applications/JobPostingReview";
+import { DeadlineBanner } from "../features/applications/DeadlineNote";
+import { applicationDeadlineNote } from "../features/applications/deadlineModel";
 import { PostingHighlightsView } from "../features/applications/PostingHighlightsView";
 import {
   hasHighlights,
@@ -1294,6 +1296,7 @@ function ApplicationDetailPage({ context }: { context: AppContext }) {
     context.session.workspace.role,
   );
   const offersApplyToo = canApplyToo(application, context.session.user.id);
+  const deadline = applicationDeadlineNote(application, context.session.user.id);
   const applyToo = async () => {
     if (applying) return;
     setApplying(true);
@@ -1378,6 +1381,7 @@ function ApplicationDetailPage({ context }: { context: AppContext }) {
         </div>
       )}
       <div className="space-y-4">
+        {deadline ? <DeadlineBanner note={deadline} /> : null}
         <DetailCard
           title="Application"
           items={[

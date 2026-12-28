@@ -41,6 +41,7 @@ def list_postings(
     level: PostingLevel | None = None,
     work_arrangement: WorkArrangement | None = None,
     company: Annotated[str | None, Query(max_length=200)] = None,
+    hide_may_be_closed: bool = False,
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
 ) -> PostingListResponse:
@@ -51,6 +52,7 @@ def list_postings(
         level=level,
         work_arrangement=work_arrangement,
         company=company or None,
+        hide_may_be_closed=hide_may_be_closed,
         page=page,
         page_size=page_size,
     )

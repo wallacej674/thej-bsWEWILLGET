@@ -301,7 +301,8 @@ schedule continues when the GitHub repository is idle. Vercel may add up to
 15 minutes of jitter on Hobby. The handler has no public HTTP route, skips
 preview environments, and has a five-minute execution limit. A database advisory
 lock prevents overlapping refreshes. Failed boards make the run visibly fail
-after successful boards have committed. Board downloads do not call AI.
+after successful boards have committed. Board downloads do not call AI. Each run ends
+by deleting postings that closed more than 90 days ago.
 
 The backend Vercel project's production environment holds
 `JOB_SYNC_DATABASE_URL`. It uses the dedicated `applytogether_job_sync` login on
@@ -315,7 +316,10 @@ above. Load a generated random password into the process-only
 `JOB_SYNC_DB_PASSWORD` environment variable and run
 `backend/scripts/provision_job_sync_role.sql` with `psql`. The script reads the
 password from that variable and gives the login only the privileges listed in
-[ADR 0007](docs/adr/0007-production-job-board-sync.md). Store the matching
+[ADR 0007](docs/adr/0007-production-job-board-sync.md) and
+[ADR 0009](docs/adr/0009-posting-deadlines-and-retention.md). A login provisioned
+before ADR 0009 needs `backend/scripts/grant_job_sync_delete.sql` once, run the same
+way. Store the matching
 connection URL in the backend Vercel project's production
 `JOB_SYNC_DATABASE_URL` and GitHub's `Production` / `JOB_SYNC_DATABASE_URL`, then
 clear the local password and connection variables. Rotate the login password and

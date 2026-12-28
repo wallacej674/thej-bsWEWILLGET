@@ -94,7 +94,7 @@ The settled terms live in [`CONTEXT.md`](../../CONTEXT.md): **Posting**, **Posti
 7. **Skill demand (the rebuilt Skill Builder)** reports the percentage of recent postings that mention each skill, grouped by role family, seniority and region. It's worked out when someone asks, always shows "Based on N postings", and hides percentages below a minimum sample (design review §7). A **gap view** compares the career profile and résumé against that demand. Each posting also shows which of its required skills you have and which you're missing, from the rules alone (§6). The gap output feeds the existing résumé tailor once you've applied.
 8. **Privacy and retention:**
    - Account deletion removes the career profile, posting states and recommendations; update `services/account_data.py` for both export and deletion.
-   - `commands/purge.py` deletes closed postings after N days unless someone has saved one. Applications copy what they need, so they don't depend on the posting staying.
+   - The sync deletes postings 90 days after they closed ([ADR 0009](../adr/0009-posting-deadlines-and-retention.md)). When saving postings is built, keep saved ones. Applications copy what they need, so they don't depend on the posting staying.
    - Recommendations get a row-security policy modeled on the existing applications policy.
 
 ### New tables (one Alembic migration per slice)

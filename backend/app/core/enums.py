@@ -73,6 +73,19 @@ class JobBoardProvider(StrEnum):
     LEVER = "lever"
 
 
+class PostingAvailability(StrEnum):
+    """Whether a posting is likely to be taking applications.
+
+    ``closed`` is the only certain one: its job board stopped listing it. The Jobs page
+    hides those, so only applications report it.
+    """
+
+    OPEN = "open"
+    DEADLINE_PASSED = "deadline_passed"
+    MAY_BE_CLOSED = "may_be_closed"
+    CLOSED = "closed"
+
+
 class PostingLevel(StrEnum):
     """The career level a posting's title states; ``unspecified`` when it states none."""
 

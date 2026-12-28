@@ -9,6 +9,7 @@
 import { type KeyboardEvent, type ReactNode, useRef, useState } from "react";
 import { AnimatePresence } from "motion/react";
 
+import type { DeadlineNote } from "../deadlineModel";
 import type { JobApplication } from "../types";
 import { ApplicationPreview } from "./ApplicationPreview";
 import { ApplicationRow } from "./ApplicationRow";
@@ -30,6 +31,7 @@ export function ApplicationSplitView({
   newestFirst,
   canEdit,
   marker,
+  deadline,
   renderActions,
   onOpen,
 }: {
@@ -39,6 +41,8 @@ export function ApplicationSplitView({
   canEdit(application: JobApplication): boolean;
   /** The row pill for a teammate's posting you have no record of. */
   marker(application: JobApplication): PostingMarker;
+  /** What to say about the posting's deadline, on the row and in the preview. */
+  deadline(application: JobApplication): DeadlineNote | null;
   /** Extra preview actions ("I applied too", "Not for me") for one application. */
   renderActions?(application: JobApplication): ReactNode;
   onOpen(application: JobApplication, opener: HTMLElement | null): void;
@@ -77,6 +81,7 @@ export function ApplicationSplitView({
               index={index}
               newest={newestFirst && index === 0}
               marker={marker(application)}
+              deadline={deadline(application)}
               previews={previews}
               selected={application.id === selected?.id}
               onActivate={activate}
@@ -90,6 +95,7 @@ export function ApplicationSplitView({
           <ApplicationPreview
             application={selected}
             canEdit={canEdit(selected)}
+            deadline={deadline(selected)}
             onOpen={onOpen}
             actions={renderActions?.(selected)}
           />

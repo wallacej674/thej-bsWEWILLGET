@@ -8,6 +8,7 @@ from decimal import Decimal, InvalidOperation
 from typing import cast
 
 from app.core.enums import EmploymentType, SalaryPeriod, WorkArrangement
+from app.core.time import application_today
 from app.schemas.application import (
     JobPostingAutofillFields,
     JobPostingAutofillResponse,
@@ -22,6 +23,7 @@ from app.schemas.job_posting_extraction import (
     ReviewedQualification,
     ReviewedSkill,
 )
+from app.services.job_boards.deadline import deadline_from_text, deadline_sentence
 from app.services.job_posting_document import PostingDocument
 
 # Chips are for short names such as "Python" or "data structures", not sentences.
@@ -555,6 +557,23 @@ def validate_posting_extraction(
             addition = f"\n\n{reviewed_qualification.requirement.capitalize()} qualification: {reviewed_qualification.text}"
             if len((fields.job_description or "") + addition) <= 20000:
                 fields.job_description = (fields.job_description or "") + addition
+    # The deadline often sits in a section the model leaves out as boilerplate. Keep the
+    # page's own sentence, because Applications reads the deadline from the description.
+    # Skip pages with several jobs: the sentence could belong to another one.
+    today = application_today()
+    if (
+        fields.job_description
+        and single_document_posting
+        and deadline_from_text(fields.job_description, None, seen_on=today) is None
+    ):
+        page_text = "\n".join(
+            section.text
+            for section in document.sections
+            if not section.kind.endswith("_metadata")
+        )
+        sentence = deadline_sentence(page_text, today)
+        if sentence and len(fields.job_description) + len(sentence) + 2 <= 20000:
+            fields.job_description += f"\n\n{sentence}"
     for name in ("company_name", "location", "employment_type"):
         if not getattr(fields, name):
             warnings.append(f"The {name.replace('_', ' ')} needs manual entry.")

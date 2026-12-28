@@ -14,7 +14,8 @@ from dataclasses import dataclass
 
 from app.core.enums import EmploymentType, PostingLevel, WorkArrangement
 
-CLASSIFIER_VERSION = 1
+# 2: stores the application deadline (deadline.py) alongside these facts.
+CLASSIFIER_VERSION = 2
 
 
 def _words(*patterns: str) -> re.Pattern[str]:

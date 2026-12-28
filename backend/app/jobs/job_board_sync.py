@@ -13,7 +13,11 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import NullPool
 from vercel.schedules import schedule
 
-from app.commands.sync_job_boards import report_outcomes, sync_boards
+from app.commands.sync_job_boards import (
+    remove_long_closed,
+    report_outcomes,
+    sync_boards,
+)
 from app.services.job_boards.sync import HostPacer
 
 SYNC_ROLE = "applytogether_job_sync"
@@ -87,7 +91,10 @@ def run_production_sync(database_url: str) -> None:
             factory = sessionmaker(bind=engine, expire_on_commit=False)
             with httpx.Client(event_hooks={"request": [HostPacer()]}) as client:
                 outcomes = sync_boards(factory, client)
-            if report_outcomes(outcomes):
+            failed = report_outcomes(outcomes)
+            # Boards are already committed, so a failure here loses no refresh.
+            remove_long_closed(factory)
+            if failed:
                 raise RuntimeError(
                     "One or more job boards failed; see the per-board report."
                 )

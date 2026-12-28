@@ -1,6 +1,6 @@
 /**
  * A posting's details, opened from the Jobs preview, in the same slide-out frame as an
- * application's: the facts, everything the posting asks for (read by AI), the full
+ * application's: any deadline, the facts, everything the posting asks for (read by AI), the full
  * description, and beside them the résumé tailor, which matches your résumé against this
  * posting. Closes on Escape or a click outside; the caller returns focus to what opened it.
  */
@@ -11,7 +11,9 @@ import { ExternalLink, Plus, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 
 import type { ApiClient } from "../applications/api";
+import { DeadlineBanner } from "../applications/DeadlineNote";
 import { FullPosting, PostingHighlightsView } from "../applications/PostingHighlightsView";
+import { deadlineNote } from "../applications/deadlineModel";
 import { hasHighlights } from "../applications/postingHighlightsModel";
 import { EMPLOYMENT_LABELS } from "../applications/wall/wallModel";
 import { Monogram, Tag } from "../applications/wall/wallParts";
@@ -74,6 +76,7 @@ export function PostingDrawer({
   }, [open, onClose]);
 
   const salary = postingSalary(reading.insight);
+  const deadline = posting ? deadlineNote(posting) : null;
   const highlights = reading.insight?.highlights;
 
   return (
@@ -139,6 +142,11 @@ export function PostingDrawer({
 
             <div className="grid min-h-0 flex-1 overflow-y-auto lg:grid-cols-[400px_minmax(0,1fr)] lg:overflow-hidden">
               <div className="border-border p-6 lg:overflow-y-auto lg:border-r">
+                {deadline ? (
+                  <div className="mb-5">
+                    <DeadlineBanner note={deadline} />
+                  </div>
+                ) : null}
                 <dl className="grid grid-cols-2 gap-x-6 gap-y-4 text-sm">
                   {(
                     [

@@ -11,7 +11,7 @@ from __future__ import annotations
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Literal
 
 import httpx
@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 from app.models.job_board import JobBoard
 from app.repositories.posting_repository import PostingRepository
 from app.services.job_boards.classifier import CLASSIFIER_VERSION, classify
+from app.services.job_boards.deadline import StatedDeadline, deadline_from_text
 from app.services.job_boards.fetch import BoardFailure, BoardResult, RawPosting
 from app.services.job_boards.seed import SEED_BOARDS
 
@@ -27,6 +28,8 @@ repository = PostingRepository()
 # Lever's robots.txt asks for one second between requests; the same pace is polite
 # to every provider and keeps a full run of the seed boards under a minute.
 REQUEST_GAP_SECONDS = 1.0
+# How long a closed posting is kept, hidden, in case the board lists the job again.
+CLOSED_RETENTION = timedelta(days=90)
 
 
 @dataclass(frozen=True)
@@ -59,6 +62,14 @@ def ensure_seed_boards(session: Session) -> None:
     repository.add_missing_boards(session, SEED_BOARDS)
 
 
+def _deadline(posting: RawPosting) -> StatedDeadline | None:
+    """The board's own deadline field when it has one, else the one in the description."""
+    if posting.stated_deadline is not None:
+        return StatedDeadline(posting.stated_deadline)
+    posted_on = posting.posted_at.date() if posting.posted_at else None
+    return deadline_from_text(posting.description, posted_on)
+
+
 def _row(board: JobBoard, posting: RawPosting) -> dict[str, object] | None:
     """Turn a listed posting into a stored row, or None if it isn't a software role."""
     if not posting.title or not posting.url:
@@ -71,6 +82,7 @@ def _row(board: JobBoard, posting: RawPosting) -> dict[str, object] | None:
     )
     if not facts.is_software:
         return None
+    deadline = _deadline(posting)
     return {
         "board_id": board.id,
         "external_id": posting.external_id,
@@ -86,6 +98,8 @@ def _row(board: JobBoard, posting: RawPosting) -> dict[str, object] | None:
         "employment_type": facts.employment_type,
         "classifier_version": CLASSIFIER_VERSION,
         "posted_at": posting.posted_at,
+        "application_deadline": deadline.day if deadline else None,
+        "deadline_may_change": deadline.may_change if deadline else False,
     }
 
 
@@ -125,6 +139,11 @@ def record_board_result(
         closed=closed,
         skipped=len(result.postings) - len(rows),
     )
+
+
+def delete_long_closed(session: Session, now: datetime) -> int:
+    """Delete postings whose board stopped listing them longer than the retention ago."""
+    return repository.delete_closed_before(session, now - CLOSED_RETENTION)
 
 
 class HostPacer:

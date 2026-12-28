@@ -3,8 +3,10 @@ deletion/restoration, accountability, and "not applied" rules (teammates' postin
 member hasn't recorded or passed on). The repository handles SQL; this service controls
 mutations, commits, and response construction. Responses say whether the requester has
 their own record of each posting, and whether they passed on it, so the Applications
-list can offer "I applied too" and "Not for me" on teammates' postings."""
+list can offer "I applied too" and "Not for me" on teammates' postings. They also say
+what the posting states about its deadline."""
 
+from collections.abc import Iterable
 from datetime import date, timedelta
 from uuid import UUID, uuid4
 
@@ -31,8 +33,10 @@ from app.repositories.application_repository import (
     TEAM_ACCOUNTABILITY_SORTS,
     ApplicationRepository,
 )
+from app.repositories.posting_repository import PostingRepository
 from app.schemas.application import (
     ApplicationCreate,
+    ApplicationDeadline,
     ApplicationListResponse,
     ApplicationOwner,
     ApplicationOwnerSummary,
@@ -54,6 +58,7 @@ from app.schemas.application import (
     TeamAccountabilityRow,
 )
 from app.services.ai_analysis_service import PROMPT_VERSION
+from app.services.application_deadline import application_deadline
 
 # Bounds for the dashboard summary so the payload stays small regardless of how
 # many members or applications a workspace holds.
@@ -127,12 +132,14 @@ class ApplicationService:
         self,
         repository: ApplicationRepository | None = None,
         analysis_repository: AiAnalysisRepository | None = None,
+        posting_repository: PostingRepository | None = None,
     ) -> None:
         """Allow query behavior to be supplied independently while keeping business rules
         centralized.
         """
         self._repository = repository or ApplicationRepository()
         self._analyses = analysis_repository or AiAnalysisRepository()
+        self._postings = posting_repository or PostingRepository()
 
     def create(
         self,
@@ -180,7 +187,10 @@ class ApplicationService:
         )
         self._save_new(session, application)
         return ApplicationResponse.from_application(
-            application, owner, viewer_applied=True
+            application,
+            owner,
+            viewer_applied=True,
+            deadline=self._deadline(session, application),
         )
 
     def apply_too(
@@ -265,6 +275,7 @@ class ApplicationService:
             current_user,
             session.get(User, finder_id),
             viewer_applied=True,
+            deadline=self._deadline(session, application),
         )
 
     def pass_posting(
@@ -370,6 +381,7 @@ class ApplicationService:
             page=page,
             page_size=page_size,
         )
+        deadlines = self._deadlines(session, [row[0] for row in rows])
         return ApplicationListResponse(
             items=[
                 ApplicationResponse.from_application(
@@ -379,6 +391,7 @@ class ApplicationService:
                     viewer_applied=viewer_applied,
                     viewer_passed=viewer_passed,
                     applicant_count=applicant_count,
+                    deadline=deadlines[application.id],
                 )
                 for (
                     application,
@@ -647,6 +660,7 @@ class ApplicationService:
                 current_user.id,
                 application.normalized_job_posting_url,
             ),
+            deadline=self._deadline(session, application),
         )
 
     def update(
@@ -736,6 +750,7 @@ class ApplicationService:
             current_user,
             self._found_by(session, application),
             viewer_applied=True,
+            deadline=self._deadline(session, application),
         )
 
     def soft_delete(
@@ -897,6 +912,40 @@ class ApplicationService:
                 "Restore the application before updating it.",
             )
         return application
+
+    def _deadlines(
+        self, session: Session, applications: Iterable[JobApplication]
+    ) -> dict[UUID, ApplicationDeadline]:
+        """What each application's posting says about its deadline, by application ID.
+
+        One query finds the postings that were also downloaded from a job board. A saved
+        link may carry tracking parameters, so its normalized form is tried too.
+        """
+        applications = list(applications)
+        postings = self._postings.by_url(
+            session,
+            (
+                url
+                for item in applications
+                for url in (item.job_posting_url, item.normalized_job_posting_url)
+            ),
+        )
+        today = application_today()
+        return {
+            item.id: application_deadline(
+                item,
+                postings.get(item.job_posting_url)
+                or postings.get(item.normalized_job_posting_url),
+                today,
+            )
+            for item in applications
+        }
+
+    def _deadline(
+        self, session: Session, application: JobApplication
+    ) -> ApplicationDeadline:
+        """The same for one application."""
+        return self._deadlines(session, [application])[application.id]
 
     def _found_by(self, session: Session, application: JobApplication) -> User | None:
         """Load the credited finder; the identity map usually already holds them."""

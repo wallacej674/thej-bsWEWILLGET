@@ -72,6 +72,11 @@ API and frontend production deployment failures send the same GitHub/email alert
 as migration failures. See the [deployment alert runbook](../README.md#production-deployment-failure-alerts)
 for project-specific delivery tests and recovery.
 
+The [uptime monitor](../README.md#production-uptime-alerts) checks the website HTML
+and main JavaScript asset, API/database readiness, and frontend API routing about
+every five minutes. It sends an outage alert and a recovery notice through GitHub
+and email; it does not execute the React app or authenticated user journeys.
+
 ## Integrated behavior
 
 - The normal application flow uses cookie-based email/password authentication.

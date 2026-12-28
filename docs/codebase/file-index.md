@@ -3133,6 +3133,26 @@ Cover both projects, early failures, preview/lifecycle exclusions, trusted-event
 
 Deliver deployment and migration alerts as issues assigned to Jonathan. Scan bot-authored issues across pages and closed state to suppress replays; verify assignment and propagate API failures without extra credentials.
 
+### [.github/workflows/production-uptime.yml](../../.github/workflows/production-uptime.yml)
+
+Run production public-availability checks about every five minutes and after Vercel production success/promotion. Use a serialized main-only job for incident delivery, with isolated outage/recovery tests and no production credentials.
+
+### [.github/scripts/production-uptime-probes.cjs](../../.github/scripts/production-uptime-probes.cjs)
+
+Validate website HTML and entry JavaScript, direct API/database readiness, and unauthenticated frontend API routing. Bound time and body size, verify content/status, refuse redirects, and retry transient failures before reporting safe codes.
+
+### [.github/scripts/production-uptime-monitor.cjs](../../.github/scripts/production-uptime-monitor.cjs)
+
+Persist Website/API incident state in bot-authored issues, suppress repeat outage alerts, and deliver one recovery comment before closing. Isolate simulated delivery tests and preserve idempotency after interrupted recovery.
+
+### [.github/scripts/production-uptime.test.cjs](../../.github/scripts/production-uptime.test.cjs)
+
+Exercise healthy, transient, and persistent HTTP failures, content validation, destination restrictions, incident recurrence, partial recovery, manual closure, delivery retries, and isolated tests using recording HTTP/GitHub fakes.
+
+### [docs/adr/0011-production-uptime-monitoring.md](../adr/0011-production-uptime-monitoring.md)
+
+Record the owner's GitHub monitoring choice, public probe scope, durable incident lifecycle, credential boundaries, and accepted schedule/inactivity limitations.
+
 ### [.github/workflows/codeql.yml](../../.github/workflows/codeql.yml)
 
 Run security-extended CodeQL analysis for Python and JavaScript/TypeScript on PRs, main pushes, manual dispatch, and the configured weekly schedule.

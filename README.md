@@ -433,9 +433,9 @@ send alerts. Keep Vercel's GitHub integration connected so it can dispatch event
 
 Alerts deduplicate by Vercel project and deployment ID. For failures before Vercel
 creates a deployment ID, they group by project and commit instead. Replaying an
-event does not repeat the issue, including after the issue is closed. This is
-deployment failure monitoring; runtime outages after a successful deployment need
-separate health monitoring. Delivery depends on Vercel, GitHub Actions, and email.
+event does not repeat the issue, including after the issue is closed. Runtime outages
+after deployment use the [uptime monitor](#production-uptime-alerts). Delivery depends
+on Vercel, GitHub Actions, and email.
 
 To test each project's GitHub/email delivery without triggering a deployment:
 
@@ -450,6 +450,55 @@ correct the cause, and redeploy. Keep both migration promotion gates required.
 The notifier runs trusted default-branch code and needs no Vercel token, database
 credential, or SMTP password. It never copies provider error text or build logs
 into issues. See [Vercel's documented dispatch events](https://vercel.com/docs/git/vercel-for-github#repository-dispatch-events).
+
+## Production uptime alerts
+
+**Production uptime monitor** runs from GitHub about every five minutes, including
+when no deployment happens. It also checks immediately after Vercel reports a
+successful production deployment or promotion. It runs outside Vercel, without
+application credentials, and checks:
+
+- Website: `https://www.applyhuddle.com` must serve the ApplyHuddle HTML shell and
+  its current same-origin JavaScript entry asset.
+- API liveness and database readiness: `/health` and `/health/db` on
+  `https://thej-bs-wewillget.vercel.app` must return HTTP 200 with `{"status":"ok"}`.
+- Website-to-API routing: an unauthenticated GET to
+  `https://www.applyhuddle.com/api/v1/users/me` must return the expected HTTP 401
+  JSON `authentication_required` response. This reads no account data.
+
+Requests verify TLS, refuse redirects, have a 15-second timeout and bounded body
+reads, and send no cookies or application secrets. A failing Website or API check
+retries after 20 seconds. Two failed attempts create an issue assigned to
+`wallacej674`, using the same GitHub/email participation notifications as migration
+and deployment alerts. The issue includes the failing component, safe error code,
+and monitoring run link. Response bodies and exception details are not published.
+
+An ongoing outage sends no repeated alerts. A healthy check posts one recovery
+notice mentioning Jonathan and automatically closes the incident. A later outage
+opens a new incident. GitHub issues hold durable incident state; manually closing
+an issue does not reset an unresolved outage. Do not edit the hidden monitor-state
+comments. Keep the workflow and bot incident history available for deduplication.
+
+Run a real check or test both outage and recovery delivery without taking production
+down or touching live incident state:
+
+```powershell
+gh workflow run production-uptime.yml --ref main -f mode=check
+gh workflow run production-uptime.yml --ref main -f mode=test-alert
+```
+
+The test creates clearly labeled **[TEST]** Website and API incidents, sends their
+simulated recovery notices, and closes them. Verify GitHub and email delivery.
+During planned maintenance, disable **Production uptime monitor** in Actions and
+re-enable it afterward, then run a manual real check.
+
+This is best-effort availability monitoring: GitHub can delay or drop scheduled
+runs, and public-repository schedules pause after 60 days without repository
+activity. Re-enable the workflow in Actions if that happens. There is no guaranteed
+five-minute detection time. See [GitHub's schedule limitations](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule).
+GitHub/Actions or email outages can delay notifications. These public probes do not
+execute the React app or test authenticated user journeys. See
+[ADR 0011](docs/adr/0011-production-uptime-monitoring.md).
 
 ## Validation
 

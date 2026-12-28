@@ -3091,7 +3091,19 @@ Configure weekly npm, uv, GitHub Actions, and Docker Compose updates, grouping c
 
 ### [.github/workflows/backend-ci.yml](../../.github/workflows/backend-ci.yml)
 
-Run locked Python installation, dependency audit, Ruff, MyPy, migrations, and pytest against an isolated PostgreSQL service. Backend path filters decide when this CI runs.
+Run locked Python installation, dependency audit, Ruff, MyPy, migrations, and pytest against an isolated PostgreSQL service. Feature pushes and backend pull requests use path filters; main calls this reusable workflow through the production migration workflow.
+
+### [.github/workflows/production-migrations.yml](../../.github/workflows/production-migrations.yml)
+
+Validate every main commit with Backend CI, then run the protected Production database migrations check. Its secret is available only to the migration step. Both Vercel projects must require this check before promotion.
+
+### [backend/app/commands/migrate_production.py](../../backend/app/commands/migrate_production.py)
+
+Validate the dedicated direct Neon login, assume the existing schema owner, and run Alembic plus release-head verification under one transaction/advisory lock. Failures roll back and avoid exposing connection details. Tested with real PostgreSQL by [test_production_migrations.py](../../backend/tests/test_production_migrations.py), including failed revision rollback, idempotency, and rejection of unsafe URLs and identities.
+
+### [backend/scripts/provision_ci_migrator.sql](../../backend/scripts/provision_ci_migrator.sql)
+
+Provision the dedicated NOINHERIT CI login once as neondb_owner, allowing explicit SET ROLE to the existing schema owner. The password comes from a process variable. See [ADR 0010](../adr/0010-automatic-production-migrations.md) for the GitHub secret and Vercel promotion gates.
 
 ### [.github/workflows/codeql.yml](../../.github/workflows/codeql.yml)
 

@@ -227,6 +227,36 @@ connection sets `statement_timeout` (5 seconds) and
 
 ### Run Alembic migrations in production
 
+Normal releases migrate automatically on every push/merge to `main`, after
+Backend CI passes. The **Production database migrations** GitHub check is required
+by both Vercel projects before they promote a production build. A failed migration
+keeps the previous release serving traffic. The workflow can also be rerun manually
+from `main` through **Actions → Production migrations**.
+
+The workflow uses the dedicated `applytogether_ci_migrator` login, held only in
+GitHub's **Production** environment secret `PRODUCTION_MIGRATION_DATABASE_URL`.
+Its URL must have this form (with the password URL-encoded):
+
+```text
+postgresql+psycopg://applytogether_ci_migrator:<password>@ep-late-waterfall-aj1lqi7p.c-3.us-east-2.aws.neon.tech/neondb?sslmode=verify-full&connect_timeout=15
+```
+
+Provision that login once with `backend/scripts/provision_ci_migrator.sql` using
+the trusted maintenance connection below and a process-only
+`CI_MIGRATOR_PASSWORD`. Keep the Production environment restricted to `main`.
+Never place the migration secret in Vercel or the API's runtime environment.
+Require **Production database migrations** under **Deployment Checks → GitHub**
+on `thej-bs-wewillget` and `thej-bs-wewillget-lss1`; keep automatic production
+aliasing enabled. This Vercel setting is required in addition to the workflow.
+
+The command verifies its database identity, holds one transaction/advisory lock
+through upgrade and head verification, and rolls back on failure. Run only
+backward-compatible migrations while the previous API remains live. New schema
+owner grants should be versioned in Alembic; provider/role provisioning remains a
+maintenance task. See [ADR 0010](docs/adr/0010-automatic-production-migrations.md).
+
+For an explicit maintenance upgrade or recovery:
+
 Run from `backend/` in a fresh shell on a trusted maintenance machine. Check
 out the release commit whose migrations you intend to apply and confirm that
 Neon can restore to a point before the change. Use the direct Neon endpoint

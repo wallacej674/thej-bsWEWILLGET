@@ -10,13 +10,18 @@ on:
       - "compose.yaml"
       - ".pre-commit-config.yaml"
       - ".github/workflows/backend-ci.yml"
+      - ".github/workflows/production-migrations.yml"
   push:
+    # main runs this same job through the production migration workflow.
+    branches-ignore: [main]
     paths:
       - "backend/**"
       - "compose.yaml"
       - ".pre-commit-config.yaml"
       - ".github/workflows/backend-ci.yml"
+      - ".github/workflows/production-migrations.yml"
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read

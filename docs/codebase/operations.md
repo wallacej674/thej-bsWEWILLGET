@@ -93,7 +93,8 @@ Node audit-policy tests, and the production bundle build.
 
 | Workflow | Purpose |
 | --- | --- |
-| `.github/workflows/backend-ci.yml` | Install locked Python dependencies, audit them, run static checks, migrate the test database, and run backend tests |
+| `.github/workflows/backend-ci.yml` | Reusable backend validation: install locked dependencies, audit, check code, migrate the test database, and run backend tests; also runs directly on feature pushes and backend pull requests |
+| `.github/workflows/production-migrations.yml` | Run backend validation on every main commit, then migrate production using the protected Production environment; its unique migration check gates both Vercel projects |
 | `.github/workflows/frontend-ci.yml` | Install locked npm dependencies, audit them, and run lint/type/test/build checks |
 | `.github/workflows/supply-chain.yml` | Scan full Git history for secrets and review dependency changes in pull requests |
 | `.github/workflows/codeql.yml` | Analyze Python and JavaScript/TypeScript security patterns, including on its configured weekly schedule |
@@ -113,8 +114,13 @@ for the reason and scope of its recorded exception.
 
 Alembic loads metadata and connection settings in `backend/alembic/env.py`.
 `app/db/alembic.py` prefers `MIGRATION_DATABASE_URL`; the API engine uses
-`DATABASE_URL`. Production procedures use a schema-owning migration role and a
-separate restricted application role. `app/commands/create_db_roles.py` is the
+`DATABASE_URL`. Production CI supplies a validated existing connection so Alembic
+reuses the caller's transaction, role and advisory lock without loading API secrets.
+The `migrate_production` command checks the release head before committing. Its
+dedicated CI login is stored only in GitHub's main-restricted Production environment;
+both Vercel projects require its check before promotion. See ADR 0010. Production
+procedures use a schema-owning migration role and a separate restricted application
+role. `app/commands/create_db_roles.py` is the
 explicit helper for new self-managed databases, not an API startup operation.
 
 `alembic.ini` configures script location and logging. Its visible example URL is

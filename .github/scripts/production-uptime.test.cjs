@@ -92,11 +92,12 @@ function fixture() {
   const issues = [];
   const comments = [];
   const calls = { create: 0, comment: 0, update: 0 };
+  let staleIndex = false;
   const listIssues = () => {};
   const listComments = () => {};
   const github = {
     paginate: { iterator: async function* (method, args) {
-      if (method === listIssues) yield { data: [...issues].reverse() };
+      if (method === listIssues) yield { data: staleIndex ? [] : [...issues].reverse() };
       else if (method === listComments) yield { data: comments.filter(comment => comment.issue_number === args.issue_number) };
       else throw new Error('Unexpected pagination method');
     } },
@@ -131,7 +132,8 @@ function fixture() {
     url: id === 'api' ? `${API}/health/db` : WEBSITE,
     healthy: !down.includes(id), attempts: down.includes(id) ? 2 : 1, detail: down.includes(id) ? 'HTTP_503' : 'ok' }));
   return { github, context, probe, now: () => new Date('2026-12-28T12:00:00Z'),
-    issues, comments, calls, setDown: ids => { down = ids; } };
+    issues, comments, calls, setDown: ids => { down = ids; },
+    setStaleIndex: value => { staleIndex = value; } };
 }
 
 test('healthy checks are quiet; one sustained outage creates one assigned incident', async () => {
@@ -233,6 +235,18 @@ test('untrusted events and branches do not probe or send alerts; production depl
   await assert.rejects(monitor(f), /No untrusted probing/); // Trusted event reached its probe.
   f.context.payload.client_payload.environment = 'preview';
   assert.equal(await monitor(f), null);
+});
+
+test('immediate test recovery uses creation responses when GitHub issue listing is delayed', async () => {
+  const f = fixture();
+  f.context.eventName = 'workflow_dispatch';
+  f.context.payload.inputs = { mode: 'test-alert' };
+  f.setStaleIndex(true);
+  const result = await monitor(f);
+  assert.equal(f.calls.create, 2);
+  assert.equal(f.calls.comment, 2);
+  assert.ok(f.issues.every(issue => issue.state === 'closed'));
+  assert.deepEqual(result.actions.map(action => action.action), ['alert', 'alert', 'recovered', 'recovered']);
 });
 
 test('invalid results, missing assignment, and delivery API failures fail visibly', async () => {

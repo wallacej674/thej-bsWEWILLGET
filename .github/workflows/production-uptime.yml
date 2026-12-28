@@ -59,7 +59,8 @@ jobs:
       contents: read
       issues: write
     concurrency:
-      group: production-uptime-monitor
+      # Isolated delivery tests must not replace a pending live check (or vice versa).
+      group: production-uptime-${{ github.event_name == 'workflow_dispatch' && github.event.inputs.mode == 'test-alert' && format('test-{0}', github.run_id) || 'live' }}
       cancel-in-progress: false
     steps:
       - name: Check out trusted monitor code

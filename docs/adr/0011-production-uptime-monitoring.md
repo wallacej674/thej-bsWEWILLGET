@@ -28,7 +28,9 @@ database can become unavailable, or the frontend's API routing can break later.
   suppresses subsequent alerts even if someone manually closes it. On recovery,
   post one marked recovery comment, mark durable state recovered, and close the
   issue. Retry interrupted recovery safely by checking the comment marker first.
-  Serialize monitor runs to prevent concurrent incident creation.
+  Serialize live monitor runs to prevent concurrent incident creation. Isolated
+  delivery tests use separate per-run concurrency groups so deployment event bursts
+  cannot replace their pending recovery tests or delay real health checks.
 - Provide an isolated manual delivery test that simulates Website/API outage and
   recovery using a test-only namespace, without changing production or live state.
 

@@ -1,0 +1,92 @@
+name: Production deployment alerts
+
+on:
+  repository_dispatch:
+    types:
+      - vercel.deployment.error
+      - vercel.deployment.failed
+      # Observe healthy events to verify the live integration; they never alert.
+      - vercel.deployment.success
+  workflow_dispatch:
+    inputs:
+      project:
+        description: Production project for a labeled notification test
+        type: choice
+        required: true
+        default: thej-bs-wewillget
+        options:
+          - thej-bs-wewillget
+          - thej-bs-wewillget-lss1
+  pull_request:
+    paths:
+      - .github/workflows/production-deployment-alerts.yml
+      - .github/scripts/production-deployment-alert*
+      - .github/scripts/assigned-alert.cjs
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/production-deployment-alerts.yml
+      - .github/scripts/production-deployment-alert*
+      - .github/scripts/assigned-alert.cjs
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test production deployment alerts
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Dispatch events use trusted default-branch code, not the deployment SHA.
+      - name: Check out notification code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test deployment and migration notifications
+        run: node --test .github/scripts/production-deployment-alert.test.cjs .github/scripts/production-migration-alert.test.cjs
+      - name: Record deployment routing metadata
+        if: github.event_name == 'repository_dispatch'
+        run: |
+          node <<'JS'
+          const event = require(process.env.GITHUB_EVENT_PATH);
+          const data = event.client_payload;
+          console.log(JSON.stringify({
+            action: event.action, sender: event.sender?.login,
+            environment: data?.environment, project: data?.project?.name,
+            state: data?.state?.type,
+          }));
+          JS
+
+  notify:
+    name: Notify production deployment failure
+    needs: test
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'repository_dispatch' &&
+        github.event.sender.login == 'vercel[bot]' &&
+        github.event.sender.type == 'Bot' &&
+        github.event.client_payload.environment == 'production' &&
+        contains(fromJSON('["thej-bs-wewillget","thej-bs-wewillget-lss1"]'), github.event.client_payload.project.name) &&
+        contains(fromJSON('["vercel.deployment.error","vercel.deployment.failed"]'), github.event.action)))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    concurrency:
+      group: production-deployment-alert-${{ github.event.client_payload.project.id || github.event.inputs.project || github.run_id }}-${{ github.event.client_payload.id || github.event.client_payload.git.sha || github.run_id }}
+      cancel-in-progress: false
+    steps:
+      - name: Check out trusted notification code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Create a deployment alert assigned to Jonathan
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const notify = require('./.github/scripts/production-deployment-alert.cjs');
+            const issue = await notify({ github, context });
+            if (issue) core.notice(`Production deployment alert: ${issue.html_url}`);

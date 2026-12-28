@@ -68,6 +68,10 @@ See the [production database runbook](../README.md#production-database) and
 [ADR 0010](../docs/adr/0010-automatic-production-migrations.md) for release recovery
 and migration compatibility requirements.
 
+API and frontend production deployment failures send the same GitHub/email alerts
+as migration failures. See the [deployment alert runbook](../README.md#production-deployment-failure-alerts)
+for project-specific delivery tests and recovery.
+
 ## Integrated behavior
 
 - The normal application flow uses cookie-based email/password authentication.

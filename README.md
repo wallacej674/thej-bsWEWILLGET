@@ -415,6 +415,42 @@ schedule has no dependency on GitHub's 60-day inactivity policy.
   hashes), and old throttle and rate-limit rows. Soft-deleted applications are
   only erased if `PURGE_DELETED_APPLICATIONS_AFTER_DAYS` is set.
 
+## Production deployment failure alerts
+
+The **Production deployment alerts** workflow listens to Vercel's GitHub
+`repository_dispatch` events for build errors and failed production deployments,
+including failed deployment checks and domain promotion. It covers both projects:
+
+- `thej-bs-wewillget` — API
+- `thej-bs-wewillget-lss1` — frontend
+
+Each failure creates an issue assigned to `wallacej674`, with the project,
+deployment link, release commit, and recovery guidance. The existing GitHub and
+email participation notification settings deliver these alerts, as described in
+[migration failure alerts](#production-migration-failure-alerts). Preview deployments,
+successful releases, normal cancellations/skips, and deleted deployments do not
+send alerts. Keep Vercel's GitHub integration connected so it can dispatch events.
+
+Alerts deduplicate by Vercel project and deployment ID. For failures before Vercel
+creates a deployment ID, they group by project and commit instead. Replaying an
+event does not repeat the issue, including after the issue is closed. This is
+deployment failure monitoring; runtime outages after a successful deployment need
+separate health monitoring. Delivery depends on Vercel, GitHub Actions, and email.
+
+To test each project's GitHub/email delivery without triggering a deployment:
+
+```powershell
+gh workflow run production-deployment-alerts.yml --ref main -f project=thej-bs-wewillget
+gh workflow run production-deployment-alerts.yml --ref main -f project=thej-bs-wewillget-lss1
+```
+
+Test issues start with **[TEST]**. Verify both GitHub and email delivery, then close
+the issues. On a real alert, inspect Vercel's build logs and deployment checks,
+correct the cause, and redeploy. Keep both migration promotion gates required.
+The notifier runs trusted default-branch code and needs no Vercel token, database
+credential, or SMTP password. It never copies provider error text or build logs
+into issues. See [Vercel's documented dispatch events](https://vercel.com/docs/git/vercel-for-github#repository-dispatch-events).
+
 ## Validation
 
 Frontend, from `frontend/`:

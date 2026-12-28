@@ -86,6 +86,10 @@ See the [production database runbook](../README.md#production-database) and
 [ADR 0010](../docs/adr/0010-automatic-production-migrations.md) for provisioning,
 credential rotation, recovery, and promotion requirements.
 
+API and frontend production deployment failures also send GitHub/email alerts
+through issues assigned to Jonathan. The [deployment alert runbook](../README.md#production-deployment-failure-alerts)
+explains recovery and safe delivery tests for either project.
+
 ## Job-posting LLM autofill
 
 Set `OPENAI_API_KEY` in the local backend `.env`. `JOB_POSTING_EXTRACTION_MODE=llm`

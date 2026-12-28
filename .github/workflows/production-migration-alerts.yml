@@ -11,11 +11,13 @@ on:
     paths:
       - .github/workflows/production-migration-alerts.yml
       - .github/scripts/production-migration-alert*
+      - .github/scripts/assigned-alert.cjs
   push:
     branches: [main]
     paths:
       - .github/workflows/production-migration-alerts.yml
       - .github/scripts/production-migration-alert*
+      - .github/scripts/assigned-alert.cjs
 
 permissions:
   contents: read

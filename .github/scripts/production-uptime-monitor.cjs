@@ -8,12 +8,13 @@ async function botIssues(github, context) {
   for await (const page of github.paginate.iterator(github.rest.issues.listForRepo, {
     ...context.repo, state: 'all', creator: 'github-actions[bot]',
     sort: 'created', direction: 'desc', per_page: 100,
+    headers: { 'Cache-Control': 'no-cache' },
   })) issues.push(...page.data.filter(issue => !issue.pull_request));
   return issues;
 }
 
-async function recordResults({ github, context, results, namespace, now, attempt }) {
-  const issues = await botIssues(github, context);
+async function recordResults({ github, context, results, namespace, now, attempt, knownIssues }) {
+  const issues = knownIssues ?? await botIssues(github, context);
   const repository = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}`;
   const runUrl = `${repository}/actions/runs/${context.runId}`;
   const test = namespace !== 'live';
@@ -37,6 +38,7 @@ async function recordResults({ github, context, results, namespace, now, attempt
         `[Uptime monitoring runbook](${repository}/blob/main/README.md#production-uptime-alerts)`,
       ].join('\n');
       const issue = await createAssignedAlert({ github, context, marker, title, body });
+      issues.push(issue);
       actions.push({ monitor: result.id, action: 'alert', issue: issue.number });
     } else if (result.healthy && incident) {
       if (!incident.assignees?.some(user => user.login === RECIPIENT)) throw new Error('Uptime incident is missing its recipient.');
@@ -55,10 +57,11 @@ async function recordResults({ github, context, results, namespace, now, attempt
           `[Open the recovery check](${runUrl})`,
         ].join('\n'),
       });
-      await github.rest.issues.update({
+      const { data: updated } = await github.rest.issues.update({
         ...context.repo, issue_number: incident.number, state: 'closed', state_reason: 'completed',
         body: incident.body.replace(DOWN, RECOVERED),
       });
+      Object.assign(incident, updated);
       actions.push({ monitor: result.id, action: 'recovered', issue: incident.number });
     } else actions.push({ monitor: result.id, action: result.healthy ? 'healthy' : 'outage_already_reported' });
   }
@@ -79,12 +82,14 @@ async function monitor({ github, context, probe = checkProduction, now = () => n
   if (manual && !['check', 'test-alert'].includes(context.payload.inputs?.mode)) throw new Error('Unknown monitoring mode.');
   if (manual && context.payload.inputs.mode === 'test-alert') {
     const namespace = `test-${context.runId}`;
+    // Keep creation responses: GitHub's issue list can lag immediately after writes.
+    const knownIssues = await botIssues(github, context);
     const results = [
       { id: 'website', label: 'Website', url: WEBSITE },
       { id: 'api', label: 'API', url: `${API}/health/db` },
     ].map(result => ({ ...result, healthy: false, detail: 'simulated_outage', attempts: 2 }));
-    const down = await recordResults({ github, context, results, namespace, now, attempt });
-    const recovered = await recordResults({ github, context, namespace, now, attempt,
+    const down = await recordResults({ github, context, results, namespace, now, attempt, knownIssues });
+    const recovered = await recordResults({ github, context, namespace, now, attempt, knownIssues,
       results: results.map(result => ({ ...result, healthy: true })) });
     return { test: true, actions: [...down, ...recovered] };
   }

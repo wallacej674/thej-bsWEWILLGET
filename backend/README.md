@@ -61,6 +61,31 @@ Seed, migration, role-provisioning, and purge commands intentionally change data
 or schema. Their entry modules and the root operational instructions explain
 their scope; none is implicit application startup behavior.
 
+## Production releases
+
+Every merge to `main` runs the **Production migrations** workflow. Backend CI
+must pass before its **Production database migrations** job upgrades and verifies
+the release's Alembic head. Both Vercel projects require that check before
+promoting a production build. Failed migrations leave the previous release serving.
+
+The dedicated migration credential lives only in GitHub's **Production**
+environment, restricted to `main`. The API does not run migrations at startup.
+Use backward-compatible schema changes because the previous release continues
+serving during the upgrade.
+
+To retry after correcting a failure, rerun the failed workflow in GitHub Actions,
+or start a fresh run from the current `main`:
+
+```powershell
+gh workflow run production-migrations.yml --ref main
+gh run list --workflow production-migrations.yml
+gh run view <run-id> --log-failed
+```
+
+See the [production database runbook](../README.md#production-database) and
+[ADR 0010](../docs/adr/0010-automatic-production-migrations.md) for provisioning,
+credential rotation, recovery, and promotion requirements.
+
 ## Job-posting LLM autofill
 
 Set `OPENAI_API_KEY` in the local backend `.env`. `JOB_POSTING_EXTRACTION_MODE=llm`

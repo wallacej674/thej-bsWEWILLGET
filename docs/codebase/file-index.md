@@ -3105,6 +3105,18 @@ Validate the dedicated direct Neon login, assume the existing schema owner, and 
 
 Provision the dedicated NOINHERIT CI login once as neondb_owner, allowing explicit SET ROLE to the existing schema owner. The password comes from a process variable. See [ADR 0010](../adr/0010-automatic-production-migrations.md) for the GitHub secret and Vercel promotion gates.
 
+### [.github/workflows/production-migration-alerts.yml](../../.github/workflows/production-migration-alerts.yml)
+
+Watch completed production migration workflows independently, test notification behavior, and create issues assigned to Jonathan for unsuccessful main releases. A manual run creates a clearly labeled test issue without database access.
+
+### [.github/scripts/production-migration-alert.cjs](../../.github/scripts/production-migration-alert.cjs)
+
+Select trusted unsuccessful main releases, build metadata-only alerts, and deduplicate issues by workflow run and attempt. Require assignment to the intended recipient and fail visibly when notification cannot be delivered.
+
+### [.github/scripts/production-migration-alert.test.cjs](../../.github/scripts/production-migration-alert.test.cjs)
+
+Exercise failure and timeout alerts, successful/untrusted-run exclusions, duplicate prevention, labeled manual tests, and notification errors using Node's built-in test runner and a recording GitHub API fake.
+
 ### [.github/workflows/codeql.yml](../../.github/workflows/codeql.yml)
 
 Run security-extended CodeQL analysis for Python and JavaScript/TypeScript on PRs, main pushes, manual dispatch, and the configured weekly schedule.

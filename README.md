@@ -255,7 +255,36 @@ backward-compatible migrations while the previous API remains live. New schema
 owner grants should be versioned in Alembic; provider/role provisioning remains a
 maintenance task. See [ADR 0010](docs/adr/0010-automatic-production-migrations.md).
 
-For an explicit maintenance upgrade or recovery:
+### Production migration failure alerts
+
+The independent **Production migration alerts** workflow watches completed
+**Production migrations** runs on `main`. A failed, timed-out, canceled, or otherwise
+unsuccessful release creates an issue assigned to `wallacej674`, including the run
+link, release commit, and recovery instructions. This also covers backend validation
+failures that prevent migration from starting, regardless of who merged the release.
+Successful releases do not send alerts. Each run attempt gets one issue; rerunning
+the notifier does not duplicate it. Close the issue after recovery.
+
+GitHub delivers the assignment and mention through the account's notification
+preferences. Keep **Settings → Notifications → Participating, @mentions and custom**
+set to both **On GitHub** and **Email**, and keep the repository unmuted. The email
+destination is the account's **Default notifications email**. Native Actions failure
+notifications are an additional signal for runs you trigger, not the sole alert.
+
+To test delivery without failing a production migration or touching the database:
+
+```powershell
+gh workflow run production-migration-alerts.yml --ref main
+```
+
+The resulting assigned issue starts with **[TEST]**. Check GitHub notifications and
+the notification email inbox, then close it. The notifier uses only a job-scoped
+GitHub token with issue write permission; it has no production environment, database
+credential, or SMTP password. It runs independently so a failed migration workflow
+cannot skip an in-workflow notification step. Alert delivery still depends on
+GitHub Actions and GitHub's email service being available.
+
+### Manual migration recovery
 
 Run from `backend/` in a fresh shell on a trusted maintenance machine. Check
 out the release commit whose migrations you intend to apply and confirm that

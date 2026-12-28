@@ -22,6 +22,7 @@ GRANT USAGE ON SCHEMA public TO applytogether_job_sync;
 SET LOCAL ROLE applytogether_migrator;
 GRANT SELECT, INSERT, UPDATE ON public.job_boards, public.job_postings
     TO applytogether_job_sync;
+GRANT DELETE ON public.job_postings TO applytogether_job_sync;
 GRANT EXECUTE ON FUNCTION public.applytogether_workspace_actor()
     TO applytogether_job_sync;
 

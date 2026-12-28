@@ -20,6 +20,7 @@ from pydantic import (
 from app.core.enums import (
     ApplicationStatus,
     EmploymentType,
+    PostingAvailability,
     SalaryPeriod,
     WorkArrangement,
 )
@@ -334,6 +335,15 @@ class ApplicationOwner(BaseModel):
         )
 
 
+class ApplicationDeadline(BaseModel):
+    """The last day to apply that an application's posting states, if any, and whether
+    the posting is likely to be taking applications. Same fields as the Jobs page's."""
+
+    application_deadline: date | None
+    deadline_may_change: bool
+    availability: PostingAvailability
+
+
 class ApplicationResponse(BaseModel):
     """Serialize the visible application with an explicit safe author profile."""
 
@@ -370,6 +380,9 @@ class ApplicationResponse(BaseModel):
     # How many active teammates recorded this posting. Set in the "not applied" and
     # "passed" list views.
     applicant_count: int | None = None
+    # What the posting says about its deadline, worked out for active records. Null on
+    # deleted and just-restored ones.
+    deadline: ApplicationDeadline | None = None
 
     @classmethod
     def from_application(
@@ -381,6 +394,7 @@ class ApplicationResponse(BaseModel):
         viewer_applied: bool | None = None,
         viewer_passed: bool | None = None,
         applicant_count: int | None = None,
+        deadline: ApplicationDeadline | None = None,
     ) -> "ApplicationResponse":
         """Copy public fields explicitly; keep internal URL keys and deletion metadata
         out of this active-record response.
@@ -417,6 +431,7 @@ class ApplicationResponse(BaseModel):
             viewer_applied=viewer_applied,
             viewer_passed=viewer_passed,
             applicant_count=applicant_count,
+            deadline=deadline,
         )
 
 

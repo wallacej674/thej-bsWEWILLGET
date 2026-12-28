@@ -30,6 +30,7 @@ export const defaultPostingFilters: PostingFilters = {
   level: "",
   workArrangement: "",
   company: "",
+  hideMayBeClosed: false,
   page: 1,
   pageSize: 20,
 };
@@ -45,6 +46,7 @@ export function postingFiltersFromParams(params: URLSearchParams): PostingFilter
     level: level && LEVELS.includes(level) ? level : "",
     workArrangement: arrangement === "remote" || arrangement === "hybrid" ? arrangement : "",
     company: params.get("company") ?? "",
+    hideMayBeClosed: params.get("hide_may_be_closed") === "true",
     page: Number.isInteger(page) && page > 0 ? page : 1,
     pageSize: PAGE_SIZES.includes(pageSize) ? pageSize : defaultPostingFilters.pageSize,
   };
@@ -57,6 +59,7 @@ export function paramsFromPostingFilters(filters: PostingFilters): URLSearchPara
   if (filters.level) params.set("level", filters.level);
   if (filters.workArrangement) params.set("work_arrangement", filters.workArrangement);
   if (filters.company) params.set("company", filters.company);
+  if (filters.hideMayBeClosed) params.set("hide_may_be_closed", "true");
   if (filters.page !== 1) params.set("page", String(filters.page));
   if (filters.pageSize !== defaultPostingFilters.pageSize) {
     params.set("page_size", String(filters.pageSize));
@@ -66,8 +69,13 @@ export function paramsFromPostingFilters(filters: PostingFilters): URLSearchPara
 
 /** How many filters narrow the list; the page and page size don't count. */
 export function activePostingFilterCount(filters: PostingFilters): number {
-  return [filters.search, filters.level, filters.workArrangement, filters.company].filter(Boolean)
-    .length;
+  return [
+    filters.search,
+    filters.level,
+    filters.workArrangement,
+    filters.company,
+    filters.hideMayBeClosed,
+  ].filter(Boolean).length;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;

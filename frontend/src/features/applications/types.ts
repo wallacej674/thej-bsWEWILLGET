@@ -90,6 +90,22 @@ export interface InvitationInboxItem {
 }
 
 /**
+ * Whether a posting is likely to be taking applications: its stated deadline has passed,
+ * it states none and is over 90 days old, or its job board stopped listing it ("closed",
+ * the only certain one). The Jobs page hides closed postings, so only applications say so.
+ */
+export type PostingAvailability = "open" | "deadline_passed" | "may_be_closed" | "closed";
+
+/** What a posting says about when to apply. */
+export interface PostingDeadline {
+  /** The last day to apply ("2027-01-15"), when the posting states one. */
+  application_deadline: string | null;
+  /** True when the posting says its deadline may change. */
+  deadline_may_change: boolean;
+  availability: PostingAvailability;
+}
+
+/**
  * Saved active application representation. Calendar dates and timestamps are ISO strings;
  * decimal salary amounts remain strings until presentation.
  */
@@ -126,6 +142,8 @@ export interface JobApplication {
   viewer_passed?: boolean | null;
   /** How many teammates recorded this posting; set in the "not_applied" and "passed" views. */
   applicant_count?: number | null;
+  /** The posting's deadline; null or absent on deleted records. */
+  deadline?: PostingDeadline | null;
 }
 
 /**

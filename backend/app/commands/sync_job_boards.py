@@ -7,7 +7,8 @@ Production runs every six hours through the private Vercel schedule. Run by hand
 
 Boards are downloaded one at a time, a second apart per host. Each board is recorded
 in its own transaction, so one failing board never undoes another. Safe to run
-repeatedly: an unchanged board answers 304 and nothing is rewritten.
+repeatedly: an unchanged board answers 304 and nothing is rewritten. A full run ends by
+deleting postings that closed more than 90 days ago.
 """
 
 from __future__ import annotations
@@ -30,6 +31,7 @@ from app.services.job_boards.sync import (
     BoardOutcome,
     HostPacer,
     board_label,
+    delete_long_closed,
     ensure_seed_boards,
     record_board_result,
     usable_etag,
@@ -68,6 +70,18 @@ def sync_boards(
                 session.add(board)
                 outcomes.append(record_board_result(session, board, result, now()))
     return outcomes
+
+
+def remove_long_closed(
+    session_factory: sessionmaker[Session], *, now: Callable[[], datetime] = utc_now
+) -> int:
+    """Delete postings closed past their retention, apart from any board's transaction,
+    and report how many went."""
+    with session_factory() as session, session.begin():
+        allow_job_sync(session)
+        removed = delete_long_closed(session, now())
+    print(f"{removed} long-closed postings deleted.")
+    return removed
 
 
 def _report(outcome: BoardOutcome) -> str:
@@ -111,6 +125,8 @@ def main() -> None:
             get_session_factory(), client, only=set(args.board) if args.board else None
         )
     failed = report_outcomes(outcomes)
+    if not args.board:
+        remove_long_closed(get_session_factory())
     if failed and (args.fail_on_error or failed == len(outcomes)):
         raise SystemExit(1)
 

@@ -20,6 +20,7 @@ describe("Jobs page filters in the URL", () => {
       level: "entry" as const,
       workArrangement: "remote" as const,
       company: "Stripe",
+      hideMayBeClosed: true,
       page: 3,
       pageSize: 50,
     };
@@ -34,7 +35,7 @@ describe("Jobs page filters in the URL", () => {
 
   it("ignores values the view doesn't offer", () => {
     const filters = postingFiltersFromParams(
-      new URLSearchParams("level=wizard&work_arrangement=onsite&page=-2&page_size=7"),
+      new URLSearchParams("level=wizard&work_arrangement=onsite&hide_may_be_closed=maybe&page=-2&page_size=7"),
     );
 
     expect(filters).toEqual(defaultPostingFilters);
@@ -43,6 +44,7 @@ describe("Jobs page filters in the URL", () => {
   it("counts narrowing filters but not paging", () => {
     expect(activePostingFilterCount({ ...defaultPostingFilters, page: 4, pageSize: 50 })).toBe(0);
     expect(activePostingFilterCount({ ...defaultPostingFilters, level: "internship", company: "Roblox" })).toBe(2);
+    expect(activePostingFilterCount({ ...defaultPostingFilters, hideMayBeClosed: true })).toBe(1);
   });
 });
 

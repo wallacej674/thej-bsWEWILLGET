@@ -3,6 +3,7 @@ list. Responses are faked with httpx.MockTransport; tests make no network calls.
 
 import html
 from collections.abc import Callable
+from datetime import date
 
 import httpx
 
@@ -28,6 +29,7 @@ GREENHOUSE_JOBS = {
             "departments": [{"name": "Payments"}],
             "first_published": "2026-12-01T09:00:00-05:00",
             "updated_at": "2026-12-10T09:00:00-05:00",
+            "application_deadline": "2027-01-05T22:45:00-05:00",
             "content": html.escape("<p>Build <b>payments</b>.</p><ul><li>Go</li></ul>"),
         }
     ],
@@ -72,6 +74,8 @@ def test_a_greenhouse_board_becomes_a_complete_snapshot() -> None:
     assert posting.department == "Payments"
     assert posting.description == "Build payments.\n\n• Go"
     assert posting.posted_at is not None and posting.posted_at.day == 1
+    # The employer's own day, though it's already January 6 in UTC.
+    assert posting.stated_deadline == date(2027, 1, 5)
     assert str(seen[0].url).startswith(
         "https://boards-api.greenhouse.io/v1/boards/stripe/"
     )
@@ -97,6 +101,7 @@ def test_a_lever_board_reads_its_stated_workplace_and_commitment() -> None:
     [posting] = result.postings
     assert posting.stated_arrangement is WorkArrangement.HYBRID
     assert posting.stated_employment is EmploymentType.INTERNSHIP
+    assert posting.stated_deadline is None
     assert posting.description == "Join us.\nWhat you'll do\n\n• Ship code"
 
 

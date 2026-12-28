@@ -1,5 +1,5 @@
 /**
- * Expanded application details, opened from the Applications list. Shows posting
+ * Expanded application details, opened from the Applications list. Shows any deadline, posting
  * details, who found it (when copied from a teammate), what the posting asks for (when
  * autofill saved it), the résumé tailor beside them, and permitted actions using the wall
  * permission helpers. Callers can add their own actions ("I applied too", "Not for me");
@@ -14,7 +14,9 @@ import { AnimatePresence, motion } from "motion/react";
 import { ARRANGEMENT_META, shortDate, timeAgo } from "../../dashboard/dashboardModel";
 import { EYEBROW, PRIMARY_BUTTON } from "../../dashboard/dashboardStyles";
 import { avatarColor } from "../../members/avatar";
+import { DeadlineBanner } from "../DeadlineNote";
 import { FullPosting, PostingHighlightsView } from "../PostingHighlightsView";
+import type { DeadlineNote } from "../deadlineModel";
 import { hasHighlights } from "../postingHighlightsModel";
 import type { JobApplication } from "../types";
 import { EMPLOYMENT_LABELS, compactSalary, sentAgo } from "./wallModel";
@@ -31,6 +33,7 @@ export function ApplicationDrawer({
   application,
   canEdit,
   canDelete,
+  deadline,
   onClose,
   onDelete,
   sidePanel,
@@ -39,6 +42,8 @@ export function ApplicationDrawer({
   application: JobApplication | null;
   canEdit: boolean;
   canDelete: boolean;
+  /** What to say about the posting's deadline; null for nothing. */
+  deadline: DeadlineNote | null;
   onClose(): void;
   /** Resolves true once the application has been moved to Recently deleted. */
   onDelete(application: JobApplication): Promise<boolean>;
@@ -160,6 +165,11 @@ export function ApplicationDrawer({
                     : "flex-1 overflow-y-auto p-6"
                 }
               >
+                {deadline ? (
+                  <div className="mb-5">
+                    <DeadlineBanner note={deadline} />
+                  </div>
+                ) : null}
                 <dl className="grid grid-cols-2 gap-x-6 gap-y-4 text-sm">
                   {(
                     [

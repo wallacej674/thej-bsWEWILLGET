@@ -1,6 +1,7 @@
 /**
  * One posting in the Jobs list, built like an application row: company monogram, company
- * and role (with where it is), when it went up, and its level, with a level-coloured edge.
+ * and role (with where it is), any deadline, when it went up, and its level, with a
+ * level-coloured edge.
  * Where the preview is shown (wide screens) a click previews the posting; otherwise a
  * click opens its details in place of the list.
  */
@@ -9,6 +10,8 @@ import { forwardRef } from "react";
 import { ChevronRight } from "lucide-react";
 import { motion } from "motion/react";
 
+import { DeadlineTag } from "../applications/DeadlineNote";
+import { deadlineNote } from "../applications/deadlineModel";
 import { Monogram } from "../applications/wall/wallParts";
 import { EASE_OUT } from "../dashboard/dashboardStyles";
 import { LEVEL_META, postedAgo } from "./jobsModel";
@@ -34,6 +37,7 @@ export const PostingRow = forwardRef<HTMLLIElement, PostingRowProps>(function Po
 ) {
   const level = LEVEL_META[posting.level];
   const ago = postedAgo(posting);
+  const deadline = deadlineNote(posting);
   const highlighted = previews && selected;
   const levelKnown = posting.level !== "unspecified";
 
@@ -59,7 +63,7 @@ export const PostingRow = forwardRef<HTMLLIElement, PostingRowProps>(function Po
         type="button"
         data-row-id={posting.id}
         aria-current={highlighted ? "true" : undefined}
-        aria-label={`${posting.company_name}, ${posting.title}, ${posting.location}. ${level.label}, posted ${ago}. ${
+        aria-label={`${posting.company_name}, ${posting.title}, ${posting.location}. ${level.label}, posted ${ago}. ${deadline ? `${deadline.label}. ` : ""}${
           previews ? "Show preview" : "Open details"
         }`}
         onClick={() => onActivate(posting)}
@@ -79,8 +83,10 @@ export const PostingRow = forwardRef<HTMLLIElement, PostingRowProps>(function Po
           <Monogram name={posting.company_name} size={36} />
         </span>
         <span aria-hidden="true" className="min-w-0 flex-1">
-          <span className="flex items-center gap-2">
-            <span className="truncate text-sm font-semibold text-foreground">{posting.company_name}</span>
+          {/* On a narrow row the tag wraps below the company instead of squeezing it out. */}
+          <span className={`flex items-center gap-x-2 gap-y-1 ${deadline ? "flex-wrap" : ""}`}>
+            <span className="max-w-full truncate text-sm font-semibold text-foreground">{posting.company_name}</span>
+            {deadline ? <DeadlineTag note={deadline} /> : null}
           </span>
           <span className="block truncate text-xs text-subtle">
             {posting.title}

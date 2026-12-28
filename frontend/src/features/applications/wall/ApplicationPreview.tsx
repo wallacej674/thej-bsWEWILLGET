@@ -1,7 +1,7 @@
 /**
  * The selected application's posting, shown beside the list on wide screens: a tilting
  * hero with the company's initials in its colour, key facts (including who found it when
- * it came from a teammate, and how many teammates applied), what the posting asks for
+ * it came from a teammate, and how many teammates applied), any deadline, what the posting asks for
  * (skill chips and the top few qualifications, with the full text folded away) or else
  * the saved description, notes, and links to the posting, the edit form (author only),
  * the caller's actions ("I applied too", "Not for me") and the details drawer.
@@ -15,7 +15,9 @@ import { AnimatePresence, motion } from "motion/react";
 
 import { STATUS_META } from "../../dashboard/dashboardModel";
 import { EASE_OUT, EYEBROW, PRIMARY_BUTTON } from "../../dashboard/dashboardStyles";
+import { DeadlineBanner } from "../DeadlineNote";
 import { FullPosting, PostingHighlightsView } from "../PostingHighlightsView";
+import type { DeadlineNote } from "../deadlineModel";
 import { hasHighlights } from "../postingHighlightsModel";
 import type { JobApplication } from "../types";
 import { PreviewFact as Fact, PreviewHero, SECONDARY_ACTION } from "./previewParts";
@@ -25,11 +27,14 @@ import { ArrangementChip, OwnerAvatar, StatusBadge, Tag } from "./wallParts";
 export function ApplicationPreview({
   application,
   canEdit,
+  deadline,
   onOpen,
   actions,
 }: {
   application: JobApplication;
   canEdit: boolean;
+  /** What to say about the posting's deadline; null for nothing. */
+  deadline: DeadlineNote | null;
   /** Receives the "Open details" button so focus can return to it when details close. */
   onOpen(application: JobApplication, opener: HTMLElement | null): void;
   /** Extra footer actions, placed before "Open details". */
@@ -102,6 +107,11 @@ export function ApplicationPreview({
             transition={{ duration: 0.35, delay: 0.2 }}
             className="px-5 py-4"
           >
+            {deadline ? (
+              <div className="mb-4">
+                <DeadlineBanner note={deadline} />
+              </div>
+            ) : null}
             <h3 className={EYEBROW}>About the role</h3>
             {hasHighlights(application.posting_highlights) ? (
               <div className="scrollbar-slim mt-3 max-h-[clamp(9rem,calc(100vh-44rem),26rem)] space-y-4 overflow-y-auto pr-2">

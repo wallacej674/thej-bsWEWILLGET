@@ -14,6 +14,7 @@ import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { DarkSelect } from "../../../app/components/DarkSelect";
 import { EASE_OUT, PANEL, PRIMARY_BUTTON } from "../../dashboard/dashboardStyles";
 import { CountUp } from "../../dashboard/motion";
+import { applicationDeadlineNote } from "../deadlineModel";
 import type {
   ApplicationFilters,
   ApplicationStatus,
@@ -409,6 +410,7 @@ export function CompanyWall({
             canEdit={(application) => canEditApplication(application, userId)}
             // In the Not applied and Passed views every row would carry the same pill.
             marker={(application) => (filters.view === "all" ? postingMarker(application, userId) : null)}
+            deadline={(application) => applicationDeadlineNote(application, userId)}
             renderActions={(application) => actionsFor(application, false)}
             onOpen={open}
           />
@@ -428,6 +430,7 @@ export function CompanyWall({
         application={selected}
         canEdit={selected ? canEditApplication(selected, userId) : false}
         canDelete={selected ? canDeleteApplication(selected, userId, canModerate) : false}
+        deadline={selected ? applicationDeadlineNote(selected, userId) : null}
         onClose={close}
         onDelete={onDelete}
         sidePanel={

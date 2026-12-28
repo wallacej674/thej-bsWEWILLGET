@@ -1,6 +1,6 @@
 /**
  * The Jobs page: software postings downloaded from company job boards, newest first,
- * with search, level, remote and company filters kept in the URL. It is laid out like
+ * with search, level, remote, company and hide "May be closed" filters kept in the URL. It is laid out like
  * Applications: the filters in a sticky panel, then rows beside a preview of the selected
  * posting on wide screens (a click or ↑/↓ moves it). On narrow screens a posting opens in
  * place of the list. "Add to my applications" opens the add form filled in from it.
@@ -13,7 +13,7 @@
 
 import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
-import { ArrowLeft, RefreshCw, SearchX } from "lucide-react";
+import { ArrowLeft, EyeOff, RefreshCw, SearchX } from "lucide-react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 
 import { DarkSelect } from "../../app/components/DarkSelect";
@@ -111,6 +111,19 @@ function JobFilters({
           ]}
         />
       </div>
+      <button
+        type="button"
+        aria-pressed={filters.hideMayBeClosed}
+        title="Leaves out jobs posted over 90 days ago with no stated deadline"
+        onClick={() => onChange({ hideMayBeClosed: !filters.hideMayBeClosed })}
+        className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 py-2 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 ${
+          filters.hideMayBeClosed
+            ? "border-primary/40 bg-accent font-medium text-primary"
+            : "border-border text-muted-foreground hover:text-foreground"
+        }`}
+      >
+        <EyeOff size={13} aria-hidden="true" /> Hide &ldquo;May be closed&rdquo;
+      </button>
       {active ? (
         <button type="button" onClick={onClear} className="px-2 text-xs text-muted-foreground hover:text-primary md:ml-auto">
           Clear {active} filter{active === 1 ? "" : "s"}

@@ -4,11 +4,13 @@ member may read them, and only the sync command may write them."""
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from uuid import UUID, uuid4
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     ForeignKey,
     Index,
@@ -32,7 +34,8 @@ class JobPosting(Base):
 
     ``posting_key`` is the posting's identity on its board (provider, board token and
     the board's job number), so different links to the same job share one key.
-    ``closed_at`` is set when a complete download of the board no longer lists it.
+    ``closed_at`` is set when a complete download of the board no longer lists it; the
+    sync deletes the posting once it has been closed for a while.
     """
 
     __tablename__ = "job_postings"
@@ -82,6 +85,13 @@ class JobPosting(Base):
     employment_type: Mapped[EmploymentType] = mapped_column(String(20), nullable=False)
     classifier_version: Mapped[int] = mapped_column(Integer, nullable=False)
     posted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # The last day to apply, when the posting states one, and whether it says that day
+    # may change. A passed deadline doesn't close the posting: boards often keep listing
+    # it, and only ``closed_at`` records that the job is gone.
+    application_deadline: Mapped[date | None] = mapped_column(Date)
+    deadline_may_change: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
     first_seen_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )

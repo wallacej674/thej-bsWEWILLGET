@@ -29,6 +29,8 @@ def test_sync_exit_status_reports_failures(
     monkeypatch.setattr(
         sync_job_boards, "sync_boards", lambda *args, **kwargs: outcomes
     )
+    cleanups: list[object] = []
+    monkeypatch.setattr(sync_job_boards, "remove_long_closed", cleanups.append)
 
     if exit_code:
         with pytest.raises(SystemExit) as error:
@@ -40,3 +42,21 @@ def test_sync_exit_status_reports_failures(
     report = capsys.readouterr().out
     assert f"2 boards, {statuses.count('failed')} failed." in report
     assert all(outcome.board in report for outcome in outcomes)
+    # A failing board doesn't hold up the cleanup of long-closed postings.
+    assert len(cleanups) == 1
+
+
+def test_syncing_named_boards_skips_the_cleanup(monkeypatch) -> None:
+    monkeypatch.setattr("sys.argv", ["sync_job_boards", "--board", "greenhouse:one"])
+    monkeypatch.setattr(sync_job_boards, "get_session_factory", lambda: None)
+    monkeypatch.setattr(
+        sync_job_boards,
+        "sync_boards",
+        lambda *args, **kwargs: [BoardOutcome("greenhouse:one", "updated")],
+    )
+    cleanups: list[object] = []
+    monkeypatch.setattr(sync_job_boards, "remove_long_closed", cleanups.append)
+
+    sync_job_boards.main()
+
+    assert cleanups == []

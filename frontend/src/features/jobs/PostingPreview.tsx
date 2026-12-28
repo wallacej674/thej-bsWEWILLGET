@@ -1,7 +1,7 @@
 /**
  * The selected posting, in the same frame as an application's preview: a tilting hero with
  * the company's initials, its level badge and when it went up; location, salary, work and
- * team; what the posting asks for (read by AI, as autofill does for applications) above
+ * team; its deadline, or that it may be closed; what the posting asks for (read by AI, as autofill does for applications) above
  * the full description; and links to the posting, to "Add to my applications" and to the
  * details drawer with the résumé match. Content cross-fades with a blur when the selection
  * changes.
@@ -12,7 +12,9 @@ import { Link } from "react-router";
 import { ExternalLink, MapPin, Plus } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 
+import { DeadlineBanner } from "../applications/DeadlineNote";
 import { FullPosting, PostingHighlightsView } from "../applications/PostingHighlightsView";
+import { deadlineNote } from "../applications/deadlineModel";
 import { hasHighlights } from "../applications/postingHighlightsModel";
 import { PreviewFact, PreviewHero, SECONDARY_ACTION } from "../applications/wall/previewParts";
 import { EMPLOYMENT_LABELS } from "../applications/wall/wallModel";
@@ -41,6 +43,7 @@ export function PostingPreview({
   const workKnown = posting.work_arrangement !== "unknown" || posting.employment_type !== "unknown";
   const salary = postingSalary(reading.insight);
   const highlights = reading.insight?.highlights;
+  const deadline = deadlineNote(posting);
 
   return (
     <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-panel)]">
@@ -99,6 +102,11 @@ export function PostingPreview({
             transition={{ duration: 0.35, delay: 0.2 }}
             className="px-5 py-4"
           >
+            {deadline ? (
+              <div className="mb-4">
+                <DeadlineBanner note={deadline} />
+              </div>
+            ) : null}
             <h3 className={EYEBROW}>About the role</h3>
             {error ? (
               <p className="mt-2 text-xs text-muted-foreground">{error}</p>

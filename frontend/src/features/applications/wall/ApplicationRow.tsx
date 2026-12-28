@@ -1,7 +1,8 @@
 /**
  * One application in the Applications list: company monogram, role, when it was sent and
  * salary, with a status-coloured edge, a "Not applied" or "Passed" pill on teammates'
- * postings you haven't recorded, and how many teammates applied when the list knows. Where the preview is shown (wide screens) a click previews the posting
+ * postings you haven't recorded, any deadline, and how many teammates applied when the list
+ * knows. Where the preview is shown (wide screens) a click previews the posting
  * and a double-click opens the details drawer; otherwise a click opens the drawer directly
  * and the row also spells out the status.
  */
@@ -12,6 +13,8 @@ import { motion } from "motion/react";
 
 import { STATUS_META } from "../../dashboard/dashboardModel";
 import { EASE_OUT } from "../../dashboard/dashboardStyles";
+import { DeadlineTag } from "../DeadlineNote";
+import type { DeadlineNote } from "../deadlineModel";
 import type { JobApplication } from "../types";
 import { type PostingMarker, compactSalary, sentAgo } from "./wallModel";
 import { Monogram, NewPill, PostingMarkerPill } from "./wallParts";
@@ -23,6 +26,8 @@ interface ApplicationRowProps {
   newest: boolean;
   /** Marks a teammate's posting you have no record of; null for none. */
   marker: PostingMarker;
+  /** What to say about the posting's deadline; null for nothing. */
+  deadline: DeadlineNote | null;
   /** True when a click previews the row beside the list instead of opening the drawer. */
   previews: boolean;
   selected: boolean;
@@ -36,7 +41,7 @@ interface ApplicationRowProps {
  * as they leave.
  */
 export const ApplicationRow = forwardRef<HTMLLIElement, ApplicationRowProps>(function ApplicationRow(
-  { application, index, newest, marker, previews, selected, onActivate, onOpen },
+  { application, index, newest, marker, deadline, previews, selected, onActivate, onOpen },
   itemRef,
 ) {
   const button = useRef<HTMLButtonElement>(null);
@@ -73,7 +78,7 @@ export const ApplicationRow = forwardRef<HTMLLIElement, ApplicationRowProps>(fun
         aria-haspopup={previews ? undefined : "dialog"}
         aria-label={`${application.company_name}, ${application.job_title}. ${status.label}, sent ${ago}.${
           marker === "not_applied" ? " You haven't applied." : marker === "passed" ? " You passed on it." : ""
-        }${applicantsLabel ? ` ${applicantsLabel}.` : ""} ${previews ? "Show preview" : "Open details"}`}
+        }${deadline ? ` ${deadline.label}.` : ""}${applicantsLabel ? ` ${applicantsLabel}.` : ""} ${previews ? "Show preview" : "Open details"}`}
         onClick={() => onActivate(application, button.current)}
         onDoubleClick={previews ? () => onOpen(application, button.current) : undefined}
         className={`group relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 ${
@@ -92,10 +97,12 @@ export const ApplicationRow = forwardRef<HTMLLIElement, ApplicationRowProps>(fun
           <Monogram name={application.company_name} size={36} />
         </span>
         <span aria-hidden="true" className="min-w-0 flex-1">
-          <span className="flex items-center gap-2">
-            <span className="truncate text-sm font-semibold text-foreground">{application.company_name}</span>
+          {/* On a narrow row the tag wraps below the company instead of squeezing it out. */}
+          <span className={`flex items-center gap-x-2 gap-y-1 ${deadline ? "flex-wrap" : ""}`}>
+            <span className="max-w-full truncate text-sm font-semibold text-foreground">{application.company_name}</span>
             {newest ? <NewPill /> : null}
             {marker ? <PostingMarkerPill marker={marker} /> : null}
+            {deadline ? <DeadlineTag note={deadline} /> : null}
           </span>
           <span className="block truncate text-xs text-subtle">
             {application.job_title}

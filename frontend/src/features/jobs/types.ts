@@ -6,6 +6,7 @@
 import type {
   EmploymentType,
   Pagination,
+  PostingDeadline,
   PostingHighlights,
   ResumeTailorResult,
   SalaryPeriod,
@@ -15,7 +16,7 @@ import type {
 /** The career level a posting's title states; "unspecified" when it states none. */
 export type PostingLevel = "internship" | "new_grad" | "entry" | "mid" | "senior" | "unspecified";
 
-export interface PostingSummary {
+export interface PostingSummary extends PostingDeadline {
   id: string;
   company_name: string;
   title: string;
@@ -75,6 +76,8 @@ export interface PostingFilters {
   level: PostingLevel | "";
   workArrangement: "remote" | "hybrid" | "";
   company: string;
+  /** Leave out postings tagged "May be closed": over 90 days old with no stated deadline. */
+  hideMayBeClosed: boolean;
   page: number;
   pageSize: number;
 }

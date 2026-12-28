@@ -17,6 +17,7 @@ export const postingsApi = {
       ...(filters.level ? { level: filters.level } : {}),
       ...(filters.workArrangement ? { work_arrangement: filters.workArrangement } : {}),
       ...(filters.company ? { company: filters.company } : {}),
+      ...(filters.hideMayBeClosed ? { hide_may_be_closed: "true" } : {}),
       page: filters.page,
       page_size: filters.pageSize,
     }),

@@ -17,7 +17,7 @@ import html
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any, Literal
 
 import httpx
@@ -53,6 +53,8 @@ class RawPosting:
     posted_at: datetime | None
     stated_arrangement: WorkArrangement | None = None
     stated_employment: EmploymentType | None = None
+    # The last day to apply, when the board has a field for it.
+    stated_deadline: date | None = None
 
 
 @dataclass(frozen=True)
@@ -104,6 +106,16 @@ def _timestamp(value: Any) -> datetime | None:
     return None
 
 
+def _day(value: Any) -> date | None:
+    """The calendar day of an ISO-8601 timestamp, as its own time zone counts it."""
+    if not isinstance(value, str):
+        return None
+    try:
+        return datetime.fromisoformat(value.replace("Z", "+00:00")).date()
+    except ValueError:
+        return None
+
+
 def _text(value: Any, limit: int) -> str:
     """Return a trimmed string field, or empty when the board sent something else."""
     return " ".join(value.split())[:limit] if isinstance(value, str) else ""
@@ -143,6 +155,7 @@ def _greenhouse_postings(payload: Any) -> tuple[RawPosting, ...] | None:
                 else "",
                 posted_at=_timestamp(job.get("first_published"))
                 or _timestamp(job.get("updated_at")),
+                stated_deadline=_day(job.get("application_deadline")),
             )
         )
     return tuple(postings)

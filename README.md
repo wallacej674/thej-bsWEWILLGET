@@ -31,10 +31,10 @@ that can link to the existing `users` records.
   delete their own messages, and owners can delete any message.
 
 Apply migrations through `20261228_0024` before using these features. No new external
-service credentials are needed. See [ADR 0010](docs/adr/0010-shared-search-and-private-reviews.md)
+service credentials are needed. See [ADR 0012](docs/adr/0012-shared-search-and-private-reviews.md)
 for posting identity, privacy, retention and membership revocation, and
-[ADR 0011](docs/adr/0011-workspace-review-discussions.md) for workspace discussions, and
-[ADR 0012](docs/adr/0012-huddle-chat.md) for chat.
+[ADR 0013](docs/adr/0013-workspace-review-discussions.md) for workspace discussions, and
+[ADR 0014](docs/adr/0014-huddle-chat.md) for chat.
 
 ## Production security headers
 
@@ -247,6 +247,65 @@ connection sets `statement_timeout` (5 seconds) and
 
 ### Run Alembic migrations in production
 
+Normal releases migrate automatically on every push/merge to `main`, after
+Backend CI passes. The **Production database migrations** GitHub check is required
+by both Vercel projects before they promote a production build. A failed migration
+keeps the previous release serving traffic. The workflow can also be rerun manually
+from `main` through **Actions → Production migrations**.
+
+The workflow uses the dedicated `applytogether_ci_migrator` login, held only in
+GitHub's **Production** environment secret `PRODUCTION_MIGRATION_DATABASE_URL`.
+Its URL must have this form (with the password URL-encoded):
+
+```text
+postgresql+psycopg://applytogether_ci_migrator:<password>@ep-late-waterfall-aj1lqi7p.c-3.us-east-2.aws.neon.tech/neondb?sslmode=verify-full&connect_timeout=15
+```
+
+Provision that login once with `backend/scripts/provision_ci_migrator.sql` using
+the trusted maintenance connection below and a process-only
+`CI_MIGRATOR_PASSWORD`. Keep the Production environment restricted to `main`.
+Never place the migration secret in Vercel or the API's runtime environment.
+Require **Production database migrations** under **Deployment Checks → GitHub**
+on `thej-bs-wewillget` and `thej-bs-wewillget-lss1`; keep automatic production
+aliasing enabled. This Vercel setting is required in addition to the workflow.
+
+The command verifies its database identity, holds one transaction/advisory lock
+through upgrade and head verification, and rolls back on failure. Run only
+backward-compatible migrations while the previous API remains live. New schema
+owner grants should be versioned in Alembic; provider/role provisioning remains a
+maintenance task. See [ADR 0010](docs/adr/0010-automatic-production-migrations.md).
+
+### Production migration failure alerts
+
+The independent **Production migration alerts** workflow watches completed
+**Production migrations** runs on `main`. A failed, timed-out, canceled, or otherwise
+unsuccessful release creates an issue assigned to `wallacej674`, including the run
+link, release commit, and recovery instructions. This also covers backend validation
+failures that prevent migration from starting, regardless of who merged the release.
+Successful releases do not send alerts. Each run attempt gets one issue; rerunning
+the notifier does not duplicate it. Close the issue after recovery.
+
+GitHub delivers the assignment and mention through the account's notification
+preferences. Keep **Settings → Notifications → Participating, @mentions and custom**
+set to both **On GitHub** and **Email**, and keep the repository unmuted. The email
+destination is the account's **Default notifications email**. Native Actions failure
+notifications are an additional signal for runs you trigger, not the sole alert.
+
+To test delivery without failing a production migration or touching the database:
+
+```powershell
+gh workflow run production-migration-alerts.yml --ref main
+```
+
+The resulting assigned issue starts with **[TEST]**. Check GitHub notifications and
+the notification email inbox, then close it. The notifier uses only a job-scoped
+GitHub token with issue write permission; it has no production environment, database
+credential, or SMTP password. It runs independently so a failed migration workflow
+cannot skip an in-workflow notification step. Alert delivery still depends on
+GitHub Actions and GitHub's email service being available.
+
+### Manual migration recovery
+
 Run from `backend/` in a fresh shell on a trusted maintenance machine. Check
 out the release commit whose migrations you intend to apply and confirm that
 Neon can restore to a point before the change. Use the direct Neon endpoint
@@ -375,6 +434,91 @@ schedule has no dependency on GitHub's 60-day inactivity policy.
   deletes expired sessions, stale pending registrations (which hold password
   hashes), and old throttle and rate-limit rows. Soft-deleted applications are
   only erased if `PURGE_DELETED_APPLICATIONS_AFTER_DAYS` is set.
+
+## Production deployment failure alerts
+
+The **Production deployment alerts** workflow listens to Vercel's GitHub
+`repository_dispatch` events for build errors and failed production deployments,
+including failed deployment checks and domain promotion. It covers both projects:
+
+- `thej-bs-wewillget` — API
+- `thej-bs-wewillget-lss1` — frontend
+
+Each failure creates an issue assigned to `wallacej674`, with the project,
+deployment link, release commit, and recovery guidance. The existing GitHub and
+email participation notification settings deliver these alerts, as described in
+[migration failure alerts](#production-migration-failure-alerts). Preview deployments,
+successful releases, normal cancellations/skips, and deleted deployments do not
+send alerts. Keep Vercel's GitHub integration connected so it can dispatch events.
+
+Alerts deduplicate by Vercel project and deployment ID. For failures before Vercel
+creates a deployment ID, they group by project and commit instead. Replaying an
+event does not repeat the issue, including after the issue is closed. Runtime outages
+after deployment use the [uptime monitor](#production-uptime-alerts). Delivery depends
+on Vercel, GitHub Actions, and email.
+
+To test each project's GitHub/email delivery without triggering a deployment:
+
+```powershell
+gh workflow run production-deployment-alerts.yml --ref main -f project=thej-bs-wewillget
+gh workflow run production-deployment-alerts.yml --ref main -f project=thej-bs-wewillget-lss1
+```
+
+Test issues start with **[TEST]**. Verify both GitHub and email delivery, then close
+the issues. On a real alert, inspect Vercel's build logs and deployment checks,
+correct the cause, and redeploy. Keep both migration promotion gates required.
+The notifier runs trusted default-branch code and needs no Vercel token, database
+credential, or SMTP password. It never copies provider error text or build logs
+into issues. See [Vercel's documented dispatch events](https://vercel.com/docs/git/vercel-for-github#repository-dispatch-events).
+
+## Production uptime alerts
+
+**Production uptime monitor** runs from GitHub about every five minutes, including
+when no deployment happens. It also checks immediately after Vercel reports a
+successful production deployment or promotion. It runs outside Vercel, without
+application credentials, and checks:
+
+- Website: `https://www.applyhuddle.com` must serve the ApplyHuddle HTML shell and
+  its current same-origin JavaScript entry asset.
+- API liveness and database readiness: `/health` and `/health/db` on
+  `https://thej-bs-wewillget.vercel.app` must return HTTP 200 with `{"status":"ok"}`.
+- Website-to-API routing: an unauthenticated GET to
+  `https://www.applyhuddle.com/api/v1/users/me` must return the expected HTTP 401
+  JSON `authentication_required` response. This reads no account data.
+
+Requests verify TLS, refuse redirects, have a 15-second timeout and bounded body
+reads, and send no cookies or application secrets. A failing Website or API check
+retries after 20 seconds. Two failed attempts create an issue assigned to
+`wallacej674`, using the same GitHub/email participation notifications as migration
+and deployment alerts. The issue includes the failing component, safe error code,
+and monitoring run link. Response bodies and exception details are not published.
+
+An ongoing outage sends no repeated alerts. A healthy check posts one recovery
+notice mentioning Jonathan and automatically closes the incident. A later outage
+opens a new incident. GitHub issues hold durable incident state; manually closing
+an issue does not reset an unresolved outage. Do not edit the hidden monitor-state
+comments. Keep the workflow and bot incident history available for deduplication.
+
+Run a real check or test both outage and recovery delivery without taking production
+down or touching live incident state:
+
+```powershell
+gh workflow run production-uptime.yml --ref main -f mode=check
+gh workflow run production-uptime.yml --ref main -f mode=test-alert
+```
+
+The test creates clearly labeled **[TEST]** Website and API incidents, sends their
+simulated recovery notices, and closes them. Verify GitHub and email delivery.
+During planned maintenance, disable **Production uptime monitor** in Actions and
+re-enable it afterward, then run a manual real check.
+
+This is best-effort availability monitoring: GitHub can delay or drop scheduled
+runs, and public-repository schedules pause after 60 days without repository
+activity. Re-enable the workflow in Actions if that happens. There is no guaranteed
+five-minute detection time. See [GitHub's schedule limitations](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule).
+GitHub/Actions or email outages can delay notifications. These public probes do not
+execute the React app or test authenticated user journeys. See
+[ADR 0011](docs/adr/0011-production-uptime-monitoring.md).
 
 ## Validation
 

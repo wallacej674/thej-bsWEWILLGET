@@ -109,7 +109,7 @@ or their own private analysis.
 
 ## Where to change something
 
-For shared search, start with [ADR 0010](../adr/0010-shared-search-and-private-reviews.md)
+For shared search, start with [ADR 0012](../adr/0012-shared-search-and-private-reviews.md)
 and the [domain model](../domain-model.md). Browser flows live together in
 `frontend/src/features/huddle/`; backend boundaries are posting shares and
 collaboration services. Jobs owns Browse/Shared with me/Sent; `/huddle` owns reviews,

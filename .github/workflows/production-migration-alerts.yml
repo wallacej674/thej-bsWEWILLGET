@@ -1,0 +1,67 @@
+name: Production migration alerts
+
+on:
+  workflow_run:
+    workflows: [Production migrations]
+    types: [completed]
+    branches: [main]
+  # A manual run sends a clearly labeled test alert, without touching the database.
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/production-migration-alerts.yml
+      - .github/scripts/production-migration-alert*
+      - .github/scripts/assigned-alert.cjs
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/production-migration-alerts.yml
+      - .github/scripts/production-migration-alert*
+      - .github/scripts/assigned-alert.cjs
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test production migration alerts
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out trusted workflow code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test failure selection and notification delivery
+        run: node --test .github/scripts/production-migration-alert.test.cjs
+
+  notify:
+    name: Notify production migration failure
+    needs: test
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'workflow_run' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.conclusion != 'success'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    concurrency:
+      group: production-migration-alert-${{ github.event.workflow_run.id || github.run_id }}-${{ github.event.workflow_run.run_attempt || 1 }}
+      cancel-in-progress: false
+    steps:
+      # workflow_run checks out the default branch, never the triggering run's code.
+      - name: Check out trusted notification code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Create an alert assigned to Jonathan
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const notify = require('./.github/scripts/production-migration-alert.cjs');
+            const issue = await notify({ github, context });
+            if (issue) core.notice(`Production migration alert: ${issue.html_url}`);

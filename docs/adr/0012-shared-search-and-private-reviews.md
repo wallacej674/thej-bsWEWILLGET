@@ -1,10 +1,10 @@
-# ADR 0010: Shared search, private reviews and explicit next steps
+# ADR 0012: Shared search, private reviews and explicit next steps
 
 ## Status
 
 Accepted. Implements the approved shared-search plan. Extends the separate membership
 and authorship rules in ADR 0003–0006 and posting retention in ADR 0009.
-The review audience/lifecycle decision is extended by [ADR 0011](0011-workspace-review-discussions.md):
+The review audience/lifecycle decision is extended by [ADR 0013](0013-workspace-review-discussions.md):
 new reviews can deliberately target the current workspace; existing private reviews
 remain private, and closed discussions retain their chosen audience.
 

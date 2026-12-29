@@ -10,7 +10,7 @@ Each heading links directly to the source. “Uses” and “Used by” show sel
 
 These additions use the existing model registry/API router, account lifecycle,
 workspace removal, authenticated client and App composition. See
-[ADR 0010](../adr/0010-shared-search-and-private-reviews.md) for the access and retention decisions.
+[ADR 0012](../adr/0012-shared-search-and-private-reviews.md) for the access and retention decisions.
 
 | File | Responsibility |
 | --- | --- |
@@ -59,9 +59,9 @@ workspace removal, authenticated client and App composition. See
 | [huddle.test.tsx](../../frontend/src/features/huddle/huddle.test.tsx) | Sharing/text previews, explicit publication/transitions, private actions, home cards and async responses. |
 | [reviews.test.tsx](../../frontend/src/features/huddle/reviews.test.tsx) | Review audience previews, multi-author discussions, closure/retention, deletion permissions, comment retry identity and stale-response isolation. |
 | [chat.test.tsx](../../frontend/src/features/huddle/chat.test.tsx) | Chat sending, retry identity, polling, history, deletion, links and unread state. |
-| [ADR 0010](../adr/0010-shared-search-and-private-reviews.md) | Identity/lifetime, fixed audiences, review retention, persistent revocation and source-derived home decisions. |
-| [ADR 0011](../adr/0011-workspace-review-discussions.md) | Deliberately chosen review audiences, workspace discussion grants, comment ownership, close/retention and deletion decisions. |
-| [ADR 0012](../adr/0012-huddle-chat.md) | Why chat is one workspace-wide conversation and uses polling. |
+| [ADR 0012](../adr/0012-shared-search-and-private-reviews.md) | Identity/lifetime, fixed audiences, review retention, persistent revocation and source-derived home decisions. |
+| [ADR 0013](../adr/0013-workspace-review-discussions.md) | Deliberately chosen review audiences, workspace discussion grants, comment ownership, close/retention and deletion decisions. |
+| [ADR 0014](../adr/0014-huddle-chat.md) | Why chat is one workspace-wide conversation and uses polling. |
 
 ## Backend application
 
@@ -3148,7 +3148,67 @@ Configure weekly npm, uv, GitHub Actions, and Docker Compose updates, grouping c
 
 ### [.github/workflows/backend-ci.yml](../../.github/workflows/backend-ci.yml)
 
-Run locked Python installation, dependency audit, Ruff, MyPy, migrations, and pytest against an isolated PostgreSQL service. Backend path filters decide when this CI runs.
+Run locked Python installation, dependency audit, Ruff, MyPy, migrations, and pytest against an isolated PostgreSQL service. Feature pushes and backend pull requests use path filters; main calls this reusable workflow through the production migration workflow.
+
+### [.github/workflows/production-migrations.yml](../../.github/workflows/production-migrations.yml)
+
+Validate every main commit with Backend CI, then run the protected Production database migrations check. Its secret is available only to the migration step. Both Vercel projects must require this check before promotion.
+
+### [backend/app/commands/migrate_production.py](../../backend/app/commands/migrate_production.py)
+
+Validate the dedicated direct Neon login, assume the existing schema owner, and run Alembic plus release-head verification under one transaction/advisory lock. Failures roll back and avoid exposing connection details. Tested with real PostgreSQL by [test_production_migrations.py](../../backend/tests/test_production_migrations.py), including failed revision rollback, idempotency, and rejection of unsafe URLs and identities.
+
+### [backend/scripts/provision_ci_migrator.sql](../../backend/scripts/provision_ci_migrator.sql)
+
+Provision the dedicated NOINHERIT CI login once as neondb_owner, allowing explicit SET ROLE to the existing schema owner. The password comes from a process variable. See [ADR 0010](../adr/0010-automatic-production-migrations.md) for the GitHub secret and Vercel promotion gates.
+
+### [.github/workflows/production-migration-alerts.yml](../../.github/workflows/production-migration-alerts.yml)
+
+Watch completed production migration workflows independently, test notification behavior, and create issues assigned to Jonathan for unsuccessful main releases. A manual run creates a clearly labeled test issue without database access.
+
+### [.github/scripts/production-migration-alert.cjs](../../.github/scripts/production-migration-alert.cjs)
+
+Select trusted unsuccessful main releases, build metadata-only alerts, and deduplicate issues by workflow run and attempt. Require assignment to the intended recipient and fail visibly when notification cannot be delivered.
+
+### [.github/scripts/production-migration-alert.test.cjs](../../.github/scripts/production-migration-alert.test.cjs)
+
+Exercise failure and timeout alerts, successful/untrusted-run exclusions, duplicate prevention, labeled manual tests, and notification errors using Node's built-in test runner and a recording GitHub API fake.
+
+### [.github/workflows/production-deployment-alerts.yml](../../.github/workflows/production-deployment-alerts.yml)
+
+Listen for Vercel production deployment errors/failures, test deployment and migration notification behavior, and send assigned-issue alerts. Healthy events verify routing without alerting; manual runs test either project without deploying.
+
+### [.github/scripts/production-deployment-alert.cjs](../../.github/scripts/production-deployment-alert.cjs)
+
+Filter Vercel's documented dispatch metadata to the two production projects, build deployment-specific recovery links, and use shared assigned-issue delivery. Handle failures before a deployment ID exists without copying provider error text or logs.
+
+### [.github/scripts/production-deployment-alert.test.cjs](../../.github/scripts/production-deployment-alert.test.cjs)
+
+Cover both projects, early failures, preview/lifecycle exclusions, trusted-event selection, duplicate prevention, manual delivery tests, malformed metadata, and visible notification errors with recording GitHub API fakes.
+
+### [.github/scripts/assigned-alert.cjs](../../.github/scripts/assigned-alert.cjs)
+
+Deliver deployment and migration alerts as issues assigned to Jonathan. Scan bot-authored issues across pages and closed state to suppress replays; verify assignment and propagate API failures without extra credentials.
+
+### [.github/workflows/production-uptime.yml](../../.github/workflows/production-uptime.yml)
+
+Run production public-availability checks about every five minutes and after Vercel production success/promotion. Use a serialized main-only job for incident delivery, with isolated outage/recovery tests and no production credentials.
+
+### [.github/scripts/production-uptime-probes.cjs](../../.github/scripts/production-uptime-probes.cjs)
+
+Validate website HTML and entry JavaScript, direct API/database readiness, and unauthenticated frontend API routing. Bound time and body size, verify content/status, refuse redirects, and retry transient failures before reporting safe codes.
+
+### [.github/scripts/production-uptime-monitor.cjs](../../.github/scripts/production-uptime-monitor.cjs)
+
+Persist Website/API incident state in bot-authored issues, suppress repeat outage alerts, and deliver one recovery comment before closing. Isolate simulated delivery tests and preserve idempotency after interrupted recovery.
+
+### [.github/scripts/production-uptime.test.cjs](../../.github/scripts/production-uptime.test.cjs)
+
+Exercise healthy, transient, and persistent HTTP failures, content validation, destination restrictions, incident recurrence, partial recovery, manual closure, delivery retries, and isolated tests using recording HTTP/GitHub fakes.
+
+### [docs/adr/0011-production-uptime-monitoring.md](../adr/0011-production-uptime-monitoring.md)
+
+Record the owner's GitHub monitoring choice, public probe scope, durable incident lifecycle, credential boundaries, and accepted schedule/inactivity limitations.
 
 ### [.github/workflows/codeql.yml](../../.github/workflows/codeql.yml)
 

@@ -1,8 +1,8 @@
-# ADR 0011: Deliberately shared workspace review discussions
+# ADR 0013: Deliberately shared workspace review discussions
 
 ## Status
 
-Accepted. Extends ADR 0010's one-helper review interface following the user's request
+Accepted. Extends ADR 0012's one-helper review interface following the user's request
 for a workspace post-and-comment feed. Existing private audiences are preserved.
 
 ## Context
@@ -39,7 +39,7 @@ an invitation to the workspace.
 - Account export includes authored comments and feedback retained with owned reviews,
   without exposing another requester's résumé text to a helper. Account deletion scrubs
   authored comments and owned reviews; existing completed direct feedback retention
-  remains as documented in ADR 0010.
+  remains as documented in ADR 0012.
 
 ## Consequences
 

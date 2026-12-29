@@ -1,4 +1,4 @@
-# ADR 0012: One general chat per workspace
+# ADR 0014: One general chat per workspace
 
 ## Status
 

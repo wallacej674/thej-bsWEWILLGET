@@ -11,9 +11,9 @@ Run migrations as the schema owner/migrator. `app.commands.create_db_roles` cove
 both roles provisioned before migration and roles provisioned afterward, including
 the new function grants. The internal review snapshot trigger transfers to the
 migrator without a runtime EXECUTE grant. No additional external service or notification
-credentials are required. See [ADR 0010](../adr/0010-shared-search-and-private-reviews.md)
-[ADR 0011](../adr/0011-workspace-review-discussions.md) and
-[ADR 0012](../adr/0012-huddle-chat.md).
+credentials are required. See [ADR 0012](../adr/0012-shared-search-and-private-reviews.md)
+[ADR 0013](../adr/0013-workspace-review-discussions.md) and
+[ADR 0014](../adr/0014-huddle-chat.md).
 
 Downgrading 0024 permanently deletes the chat. Downgrading 0023 removes workspace discussions/comments and converts closed direct
 reviews to cancelled records. Back up data before a rollback; ordinary updates use
@@ -112,7 +112,11 @@ Node audit-policy tests, and the production bundle build.
 
 | Workflow | Purpose |
 | --- | --- |
-| `.github/workflows/backend-ci.yml` | Install locked Python dependencies, audit them, run static checks, migrate the test database, and run backend tests |
+| `.github/workflows/backend-ci.yml` | Reusable backend validation: install locked dependencies, audit, check code, migrate the test database, and run backend tests; also runs directly on feature pushes and backend pull requests |
+| `.github/workflows/production-migrations.yml` | Run backend validation on every main commit, then migrate production using the protected Production environment; its unique migration check gates both Vercel projects |
+| `.github/workflows/production-migration-alerts.yml` | Independently watch completed production migration runs and create failure issues assigned to Jonathan for GitHub/email delivery; manual runs send labeled test alerts |
+| `.github/workflows/production-deployment-alerts.yml` | Watch Vercel production error/failed events for both projects and use the same GitHub/email delivery; successful and preview deployments never alert |
+| `.github/workflows/production-uptime.yml` | Probe the production website, entry script, API routing, and database about every five minutes and after production deployments; send one outage issue and one recovery notice per incident |
 | `.github/workflows/frontend-ci.yml` | Install locked npm dependencies, audit them, and run lint/type/test/build checks |
 | `.github/workflows/supply-chain.yml` | Scan full Git history for secrets and review dependency changes in pull requests |
 | `.github/workflows/codeql.yml` | Analyze Python and JavaScript/TypeScript security patterns, including on its configured weekly schedule |
@@ -123,6 +127,25 @@ Node audit-policy tests, and the production bundle build.
 | `.gitleaksignore` | Exact accepted finding fingerprints; not a general exemption for new secrets |
 | `.gitignore` | Keep local credentials, dependencies, caches, generated output, and editor files out of version control |
 
+Migration alert selection and duplicate prevention are tested with Node's built-in
+test runner in `.github/scripts/production-migration-alert.test.cjs`. The workflow
+runs these tests before notification and on relevant pull requests. See the root
+README's production migration failure alert runbook for delivery settings and tests.
+
+Deployment alerts use `.github/scripts/production-deployment-alert.cjs` and its
+Node tests. Both notifiers share `assigned-alert.cjs` for assignment and duplicate
+prevention. Their workflows execute trusted default-branch code for provider events,
+without production credentials. The deployment workflow also records minimal routing
+metadata on healthy Vercel events so integration delivery can be checked safely.
+The root deployment failure alert runbook covers both project-specific test runs.
+
+Uptime probes and incident transitions live in `.github/scripts/production-uptime-*.cjs`,
+with mocked HTTP/GitHub behavioral tests in `production-uptime.test.cjs`. Incident
+state persists in bot-authored issues rather than a production database or runner
+cache. The test delivery mode has an isolated namespace and simulates recovery.
+See the root uptime runbook and ADR 0011 for maintenance, GitHub schedule delays,
+60-day inactivity suspension, and the limits of unauthenticated public probes.
+
 The frontend audit runner parses npm's report and applies the explicit policy in
 `frontend/scripts/audit-policy.mjs`. Its check file tests that exceptions stay
 narrow and transitive blocking reports are handled. See that directory's README
@@ -132,8 +155,13 @@ for the reason and scope of its recorded exception.
 
 Alembic loads metadata and connection settings in `backend/alembic/env.py`.
 `app/db/alembic.py` prefers `MIGRATION_DATABASE_URL`; the API engine uses
-`DATABASE_URL`. Production procedures use a schema-owning migration role and a
-separate restricted application role. `app/commands/create_db_roles.py` is the
+`DATABASE_URL`. Production CI supplies a validated existing connection so Alembic
+reuses the caller's transaction, role and advisory lock without loading API secrets.
+The `migrate_production` command checks the release head before committing. Its
+dedicated CI login is stored only in GitHub's main-restricted Production environment;
+both Vercel projects require its check before promotion. See ADR 0010. Production
+procedures use a schema-owning migration role and a separate restricted application
+role. `app/commands/create_db_roles.py` is the
 explicit helper for new self-managed databases, not an API startup operation.
 
 `alembic.ini` configures script location and logging. Its visible example URL is

@@ -1,0 +1,78 @@
+name: Production uptime monitor
+
+on:
+  schedule:
+    # Five-minute cadence, offset from the top of the hour. GitHub may delay runs.
+    - cron: '2-59/5 * * * *'
+  repository_dispatch:
+    types: [vercel.deployment.success, vercel.deployment.promoted]
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Check production, or simulate outage/recovery notification delivery
+        required: true
+        type: choice
+        default: check
+        options: [check, test-alert]
+  pull_request:
+    paths:
+      - .github/workflows/production-uptime.yml
+      - .github/scripts/production-uptime*
+      - .github/scripts/assigned-alert.cjs
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/production-uptime.yml
+      - .github/scripts/production-uptime*
+      - .github/scripts/assigned-alert.cjs
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test production uptime monitor
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out trusted monitor code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test probes, outage recovery, and existing alerts
+        run: node --test .github/scripts/production-uptime.test.cjs .github/scripts/production-deployment-alert.test.cjs .github/scripts/production-migration-alert.test.cjs
+
+  monitor:
+    name: Check production website and API
+    needs: test
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'repository_dispatch' &&
+        github.event.sender.login == 'vercel[bot]' &&
+        github.event.sender.type == 'Bot' &&
+        github.event.client_payload.environment == 'production' &&
+        contains(fromJSON('["thej-bs-wewillget","thej-bs-wewillget-lss1"]'), github.event.client_payload.project.name)))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    concurrency:
+      # Isolated delivery tests must not replace a pending live check (or vice versa).
+      group: production-uptime-${{ github.event_name == 'workflow_dispatch' && github.event.inputs.mode == 'test-alert' && format('test-{0}', github.run_id) || 'live' }}
+      cancel-in-progress: false
+    steps:
+      - name: Check out trusted monitor code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check availability and report outage or recovery
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { monitor } = require('./.github/scripts/production-uptime-monitor.cjs');
+            const result = await monitor({ github, context, attempt: Number(process.env.GITHUB_RUN_ATTEMPT) });
+            core.info(JSON.stringify(result));
+            await core.summary.addHeading('Production uptime checks')
+              .addCodeBlock(JSON.stringify(result, null, 2), 'json').write();

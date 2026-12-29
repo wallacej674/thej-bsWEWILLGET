@@ -50,6 +50,33 @@ npm run dev
 
 Open `http://localhost:5173`.
 
+## Production releases
+
+Every merge to `main` runs backend validation and production database migrations,
+including frontend-only releases. Both the API (`thej-bs-wewillget`) and frontend
+(`thej-bs-wewillget-lss1`) require the **Production database migrations** GitHub
+check before Vercel promotes a production build. A failed or missing check holds
+promotion while the previous release continues serving.
+
+To restore this gate if a Vercel project is recreated, open **Settings → Build
+and Deployment → Deployment Checks → Add Checks → GitHub → Select checks to add**.
+Enable **Show All Checks**, select **Production database migrations** from a main
+release, and add it for **Production**. Keep automatic production aliasing enabled.
+The database migration secret belongs only in GitHub's **Production** environment.
+
+See the [production database runbook](../README.md#production-database) and
+[ADR 0010](../docs/adr/0010-automatic-production-migrations.md) for release recovery
+and migration compatibility requirements.
+
+API and frontend production deployment failures send the same GitHub/email alerts
+as migration failures. See the [deployment alert runbook](../README.md#production-deployment-failure-alerts)
+for project-specific delivery tests and recovery.
+
+The [uptime monitor](../README.md#production-uptime-alerts) checks the website HTML
+and main JavaScript asset, API/database readiness, and frontend API routing about
+every five minutes. It sends an outage alert and a recovery notice through GitHub
+and email; it does not execute the React app or authenticated user journeys.
+
 ## Integrated behavior
 
 - The normal application flow uses cookie-based email/password authentication.

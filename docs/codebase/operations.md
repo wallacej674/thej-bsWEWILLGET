@@ -1,5 +1,24 @@
 # Run and maintain the repository
 
+The shared-search release requires `alembic upgrade head` through
+`20261228_0024`. Migrations add board identity indexes, durable shares/recipient
+grants/private choices, reviews/actions/check-ins, row policies and narrow lifecycle
+functions. Migration 0023 adds explicit review audiences, fixed member grants and
+comment discussions while retaining existing private reviews as teammate-only.
+Migration 0024 adds the workspace chat.
+Existing applications and historical duplicate records are preserved.
+Run migrations as the schema owner/migrator. `app.commands.create_db_roles` covers
+both roles provisioned before migration and roles provisioned afterward, including
+the new function grants. The internal review snapshot trigger transfers to the
+migrator without a runtime EXECUTE grant. No additional external service or notification
+credentials are required. See [ADR 0010](../adr/0010-shared-search-and-private-reviews.md)
+[ADR 0011](../adr/0011-workspace-review-discussions.md) and
+[ADR 0012](../adr/0012-huddle-chat.md).
+
+Downgrading 0024 permanently deletes the chat. Downgrading 0023 removes workspace discussions/comments and converts closed direct
+reviews to cancelled records. Back up data before a rollback; ordinary updates use
+`upgrade head` and preserve existing private reviews.
+
 The root README is the operational source for full startup and production
 database procedures. This guide explains the files that make those procedures
 work. Every script/config/document is also listed in the

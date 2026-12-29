@@ -17,7 +17,6 @@ import { ArrowLeft, EyeOff, RefreshCw, SearchX } from "lucide-react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 
 import { DarkSelect } from "../../app/components/DarkSelect";
-import type { ApiClient } from "../applications/api";
 import { SPLIT_LAYOUT as SPLIT } from "../applications/wall/ApplicationSplitView";
 import { WallPager } from "../applications/wall/CompanyWall";
 import { useMediaQuery } from "../applications/wall/useMediaQuery";
@@ -38,6 +37,9 @@ import { PostingDrawer } from "./PostingDrawer";
 import { PostingPreview } from "./PostingPreview";
 import { PostingRow } from "./PostingRow";
 import type { PostingDetail, PostingFilters, PostingInsight, PostingList, PostingSummary } from "./types";
+import { SharePostingDialog, type ShareProps } from "../huddle/SharePostingDialog";
+import { SharedPostings } from "../huddle/SharedPostings";
+import { BUTTON } from "../huddle/common";
 
 // Tailwind's lg breakpoint, where the preview column appears.
 const WIDE = "(min-width: 64rem)";
@@ -157,7 +159,18 @@ function EmptyPostings({ filtered, onClear }: { filtered: boolean; onClear(): vo
   );
 }
 
-export function JobsPage({ client, workspaceId }: { client: ApiClient; workspaceId: string }) {
+export function JobsPage(props: ShareProps) {
+  const [params, setParams] = useSearchParams();
+  const value = params.get("view");
+  const view = value === "received" || value === "sent" ? value : "browse";
+  return <>
+    <nav aria-label="Jobs views" className="mx-auto flex max-w-[1380px] flex-wrap gap-2 px-4 pt-6 sm:px-6">
+      {([["browse", "Browse"], ["received", "Shared with me"], ["sent", "Sent"]] as const).map(([choice, label]) => <button key={choice} type="button" className={BUTTON} aria-current={view === choice ? "page" : undefined} onClick={() => { const next = new URLSearchParams(params); next.delete("share"); if (choice === "browse") next.delete("view"); else next.set("view", choice); setParams(next); }}>{label}</button>)}
+    </nav>
+    {view === "browse" ? <JobsBrowse key={props.workspaceId} {...props} /> : <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6"><SharedPostings key={`${props.workspaceId}-${view}`} {...props} view={view} /></div>}
+  </>;
+}
+function JobsBrowse({ client, workspaceId, userId, workspaceName }: ShareProps) {
   const [searchParams, setSearchParams] = useSearchParams();
   const filters = useMemo(() => postingFiltersFromParams(searchParams), [searchParams]);
   const wide = useMediaQuery(WIDE);
@@ -172,6 +185,7 @@ export function JobsPage({ client, workspaceId }: { client: ApiClient; workspace
   const [readErrors, setReadErrors] = useState<Record<string, unknown>>({});
   const [readingId, setReadingId] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [sharing, setSharing] = useState<PostingSummary | null>(null);
   const opener = useRef<HTMLElement | null>(null);
   const listRef = useRef<HTMLUListElement>(null);
 
@@ -341,6 +355,7 @@ export function JobsPage({ client, workspaceId }: { client: ApiClient; workspace
               error={detailErrors[selected.id]}
               reading={readingFor(selected.id)}
               onOpen={openDetails}
+              onShare={setSharing}
             />
           </div>
         ) : (
@@ -367,6 +382,7 @@ export function JobsPage({ client, workspaceId }: { client: ApiClient; workspace
                   error={detailErrors[selected.id]}
                   reading={readingFor(selected.id)}
                   onOpen={openDetails}
+                  onShare={setSharing}
                 />
               </div>
             ) : null}
@@ -390,7 +406,9 @@ export function JobsPage({ client, workspaceId }: { client: ApiClient; workspace
         detail={opened ? details[opened.id] : undefined}
         reading={readingFor(opened?.id ?? "")}
         onClose={closeDetails}
+        onShare={setSharing}
       />
+      {sharing && <SharePostingDialog key={`${workspaceId}-${sharing.id}`} client={client} workspaceId={workspaceId} userId={userId} workspaceName={workspaceName} source={{ posting_id: sharing.id }} initialPosting={{ company_name: sharing.company_name, job_title: sharing.title, job_posting_url: sharing.url, location: sharing.location, work_arrangement: sharing.work_arrangement, employment_type: sharing.employment_type, job_description: details[sharing.id]?.description }} onClose={() => setSharing(null)} />}
     </MotionConfig>
   );
 }

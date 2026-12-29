@@ -1,5 +1,5 @@
 """Map posting_passes: one member's "Not for me" on a teammate's posting. A pass is
-keyed by the normalized posting URL, so it hides every teammate's record of that
+matched by posting key when known, with normalized URL fallback, so it hides every teammate's record of that
 posting from the passer's "Not applied" view, and only from theirs."""
 
 from __future__ import annotations
@@ -7,7 +7,7 @@ from __future__ import annotations
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import DateTime, ForeignKey, String, UniqueConstraint, func
+from sqlalchemy import DateTime, ForeignKey, Index, String, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -28,6 +28,12 @@ class PostingPass(Base):
             "normalized_job_posting_url",
             name="uq_posting_passes_workspace_user_url",
         ),
+        Index(
+            "ix_posting_passes_workspace_user_posting_key",
+            "workspace_id",
+            "user_id",
+            "posting_key",
+        ),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
@@ -40,6 +46,7 @@ class PostingPass(Base):
     normalized_job_posting_url: Mapped[str] = mapped_column(
         String(2048), nullable=False
     )
+    posting_key: Mapped[str | None] = mapped_column(String(512))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )

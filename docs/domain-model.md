@@ -52,13 +52,13 @@ without automatically accepting invitations.
 A job application belongs permanently to one workspace and one user. Its owner
 and workspace are derived from request context at creation and are immutable.
 It contains required company name, job title, submitted job-posting URL,
-normalized job-posting URL, location, work arrangement, employment type,
+normalized job-posting URL, optional posting key, location, work arrangement, employment type,
 application date, status, creation timestamp, update timestamp, nullable
 `deleted_at` timestamp, and nullable `deleted_by_user_id`.
 
 Optional information is salary minimum, maximum, currency, period, job
 description, notes, and `found_by_user_id`: credit for the teammate whose
-posting this record was copied from with "I applied too". Users are anonymized
+posting this record was copied from with "I applied too" or a shared recommendation. Users are anonymized
 rather than deleted, so the credit outlives the original record. Salary amounts are precise decimals stored as
 `NUMERIC(12, 2)`, never floats. A salary range must be non-negative and ordered;
 a period is required whenever either salary value is present. Currency defaults
@@ -67,7 +67,7 @@ to `USD` and is a three-character uppercase code.
 ### Posting pass
 
 A posting pass records that one member does not want to apply to one posting in
-one workspace ("Not for me"). It is keyed by the normalized posting URL, so it
+one workspace ("Not for me"). It uses a posting key when known, falling back to the normalized posting URL, so it
 covers every teammate's record of that posting, and it is unique per
 `(workspace_id, user_id, normalized_job_posting_url)`. Row security makes a pass
 readable only by its own user. Removing it ("Bring back") returns the posting to
@@ -76,7 +76,7 @@ that member's "Not applied" view. Account deletion removes the member's passes.
 ### "Not applied" and "Passed" views
 
 The Applications list shows everyone's records by default. Its "Not applied"
-view is derived, not stored: for each normalized posting URL in a workspace, it
+view is derived, not stored: for each posting key (or normalized URL fallback) in a workspace, it
 shows one active record owned by an active teammate when the requester has no
 record of that posting (active or soft-deleted, the same rule as duplicate
 prevention), no active record of it is `closed` (closing says the posting is
@@ -100,6 +100,86 @@ it from the posting or paste it; that text is saved on the member's analysis
 (`job_description`), never on the teammate's record. When the member then
 clicks "I applied", their new record takes that description and their analysis
 is copied to it.
+
+### Shared posting and recommendation
+
+`SharedPosting` is a durable snapshot of public posting fields, unique by workspace
+and posting identity. A nullable global posting reference uses `ON DELETE SET NULL`:
+board cleanup does not remove the huddle's copy. Recognizable Greenhouse, Lever and
+Ashby links resolve to the provider/board/external identifier; downloaded board data
+can also supply a trusted key for an employer-hosted URL. Unknown links keep their
+normalized URL, including unknown query parameters.
+
+`PostingShare` records one sender's reason and retry UUID. `PostingShareRecipient`
+records the fixed audience at send time. New members do not inherit old inbox tasks.
+Only the sender and active, unrevoked recipients can read recommendation reasons.
+The public posting facts do not contain application notes, résumé profiles or AI results.
+
+`SharedPostingDecision` is one recipient's private saved/passed choice per posting.
+No choice creates an application. Explicitly confirming an actual submission creates
+the recipient's owned application and credits the first visible recommending teammate.
+Safe retries return the existing application. Sender revocation removes the inbox item
+but leaves applications already recorded from it.
+
+### Résumé review
+
+`HelpRequest` stores a fixed excerpt of selected résumé text, a question, an explicit
+`teammate` or `workspace` audience, optional public posting context and feedback. The
+requester previews the text and audience before sending. Private résumé uploads and
+later profile changes never alter this snapshot; audience is immutable after publication.
+
+Teammate reviews have one helper and preserve pending → accepted → completed, pending
+decline, outstanding cancellation and requester acknowledgement. Workspace reviews
+have no helper, start `open`, and use `ReviewRecipient` grants for active members at
+publication. Future members do not automatically receive old reviews. The Huddle feed
+contains only reviews the caller can read, with audience, author, state and comment count.
+
+`ReviewComment` records an authenticated author's plain-text response, timestamp and
+client retry UUID. Comments are loaded in bounded pages. Visible participants can reply
+to open workspace reviews and outstanding direct reviews. Comment authors and the
+requester can remove comments. Requester close changes an outstanding review to
+`closed`, preserving readable text/feedback/comments while stopping new responses.
+Requester deletion scrubs the review and all its comments; retry tombstones prevent
+delayed requests from recreating deleted content.
+
+Workspace owners/admins have no additional access to direct review content. Membership
+removal persistently revokes recipient/helper grants even after readmission. Removing
+the requester revokes all old recipient grants and cancels outstanding group posts,
+while retained history remains for the requester. Closed/completed content is retained
+until requester deletion. Account export includes authored comments and comments on
+owned reviews without exposing another requester's résumé text to a helper; account
+deletion scrubs authored comments and owned review discussions.
+
+### Personal action and weekly check-in
+
+`PersonalAction` is visible only to its author, with optional public posting context,
+optional calendar due date, completion timestamp and retry identity. Completion does
+not change application counts. No-date actions are never shown as overdue.
+
+`WeeklyCheckin` is unique by workspace/member/server-defined Monday week. Its author
+previews progress, optional blocker and next commitment before publishing to the huddle.
+Application count and weekly goal are snapshots refreshed only on explicit publication;
+live personal metrics remain separate. Only the author can edit the current week's
+check-in or delete one. The server returns today, week bounds and `APP_TIMEZONE`.
+
+### Chat message
+
+`ChatMessage` belongs to the workspace, not to a captured audience: every current member
+reads the whole history, including people who join later, and removal ends access. Pages
+follow a message ID rather than a page number, so arrivals do not shift them. Messages
+cannot be edited. Their author or a workspace owner can delete one, which blanks the text
+and keeps a retry marker. Unread state is a per-device browser hint, not a stored record.
+
+### Next actions
+
+Home derives bounded next-action cards from unresolved/saved shares, open workspace
+review invitations, helper work and
+completed unacknowledged feedback, plus private actions. Closing, passing, cancellation,
+revocation, completion and acknowledgement affect their source states; home does not
+store duplicate tasks or infer follow-up deadlines from old application dates. A
+teammate's open workspace review leaves Home once the member comments on it. Cards are
+taken in turn from direct reviews, shares and workspace reviews so no source hides
+another. Shared postings are ordered by the latest recommendation the viewer can see.
 
 ## Relationships and access
 
@@ -134,6 +214,11 @@ When a matching record is deleted, it must be restored instead of creating a
 replacement. Restoration belongs to the user who performed deletion, which may
 be a moderator rather than the original application author.
 
+New writes also reject alternate links with the same posting key. Workspace and
+membership locks serialize duplicate checks with admission/removal. The identity
+migration retains historical duplicate rows rather than deleting or merging records;
+key indexes are therefore nonunique. Queue applicant counts count distinct members.
+
 ## Soft removal and retention
 
 Applications use `deleted_at` for soft deletion and `deleted_by_user_id` to
@@ -146,6 +231,14 @@ Membership removal uses `removed_at`. Removed users lose workspace access, but
 their application history remains in place and visible to active members.
 Foreign keys are restrictive; no destructive cascade may erase historical
 applications.
+
+Review helper grants and posting recipient grants are revoked permanently during
+member removal, without giving the owner access to private material. Account export
+includes authored recommendations/choices/reviews/actions/check-ins/chat messages and the helper's
+own feedback, never another requester's résumé excerpt. Account deletion clears the
+departing requester's review content, chat messages and personal actions/check-ins, revokes grants,
+and removes authored recommendation reasons. Completed feedback authored by a departing
+helper remains with its requester under the anonymized helper identity.
 
 Workspace deletion uses `deleted_at`. A deleted workspace is omitted from
 workspace discovery and no longer grants access through its memberships, while

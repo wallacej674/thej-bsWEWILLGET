@@ -32,7 +32,12 @@ def runtime_role(session):
             public.applytogether_workspace_role(uuid),
             public.applytogether_invitee(text),
             public.applytogether_can_join(uuid),
-            public.applytogether_active_member_count(uuid)
+            public.applytogether_active_member_count(uuid),
+            public.applytogether_share_sender(uuid),
+            public.applytogether_share_recipient(uuid),
+            public.applytogether_revoke_posting_shares(uuid,uuid),
+            public.applytogether_revoke_help_access(uuid,uuid),
+            public.applytogether_decline_help_request(uuid)
         TO applytogether_rls_test
     """)
     )

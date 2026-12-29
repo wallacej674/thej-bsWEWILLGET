@@ -4,7 +4,7 @@ counting or inserting members."""
 
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.enums import MembershipRole
@@ -38,6 +38,7 @@ from app.schemas.workspace import (
     WorkspaceMemberUser,
     WorkspaceSummary,
 )
+from app.services.collaboration_service import revoke_member_help_access
 
 
 def _pagination(page: int, page_size: int, total: int) -> Pagination:
@@ -399,6 +400,8 @@ class WorkspaceService:
     ) -> None:
         """Require owner management privileges and remove eligible non-owner membership."""
         self._require_owner(actor_membership)
+        if not self._repository.lock_workspace_for_admission(session, workspace_id):
+            raise AppError(404, "workspace_not_found", "Workspace was not found.")
         membership = self._repository.get_active_membership(
             session, workspace_id, user_id
         )
@@ -410,6 +413,10 @@ class WorkspaceService:
                 "workspace_owner_removal_not_supported",
                 "Workspace owners cannot be removed from this screen.",
             )
+        revoke_member_help_access(session, workspace_id, user_id)
+        session.execute(
+            select(func.applytogether_revoke_posting_shares(workspace_id, user_id))
+        )
         membership.removed_at = utc_now()
         membership.updated_at = utc_now()
         session.commit()

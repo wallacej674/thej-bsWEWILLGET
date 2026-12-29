@@ -27,6 +27,7 @@ import {
   User,
   UserPlus,
   UserMinus,
+  MessagesSquare,
   Users,
   X,
 } from "lucide-react";
@@ -131,6 +132,11 @@ import {
 import logoUrl from "../assets/applyhuddle-logo.png";
 import { PrivacyPage } from "../features/privacy/PrivacyPage";
 import { AccountData } from "../features/profile/AccountData";
+import { HuddlePage } from "../features/huddle/HuddlePage";
+import { NextActionsHome } from "../features/huddle/NextActionsHome";
+import { SharePostingButton } from "../features/huddle/SharePostingDialog";
+import { RequestHelpButton } from "../features/huddle/HelpRequests";
+import { AddActionButton } from "../features/huddle/PersonalActions";
 
 interface SessionState {
   user: CurrentUser;
@@ -475,6 +481,7 @@ function AppShell({ context }: { context: AppContext }) {
     { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
     { to: "/applications", label: "Applications", icon: FileText },
     { to: "/jobs", label: "Jobs", icon: Briefcase },
+    { to: "/huddle", label: "Huddle", icon: MessagesSquare },
     { to: "/workspace", label: "Workspace", icon: Users },
     { to: "/profile", label: "Profile", icon: User },
   ];
@@ -642,22 +649,22 @@ function AppShell({ context }: { context: AppContext }) {
       </nav>
       <main className="min-h-[calc(100vh-3.5rem)] md:min-h-[calc(100vh-4rem)]">
         <Routes>
-          <Route path="/" element={<DashboardPage context={context} />} />
+          <Route path="/" element={<DashboardPage key={`${context.session.workspace.id}-${context.session.user.id}`} context={context} />} />
           <Route
             path="/applications"
-            element={<ApplicationsPage context={context} />}
+            element={<ApplicationsPage key={`${context.session.workspace.id}-${context.session.user.id}`} context={context} />}
           />
           <Route
             path="/applications/new"
-            element={<ApplicationFormPage context={context} mode="create" />}
+            element={<ApplicationFormPage key={`new-${context.session.workspace.id}-${context.session.user.id}`} context={context} mode="create" />}
           />
           <Route
             path="/applications/:applicationId"
-            element={<ApplicationDetailPage context={context} />}
+            element={<ApplicationDetailPage key={`${context.session.workspace.id}-${context.session.user.id}`} context={context} />}
           />
           <Route
             path="/applications/:applicationId/edit"
-            element={<ApplicationFormPage context={context} mode="edit" />}
+            element={<ApplicationFormPage key={`edit-${context.session.workspace.id}-${context.session.user.id}`} context={context} mode="edit" />}
           />
           {/* "To apply" became the Applications page's Not applied view. */}
           <Route
@@ -670,7 +677,8 @@ function AppShell({ context }: { context: AppContext }) {
             path="/workspace"
             element={<WorkspacePage context={context} />}
           />
-          <Route path="/jobs" element={<JobsPage client={context.client} workspaceId={context.session.workspace.id} />} />
+          <Route path="/jobs" element={<JobsPage key={`${context.session.workspace.id}-${context.session.user.id}`} client={context.client} workspaceId={context.session.workspace.id} userId={context.session.user.id} workspaceName={context.session.workspace.name} />} />
+          <Route path="/huddle" element={<HuddlePage key={`${context.session.workspace.id}-${context.session.user.id}`} client={context.client} workspaceId={context.session.workspace.id} userId={context.session.user.id} workspaceName={context.session.workspace.name} />} />
           <Route path="/profile" element={<ProfilePage context={context} />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
@@ -765,6 +773,7 @@ function DashboardPage({ context }: { context: AppContext }) {
       data={data}
       user={context.session.user}
       onSetGoal={handleSetGoal}
+      nextActions={<NextActionsHome key={`${workspaceId}-${userId}`} client={context.client} workspaceId={workspaceId} userId={userId} workspaceName={context.session.workspace.name} />}
       teamDetails={
         // Remount when the member saves a new goal so the goal column re-pulls.
         <TeamAccountabilityCard key={goalRefresh} context={context} />
@@ -1159,6 +1168,26 @@ function ApplicationsPage({ context }: { context: AppContext }) {
       }
       onDelete={remove}
       viewCounts={result?.view_counts ?? null}
+      renderExtraActions={application => (
+        <>
+          <SharePostingButton
+            client={context.client}
+            workspaceId={workspaceId}
+            userId={context.session.user.id}
+            workspaceName={context.session.workspace.name}
+            source={{ application_id: application.id }}
+            posting={application}
+          />
+          <RequestHelpButton
+            client={context.client}
+            workspaceId={workspaceId}
+            userId={context.session.user.id}
+            workspaceName={context.session.workspace.name}
+            context={{ application_id: application.id }}
+          />
+          <AddActionButton client={context.client} workspaceId={workspaceId} context={{ application_id: application.id }} />
+        </>
+      )}
       onPostingAction={async (application, action) => {
         if (action === "pass") {
           return passWithUndo(context.client, workspaceId, application, () => void load());
@@ -1346,8 +1375,10 @@ function ApplicationDetailPage({ context }: { context: AppContext }) {
           </div>
           <p className="mt-1 text-muted-foreground">{application.job_title}</p>
         </div>
-        {(owned || canModerate || offersApplyToo) && (
-          <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+            <SharePostingButton key={`${context.session.workspace.id}-${application.id}`} client={context.client} workspaceId={context.session.workspace.id} userId={context.session.user.id} workspaceName={context.session.workspace.name} source={{ application_id: application.id }} posting={application} />
+            <RequestHelpButton client={context.client} workspaceId={context.session.workspace.id} userId={context.session.user.id} workspaceName={context.session.workspace.name} context={{ application_id: application.id }} />
+            <AddActionButton client={context.client} workspaceId={context.session.workspace.id} context={{ application_id: application.id }} />
             {offersApplyToo && (
               <PrimaryButton disabled={applying} onClick={() => void applyToo()}>
                 {applying ? "Saving…" : "I applied too"}
@@ -1367,7 +1398,6 @@ function ApplicationDetailPage({ context }: { context: AppContext }) {
               </button>
             )}
           </div>
-        )}
       </div>
       {!owned && (
         <div className="mb-5 flex items-start gap-3 rounded-xl border border-primary/20 bg-primary/[0.06] p-4 text-sm text-subtle">

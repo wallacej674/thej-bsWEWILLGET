@@ -1,7 +1,8 @@
 # Read the ApplyHuddle codebase
 
-ApplyHuddle lets people record job applications in shared workspaces, see team
-progress, set personal goals, and tailor their own resume to a visible posting.
+ApplyHuddle lets people share postings before applying, request private reviews of
+selected résumé text, publish weekly check-ins, and record actual job applications.
+Home collects real next steps alongside application progress and personal goals.
 This guide explains the implementation in this checkout, including work already
 in progress when the documentation was written. Older milestone plans describe
 the project's history; they do not always describe today's behavior.
@@ -107,6 +108,12 @@ Running this on someone else's visible posting does not change their application
 or their own private analysis.
 
 ## Where to change something
+
+For shared search, start with [ADR 0010](../adr/0010-shared-search-and-private-reviews.md)
+and the [domain model](../domain-model.md). Browser flows live together in
+`frontend/src/features/huddle/`; backend boundaries are posting shares and
+collaboration services. Jobs owns Browse/Shared with me/Sent; `/huddle` owns reviews,
+check-ins and chat; Home composes private actions and bounded next-action cards.
 
 | You want to understand or change… | Start with… | Then read… |
 | --- | --- | --- |

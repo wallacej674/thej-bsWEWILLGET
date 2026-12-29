@@ -50,6 +50,7 @@ export function PostingDrawer({
   detail,
   reading,
   onClose,
+  onShare,
 }: {
   client: ApiClient;
   workspaceId: string;
@@ -58,6 +59,7 @@ export function PostingDrawer({
   detail: PostingDetail | undefined;
   reading: PostingReading;
   onClose(): void;
+  onShare?(posting: PostingSummary): void;
 }) {
   const open = posting !== null;
 
@@ -219,6 +221,7 @@ export function PostingDrawer({
             </div>
 
             <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-border p-4">
+              {onShare && <button type="button" className={SECONDARY_LINK} onClick={() => onShare(posting)}>Share posting</button>}
               <a href={posting.url} target="_blank" rel="noreferrer" className={SECONDARY_LINK}>
                 Job posting <ExternalLink size={12} />
               </a>

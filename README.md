@@ -16,6 +16,26 @@ pagination. Milestone 3 replaces the normal development identity flow with
 secure email/password authentication. Google login remains a future enhancement
 that can link to the existing `users` records.
 
+## Shared search
+
+- **Jobs → Shared with me / Sent:** recommend public posting details with a reason,
+  save/pass privately, and confirm an actual submission before creating an application.
+- **Huddle → Résumé reviews:** preview selected résumé text for one teammate or the
+  current workspace. Discuss it with comments; the requester can close the review
+  to keep a readable history, or delete it and its shared text/comments. Direct reviews
+  also support acceptance, completion and acknowledgement.
+- **Home:** act on real outstanding shares/reviews and private optional-date actions.
+  **Huddle → Weekly check-ins** previews progress, a blocker and the next commitment
+  before sharing it with the huddle.
+- **Huddle → Chat:** one general conversation for the whole workspace. Members can
+  delete their own messages, and owners can delete any message.
+
+Apply migrations through `20261228_0024` before using these features. No new external
+service credentials are needed. See [ADR 0010](docs/adr/0010-shared-search-and-private-reviews.md)
+for posting identity, privacy, retention and membership revocation, and
+[ADR 0011](docs/adr/0011-workspace-review-discussions.md) for workspace discussions, and
+[ADR 0012](docs/adr/0012-huddle-chat.md) for chat.
+
 ## Production security headers
 
 The API sends HSTS, disables MIME sniffing and framing, and sends
@@ -37,10 +57,10 @@ requests the provider adapter rejects before sending and upstream failures.
 ## Database row security
 
 Run migrations as the table owner and configure the API to connect as a
-separate DML-only role with no `BYPASSRLS`. The migration grants its five
-`applytogether_*` policy functions to the existing `applytogether_app` role.
-If you provision that role later or use a different runtime role, grant it
-`EXECUTE` on those five functions. A superuser or table owner
+separate DML-only role with no `BYPASSRLS`. Migrations grant the required
+`applytogether_*` policy/lifecycle functions to the existing `applytogether_app` role.
+If you provision that role later or use a different runtime role, use
+`app.commands.create_db_roles` to grant the current set of functions. A superuser or table owner
 bypasses these policies. Use the privileged connection for seed and migration
 commands. The API binds verified user identity to each transaction. Application
 owners can export or anonymize their own records through the account endpoints.

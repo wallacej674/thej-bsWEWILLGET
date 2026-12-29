@@ -274,6 +274,7 @@ export function CompanyWall({
   onPostingAction,
   viewCounts = null,
   renderSidePanel,
+  renderExtraActions,
 }: {
   /** null until the first page has loaded. */
   applications: JobApplication[] | null;
@@ -298,6 +299,7 @@ export function CompanyWall({
   viewCounts?: ApplicationViewCounts | null;
   /** Workspace shown beside an application's details (the résumé tailor). */
   renderSidePanel?(application: JobApplication, canEdit: boolean): ReactNode;
+  renderExtraActions?(application: JobApplication): ReactNode;
 }) {
   const [selected, setSelected] = useState<JobApplication | null>(null);
   const opener = useRef<HTMLElement | null>(null);
@@ -338,8 +340,9 @@ export function CompanyWall({
   );
   // Undefined (not an empty element) where nothing applies, so the drawer keeps
   // "Open full record" as its primary button.
-  const actionsFor = (application: JobApplication, prominent: boolean) =>
-    onPostingAction && canApplyToo(application, userId) ? (
+  const actionsFor = (application: JobApplication, prominent: boolean) => {
+    const extra = renderExtraActions?.(application);
+    const postingAction = onPostingAction && canApplyToo(application, userId) ? (
       <PostingActions
         application={application}
         userId={userId}
@@ -349,6 +352,8 @@ export function CompanyWall({
         onAction={(action) => void runAction(application, action)}
       />
     ) : undefined;
+    return extra || postingAction ? <>{extra}{postingAction}</> : undefined;
+  };
   const filtered = activeFilterCount(filters) > 0;
 
   return (

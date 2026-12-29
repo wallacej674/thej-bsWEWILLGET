@@ -234,18 +234,25 @@ class PostingRepository:
             )
         )
 
-    def by_url(self, session: Session, urls: Iterable[str]) -> dict[str, JobPosting]:
-        """Postings, open or closed, that these links point to, by link. Descriptions
-        aren't loaded. Each posting has its own link."""
+    def by_url(
+        self, session: Session, urls: Iterable[str], *, posting_keys: Iterable[str] = ()
+    ) -> dict[str, JobPosting]:
+        """Postings, open or closed, by link and optional trusted key. Descriptions
+        aren't loaded; aliases can still find the board's current availability."""
         wanted = set(urls)
-        if not wanted:
+        keys = set(posting_keys)
+        if not wanted and not keys:
             return {}
         postings = session.scalars(
             select(JobPosting)
-            .where(JobPosting.url.in_(wanted))
+            .where(or_(JobPosting.url.in_(wanted), JobPosting.posting_key.in_(keys)))
             .options(defer(JobPosting.description))
         )
-        return {posting.url: posting for posting in postings}
+        result = {}
+        for posting in postings:
+            result[posting.url] = posting
+            result[posting.posting_key] = posting
+        return result
 
     def get_insight(
         self, session: Session, posting_id: UUID

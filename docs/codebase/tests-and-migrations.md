@@ -42,6 +42,10 @@ The full suite is not a mock-only test suite.
 | Reject duplicates before network/provider work | `test_autofill_eligibility.py` |
 | Private analysis and quota | `test_ai_resume_tailor.py`, `test_openai_ai_provider.py` |
 | Export/deletion/retention | `test_account_data.py`, `test_purge.py` |
+| Posting aliases, duplicates and private queue decisions | `test_posting_identity.py` |
+| Share-before-apply, fixed audiences, RLS and purge survival | `test_posting_shares.py` |
+| Review privacy/retention, account lifecycle, actions and week boundaries | `test_collaboration.py` |
+| Workspace review audiences, discussions, close/delete and grant privacy | `test_workspace_reviews.py` |
 | Shared abuse budgets and event logs | `test_abuse_caps.py`, `test_rate_limits.py`, `test_security_events.py` |
 
 The file index also lists representative individual test names, making it easier
@@ -98,6 +102,11 @@ early application revision, and later security work branched and merged again.
 | `20261113_merge_odd` | Merge login-throttle and that security branch |
 | `20261114_0012` / `0013` | Shared request-rate counters and single-use password reset tokens |
 | `20261114_merge_security` | Merge the security branches |
+| `20261228_0020` | Conservative application/pass posting-key backfill and nonunique identity indexes |
+| `20261228_0021` | Durable shared postings, fixed recipient grants, private choices and row security |
+| `20261228_0022` | Private reviews/actions, weekly publication and guarded lifecycle functions |
+| `20261228_0023` | Optional workspace review audiences, fixed recipient grants, comments and closed state |
+| `20261228_0024` | One shared chat per workspace, with delete-only updates |
 
 The per-file index records each exact revision and parent, not just the grouped
 summary above. Existing migrations describe history; add a new revision to

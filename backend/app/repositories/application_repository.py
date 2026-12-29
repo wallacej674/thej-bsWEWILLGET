@@ -16,6 +16,7 @@ from sqlalchemy import (
     delete,
     desc,
     exists,
+    false,
     func,
     null,
     or_,
@@ -30,6 +31,7 @@ from app.core.enums import (
     EmploymentType,
     WorkArrangement,
 )
+from app.core.posting_identity import resolve_posting_key
 from app.models.application import JobApplication
 from app.models.membership import WorkspaceMembership
 from app.models.posting_pass import PostingPass
@@ -45,6 +47,21 @@ ListRow = tuple[JobApplication, User, User | None, bool, bool, int | None]
 # aggregate column they order by. Kept here so the route/service can validate
 # input against a single source of truth.
 TEAM_ACCOUNTABILITY_SORTS = ("active", "this_week", "rejected", "last_applied", "name")
+
+
+def _posting_identity(model: Any) -> Any:
+    """Use board identity when known, retaining exact normalized URLs as fallback."""
+    return func.coalesce(model.posting_key, model.normalized_job_posting_url)
+
+
+def _matches_url(
+    model: Any, normalized_url: str, posting_key: str | None = None
+) -> ColumnElement[bool]:
+    key = posting_key or resolve_posting_key(normalized_url)
+    return or_(
+        model.normalized_job_posting_url == normalized_url,
+        model.posting_key == key if key is not None else false(),
+    )
 
 
 class ApplicationRepository:
@@ -414,7 +431,13 @@ class ApplicationRepository:
         return rows, int(total or 0)
 
     def viewer_applied(
-        self, session: Session, workspace_id: UUID, user_id: UUID, normalized_url: str
+        self,
+        session: Session,
+        workspace_id: UUID,
+        user_id: UUID,
+        normalized_url: str,
+        *,
+        posting_key: str | None = None,
     ) -> bool:
         """Report whether this user has any record (active or deleted) of the posting."""
         return bool(
@@ -423,7 +446,7 @@ class ApplicationRepository:
                     exists().where(
                         JobApplication.workspace_id == workspace_id,
                         JobApplication.owner_id == user_id,
-                        JobApplication.normalized_job_posting_url == normalized_url,
+                        _matches_url(JobApplication, normalized_url, posting_key),
                     )
                 )
             )
@@ -435,12 +458,14 @@ class ApplicationRepository:
         workspace_id: UUID,
         owner_id: UUID,
         normalized_url: str,
+        *,
+        posting_key: str | None = None,
     ) -> JobApplication | None:
         """Find an author's duplicate key, deliberately including soft-deleted records."""
         statement = select(JobApplication).where(
             JobApplication.workspace_id == workspace_id,
             JobApplication.owner_id == owner_id,
-            JobApplication.normalized_job_posting_url == normalized_url,
+            _matches_url(JobApplication, normalized_url, posting_key),
         )
         return session.scalar(statement)
 
@@ -558,25 +583,25 @@ class ApplicationRepository:
         deleted, matching the duplicate rule), that nobody has marked closed, and that
         the user has (``passed=True``) or has not (``passed=False``) passed on.
         """
-        url = JobApplication.normalized_job_posting_url
+        url = _posting_identity(JobApplication)
         mine = aliased(JobApplication)
         closed = aliased(JobApplication)
         recorded_by_me = exists().where(
             mine.workspace_id == workspace_id,
             mine.owner_id == user_id,
-            mine.normalized_job_posting_url == url,
+            _posting_identity(mine) == url,
         )
         # "Closed" says the posting is gone, so one closed record retires it for all.
         closed_by_anyone = exists().where(
             closed.workspace_id == workspace_id,
             closed.deleted_at.is_(None),
             closed.status == ApplicationStatus.CLOSED,
-            closed.normalized_job_posting_url == url,
+            _posting_identity(closed) == url,
         )
         passed_by_me = exists().where(
             PostingPass.workspace_id == workspace_id,
             PostingPass.user_id == user_id,
-            PostingPass.normalized_job_posting_url == url,
+            _posting_identity(PostingPass) == url,
         )
         return (
             select(*columns)
@@ -607,35 +632,59 @@ class ApplicationRepository:
     def _queue_posting_count(
         self, session: Session, workspace_id: UUID, user_id: UUID, *, passed: bool
     ) -> int:
-        url = JobApplication.normalized_job_posting_url
+        url = _posting_identity(JobApplication)
         statement = self._queue_candidates(
             [func.count(func.distinct(url))], workspace_id, user_id, passed=passed
         )
         return int(session.scalar(statement) or 0)
 
     def add_pass(
-        self, session: Session, workspace_id: UUID, user_id: UUID, normalized_url: str
+        self,
+        session: Session,
+        workspace_id: UUID,
+        user_id: UUID,
+        normalized_url: str,
+        *,
+        posting_key: str | None = None,
     ) -> None:
         """Stage a pass; an existing pass for the same posting is left unchanged."""
+        if (
+            session.scalar(
+                select(PostingPass.id).where(
+                    PostingPass.workspace_id == workspace_id,
+                    PostingPass.user_id == user_id,
+                    _matches_url(PostingPass, normalized_url, posting_key),
+                )
+            )
+            is not None
+        ):
+            return
         session.execute(
             insert(PostingPass)
             .values(
                 workspace_id=workspace_id,
                 user_id=user_id,
                 normalized_job_posting_url=normalized_url,
+                posting_key=posting_key or resolve_posting_key(normalized_url),
             )
             .on_conflict_do_nothing(constraint="uq_posting_passes_workspace_user_url")
         )
 
     def remove_pass(
-        self, session: Session, workspace_id: UUID, user_id: UUID, normalized_url: str
+        self,
+        session: Session,
+        workspace_id: UUID,
+        user_id: UUID,
+        normalized_url: str,
+        *,
+        posting_key: str | None = None,
     ) -> None:
         """Stage removal of this user's pass, if any, for one workspace posting."""
         session.execute(
             delete(PostingPass).where(
                 PostingPass.workspace_id == workspace_id,
                 PostingPass.user_id == user_id,
-                PostingPass.normalized_job_posting_url == normalized_url,
+                _matches_url(PostingPass, normalized_url, posting_key),
             )
         )
 
@@ -685,7 +734,7 @@ class ApplicationRepository:
         if employment_type is not None:
             filters.append(JobApplication.employment_type == employment_type)
 
-        url = JobApplication.normalized_job_posting_url
+        url = _posting_identity(JobApplication)
         applicant_count: ColumnElement[Any] = null()
         if view is not ApplicationView.ALL:
             ranked = (
@@ -714,12 +763,12 @@ class ApplicationRepository:
             others = aliased(JobApplication)
             others_owner = aliased(User)
             applicant_count = (
-                select(func.count())
+                select(func.count(func.distinct(others.owner_id)))
                 .select_from(others)
                 .join(others_owner, others_owner.id == others.owner_id)
                 .where(
                     others.workspace_id == JobApplication.workspace_id,
-                    others.normalized_job_posting_url == url,
+                    _posting_identity(others) == url,
                     others.deleted_at.is_(None),
                     others_owner.is_active.is_(True),
                 )
@@ -741,8 +790,7 @@ class ApplicationRepository:
             .where(
                 mine.workspace_id == JobApplication.workspace_id,
                 mine.owner_id == viewer_id,
-                mine.normalized_job_posting_url
-                == JobApplication.normalized_job_posting_url,
+                _posting_identity(mine) == url,
             )
             .label("viewer_applied")
         )
@@ -751,7 +799,7 @@ class ApplicationRepository:
             .where(
                 PostingPass.workspace_id == JobApplication.workspace_id,
                 PostingPass.user_id == viewer_id,
-                PostingPass.normalized_job_posting_url == url,
+                _posting_identity(PostingPass) == url,
             )
             .label("viewer_passed")
         )

@@ -34,7 +34,14 @@ RLS_FUNCTIONS = (
     ("applytogether_invitee", "text"),
     ("applytogether_can_join", "uuid"),
     ("applytogether_active_member_count", "uuid"),
+    ("applytogether_share_sender", "uuid"),
+    ("applytogether_share_recipient", "uuid"),
+    ("applytogether_revoke_posting_shares", "uuid,uuid"),
+    ("applytogether_revoke_help_access", "uuid,uuid"),
+    ("applytogether_decline_help_request", "uuid"),
 )
+# Trigger maintenance belongs to the migrator; runtime callers need no direct EXECUTE.
+INTERNAL_FUNCTIONS = (("applytogether_review_snapshot_immutable", ""),)
 
 
 def _role_exists(connection: Connection, role: str) -> bool:
@@ -113,9 +120,9 @@ def apply_roles(
     ]
     for grant in statements:
         _run(connection, grant)
-    # When roles are provisioned after the RLS migration, the definer
-    # functions must follow the tables to the new owner.
-    for name, arguments in RLS_FUNCTIONS:
+    # Functions follow their tables when provisioning after migrations. Internal
+    # trigger functions transfer ownership without expanding runtime privileges.
+    for name, arguments in (*RLS_FUNCTIONS, *INTERNAL_FUNCTIONS):
         if connection.scalar(
             text("SELECT to_regprocedure(:signature) IS NOT NULL"),
             {"signature": f"public.{name}({arguments})"},
@@ -126,10 +133,11 @@ def apply_roles(
             _run(
                 connection, sql.SQL("ALTER FUNCTION {} OWNER TO {}").format(function, m)
             )
-            _run(
-                connection,
-                sql.SQL("GRANT EXECUTE ON FUNCTION {} TO {}").format(function, a),
-            )
+            if (name, arguments) in RLS_FUNCTIONS:
+                _run(
+                    connection,
+                    sql.SQL("GRANT EXECUTE ON FUNCTION {} TO {}").format(function, a),
+                )
     # Only migrations may move the schema version.
     if connection.execute(
         text("SELECT to_regclass('public.alembic_version')")

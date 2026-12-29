@@ -265,6 +265,8 @@ export function createApiClient({
       request<T>("POST", path, { body, ...behavior }),
     patch: <T>(path: string, body: unknown) =>
       request<T>("PATCH", path, { body }),
+    put: <T>(path: string, body: unknown) =>
+      request<T>("PUT", path, { body }),
     delete: (path: string, body?: unknown) => request<void>("DELETE", path, { body }),
     login: (credentials: { email: string; password: string }) =>
       request<void>("POST", "/auth/login", {

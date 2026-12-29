@@ -1,5 +1,22 @@
 # Understand the frontend
 
+Shared-search components live in `src/features/huddle/`. `SharePostingDialog`
+previews public posting details, reason and audience; `SharedPostings` is composed
+into the existing Jobs page's received/sent views. `HelpRequests` sends an explicitly
+selected text snapshot to a chosen teammate or the current workspace. `ReviewList`
+shows authorship, audience, state and comment counts, and `ReviewDetail` shows the
+selected review with its paginated discussion and requester close/delete controls. `WeeklyCheckins` previews publication text.
+`PersonalActions` owns private optional-date actions, and `NextActionsHome` makes
+bounded, server-filtered source requests for real outstanding work.
+
+`HuddlePage` shows who has checked in this week above reviews, check-ins and chat, rather than a second posting inbox.
+`useChat` polls the conversation every five seconds while the page is visible, and
+`chatModel` merges each poll without hiding gaps.
+`App.tsx` supplies existing session/workspace context and keys relevant route pages
+by user/workspace; loaders ignore stale responses. The shared client supports PUT
+for weekly publication with its normal cookie/CSRF handling. The server supplies
+today/week/timezone, so browser locale never decides weekly ownership or overdue dates.
+
 The frontend turns server records into pages and interactions. It is a React
 single-page application written in TypeScript, bundled by Vite, styled with
 Tailwind/CSS, and tested with Vitest and Testing Library. The

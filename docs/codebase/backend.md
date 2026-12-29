@@ -6,6 +6,38 @@ Python module; this guide explains the responsibilities and contracts between th
 
 ## Follow one request
 
+Shared-search routes use the same authentication and workspace dependency. Posting
+recommendations go through `PostingShareService` and `PostingShareRepository`;
+reviews/actions/check-ins use `CollaborationService`. Their new models are registered
+in `app/models/__init__.py`; routers are mounted in `app/api/router.py`.
+
+Reviews choose a named teammate or fixed current-workspace audience. `ReviewRecipient`
+stores persistent grants; `ReviewComment` stores authored replies and retry markers.
+The existing help-request routes expose bounded comments and requester close/delete.
+Closing keeps the chosen audience's readable history; deletion scrubs child comments
+before hiding the parent. Comment permissions are checked against parent visibility
+and active membership, including after a workspace lock is acquired.
+
+Chat routes use `CollaborationService` with workspace membership as the only read rule.
+Posting is rate limited per user. The row policy's update check permits only blanking a
+message, so neither authors nor owners can rewrite one.
+
+Both services lock the workspace before admission-sensitive mutations and recheck
+membership after locking. Private content access depends on participants/authorship,
+never administrator rank. PostgreSQL policies enforce the same boundaries for the
+restricted runtime role. Narrow definer functions revoke grants without returning
+content, and let a helper decline a request while revoking their own read grant.
+`create_db_roles` grants these functions when runtime roles are provisioned later.
+
+Application duplicate checks and personal queue grouping use posting keys where
+known, normalized URLs otherwise. Trusted board metadata may supply a key for an
+employer URL; the API never accepts a user-supplied finder or posting key. Legacy
+duplicate rows survive migration. Workspace locks serialize new duplicate checks.
+
+Account lifecycle hooks export authored collaboration data, exclude another person's
+résumé excerpt from helper exports, revoke old grants, and scrub requester-owned
+material on deletion. Completed helper-authored feedback remains with its requester.
+
 For `POST /api/v1/workspaces/{workspace_id}/applications`:
 
 1. `app/main.py` installs request context, browser security, trusted-host, CORS,

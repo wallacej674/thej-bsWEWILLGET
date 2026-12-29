@@ -1,4 +1,4 @@
-"""Apply application ownership, duplicate URL, validation, moderation,
+"""Apply application ownership, posting identity, validation, moderation,
 deletion/restoration, accountability, and "not applied" rules (teammates' postings a
 member hasn't recorded or passed on). The repository handles SQL; this service controls
 mutations, commits, and response construction. Responses say whether the requester has
@@ -11,6 +11,7 @@ from datetime import date, timedelta
 from uuid import UUID, uuid4
 
 from pydantic import ValidationError
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -22,12 +23,14 @@ from app.core.enums import (
     WorkArrangement,
 )
 from app.core.errors import AppError
+from app.core.posting_identity import resolve_posting_key
 from app.core.time import application_today, utc_now
 from app.core.url_normalization import normalize_job_posting_url
 from app.models.ai_analysis import ApplicationAiAnalysis
 from app.models.application import JobApplication
 from app.models.membership import WorkspaceMembership
 from app.models.user import User
+from app.models.workspace import Workspace
 from app.repositories.ai_analysis_repository import AiAnalysisRepository
 from app.repositories.application_repository import (
     TEAM_ACCOUNTABILITY_SORTS,
@@ -147,6 +150,9 @@ class ApplicationService:
         workspace_id: UUID,
         owner: User,
         payload: ApplicationCreate,
+        *,
+        found_by_user_id: UUID | None = None,
+        known_posting_key: str | None = None,
     ) -> ApplicationResponse:
         """Create a record owned by the authenticated user; reject duplicates and commit."""
         if (
@@ -159,7 +165,15 @@ class ApplicationService:
                 "application_date cannot be in the future.",
             )
         normalized_url = normalize_job_posting_url(payload.job_posting_url)
-        self.ensure_posting_available(session, workspace_id, owner, normalized_url)
+        key = known_posting_key or self._posting_key(session, normalized_url)
+        self.ensure_posting_available(
+            session,
+            workspace_id,
+            owner,
+            normalized_url,
+            posting_key=key,
+            for_write=True,
+        )
 
         application = JobApplication(
             workspace_id=workspace_id,
@@ -168,6 +182,10 @@ class ApplicationService:
             job_title=payload.job_title,
             job_posting_url=payload.job_posting_url,
             normalized_job_posting_url=normalized_url,
+            posting_key=key,
+            found_by_user_id=(
+                found_by_user_id if found_by_user_id != owner.id else None
+            ),
             location=payload.location,
             work_arrangement=payload.work_arrangement,
             employment_type=payload.employment_type,
@@ -189,6 +207,7 @@ class ApplicationService:
         return ApplicationResponse.from_application(
             application,
             owner,
+            self._found_by(session, application),
             viewer_applied=True,
             deadline=self._deadline(session, application),
         )
@@ -218,7 +237,12 @@ class ApplicationService:
                 "You have already recorded this posting yourself.",
             )
         self.ensure_posting_available(
-            session, workspace_id, current_user, source.normalized_job_posting_url
+            session,
+            workspace_id,
+            current_user,
+            source.normalized_job_posting_url,
+            posting_key=source.posting_key,
+            for_write=True,
         )
         # Credit the original finder when the source was itself copied, but never the
         # requester (their own original may have been erased since).
@@ -241,6 +265,8 @@ class ApplicationService:
             job_title=source.job_title,
             job_posting_url=source.job_posting_url,
             normalized_job_posting_url=source.normalized_job_posting_url,
+            posting_key=source.posting_key
+            or self._posting_key(session, source.normalized_job_posting_url),
             location=source.location,
             work_arrangement=source.work_arrangement,
             employment_type=source.employment_type,
@@ -294,11 +320,13 @@ class ApplicationService:
             raise AppError(
                 400, "own_application", "You can't pass on a posting you recorded."
             )
+        self._lock_posting_mutations(session, workspace_id, current_user.id)
         self._repository.add_pass(
             session,
             workspace_id,
             current_user.id,
             application.normalized_job_posting_url,
+            posting_key=application.posting_key,
         )
         session.commit()
 
@@ -312,11 +340,13 @@ class ApplicationService:
         """Return a passed posting to the requester's "not applied" view; a missing
         pass is fine."""
         application = self._require_application(session, workspace_id, application_id)
+        self._lock_posting_mutations(session, workspace_id, current_user.id)
         self._repository.remove_pass(
             session,
             workspace_id,
             current_user.id,
             application.normalized_job_posting_url,
+            posting_key=application.posting_key,
         )
         session.commit()
 
@@ -326,13 +356,24 @@ class ApplicationService:
         workspace_id: UUID,
         owner: User,
         normalized_url: str,
+        *,
+        posting_key: str | None = None,
+        for_write: bool = False,
     ) -> None:
         """Apply the save duplicate rule before work on an already normalized URL.
 
         Deleted records retain their posting key and must be restored instead.
         """
+        # Autofill uses this as a preflight before network work. Only actual
+        # application writes hold the admission/duplicate lock until commit.
+        if for_write:
+            self._lock_posting_mutations(session, workspace_id, owner.id)
         existing = self._repository.find_by_normalized_url(
-            session, workspace_id, owner.id, normalized_url
+            session,
+            workspace_id,
+            owner.id,
+            normalized_url,
+            posting_key=posting_key or self._posting_key(session, normalized_url),
         )
         if existing is not None:
             if existing.deleted_at is not None:
@@ -345,6 +386,40 @@ class ApplicationService:
                 409,
                 "duplicate_application",
                 "You have already recorded an application for this posting.",
+            )
+
+    def _posting_key(self, session: Session, url: str) -> str | None:
+        """Trust a downloaded board's identity even when it uses an employer's URL."""
+        resolved = resolve_posting_key(url)
+        if resolved is not None:
+            return resolved
+        posting = self._postings.by_url(session, [url]).get(url)
+        return posting.posting_key if posting is not None else None
+
+    @staticmethod
+    def _lock_posting_mutations(
+        session: Session, workspace_id: UUID, user_id: UUID
+    ) -> None:
+        """Serialize identity checks with membership changes and recheck admission."""
+        workspace = session.scalar(
+            select(Workspace.id)
+            .where(Workspace.id == workspace_id, Workspace.deleted_at.is_(None))
+            .with_for_update()
+        )
+        membership = session.scalar(
+            select(WorkspaceMembership.id)
+            .join(User, User.id == WorkspaceMembership.user_id)
+            .where(
+                WorkspaceMembership.workspace_id == workspace_id,
+                WorkspaceMembership.user_id == user_id,
+                WorkspaceMembership.removed_at.is_(None),
+                User.is_active,
+            )
+            .with_for_update(of=WorkspaceMembership)
+        )
+        if workspace is None or membership is None:
+            raise AppError(
+                403, "workspace_access_denied", "Active membership is required."
             )
 
     def list_active(
@@ -659,6 +734,7 @@ class ApplicationService:
                 workspace_id,
                 current_user.id,
                 application.normalized_job_posting_url,
+                posting_key=application.posting_key,
             ),
             deadline=self._deadline(session, application),
         )
@@ -681,8 +757,14 @@ class ApplicationService:
         if "job_posting_url" in changes:
             normalized_url = normalize_job_posting_url(changes["job_posting_url"])
             if normalized_url != application.normalized_job_posting_url:
+                self._lock_posting_mutations(session, workspace_id, current_user.id)
+                key = self._posting_key(session, normalized_url)
                 existing = self._repository.find_by_normalized_url(
-                    session, workspace_id, current_user.id, normalized_url
+                    session,
+                    workspace_id,
+                    current_user.id,
+                    normalized_url,
+                    posting_key=key,
                 )
                 if existing is not None and existing.id != application.id:
                     code = (
@@ -692,6 +774,7 @@ class ApplicationService:
                     )
                     raise AppError(409, code, "You have already recorded this posting.")
                 application.normalized_job_posting_url = normalized_url
+                application.posting_key = key
         # Validate the resulting complete record, especially salary relationships
         # spanning changed/unchanged fields.
         merged = {
@@ -929,13 +1012,17 @@ class ApplicationService:
                 for item in applications
                 for url in (item.job_posting_url, item.normalized_job_posting_url)
             ),
+            posting_keys=(
+                item.posting_key for item in applications if item.posting_key
+            ),
         )
         today = application_today()
         return {
             item.id: application_deadline(
                 item,
                 postings.get(item.job_posting_url)
-                or postings.get(item.normalized_job_posting_url),
+                or postings.get(item.normalized_job_posting_url)
+                or (postings.get(item.posting_key) if item.posting_key else None),
                 today,
             )
             for item in applications

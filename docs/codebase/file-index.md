@@ -1,14 +1,71 @@
 # Complete project file index
 
-This inventory documents **428 project files** in the current checkout. It includes tracked files and meaningful new source/fixtures/reports present while documenting; it excludes installed dependencies, caches, build output, local secret files, and Git internals.
+This inventory documents project files in the current checkout. It includes tracked files and meaningful new source/fixtures/reports present while documenting; it excludes installed dependencies, caches, build output, local secret files, and Git internals.
 
 Each heading links directly to the source. “Uses” and “Used by” show selected direct local imports, not every runtime call or dependency-injection relationship. “Entry points” names useful symbols to search for. Test names are representative examples; open the test file for all cases.
 
 [Start with the reading guide](README.md) · [Backend](backend.md) · [Frontend](frontend.md) · [Tests and migrations](tests-and-migrations.md) · [Operations](operations.md)
 
+## Shared search additions
+
+These additions use the existing model registry/API router, account lifecycle,
+workspace removal, authenticated client and App composition. See
+[ADR 0012](../adr/0012-shared-search-and-private-reviews.md) for the access and retention decisions.
+
+| File | Responsibility |
+| --- | --- |
+| [posting_identity.py](../../backend/app/core/posting_identity.py) | Resolve supported board links without network calls; preserve normalized URL fallback. |
+| [posting_share models](../../backend/app/models/posting_share.py) | Durable SharedPosting snapshots, sender reasons, fixed recipient grants and private choices. |
+| [collaboration models](../../backend/app/models/collaboration.py) | HelpRequest audience/text/lifecycle, fixed ReviewRecipient grants, ReviewComment discussions, workspace ChatMessage, private PersonalAction and WeeklyCheckin snapshots. |
+| [posting_share schemas](../../backend/app/schemas/posting_share.py) | Reviewed public intake, exclusive source/audience and safe recipient responses. |
+| [collaboration schemas](../../backend/app/schemas/collaboration.py) | Review text/feedback, optional-date actions, deliberate publication and server week contracts. |
+| [posting_share repository](../../backend/app/repositories/posting_share_repository.py) | Audience queries, identity, private choices and pre-pagination attention filtering. |
+| [posting_share service](../../backend/app/services/posting_share_service.py) | Snapshot intake/retries, fixed audiences, choices, revocation and actual application creation. |
+| [collaboration service](../../backend/app/services/collaboration_service.py) | Participant lifecycles/retention, private actions, server weeks, context and account hooks. |
+| [posting_shares routes](../../backend/app/api/routes/posting_shares.py) | Authenticated workspace sharing, decisions, explicit apply and sender revocation. |
+| [help_requests routes](../../backend/app/api/routes/help_requests.py) | Chosen-audience review feed/detail, bounded comments, accept/decline/cancel, feedback, acknowledgement and requester close/deletion. |
+| [chat routes](../../backend/app/api/routes/chat.py) | Read, send and delete messages in the workspace chat. |
+| [personal_actions routes](../../backend/app/api/routes/personal_actions.py) | Private action create/list/update/delete, independent of application counts. |
+| [weekly_checkins routes](../../backend/app/api/routes/weekly_checkins.py) | Current server week, published history, PUT publication and author deletion. |
+| [migration 0020](../../backend/alembic/versions/20261228_0020_posting_identity.py) | Follows 0019; conservative key backfill/nonunique indexes without merging history. |
+| [migration 0021](../../backend/alembic/versions/20261228_0021_posting_shares.py) | Follows 0020; durable shares/audiences/private choices, policies and guarded revocation. |
+| [migration 0022](../../backend/alembic/versions/20261228_0022_collaboration.py) | Follows 0021; private reviews/actions, weekly publication and guarded decline/revocation. |
+| [migration 0023](../../backend/alembic/versions/20261228_0023_workspace_reviews.py) | Follows 0022; preserves old teammate-only reviews, adds workspace review grants, comments and closed state/policies. |
+| [migration 0024](../../backend/alembic/versions/20261228_0024_huddle_chat.py) | Follows 0023; adds chat messages and policies that allow deletion but not editing. |
+| [test_posting_identity.py](../../backend/tests/test_posting_identity.py) | Alternate links, deleted duplicates, unknown identities, URL edit conflicts and private queue decisions via HTTP. |
+| [test_posting_shares.py](../../backend/tests/test_posting_shares.py) | Share-before-apply/retries, audience/privacy/RLS, alias grouping, readmission, purge survival and attention pagination. |
+| [test_collaboration.py](../../backend/tests/test_collaboration.py) | Review snapshots/retention, member/account lifecycle, restricted roles, actions, week boundaries and context survival. |
+| [test_workspace_reviews.py](../../backend/tests/test_workspace_reviews.py) | Workspace publication, comment permissions/retries, close/delete, participant revocation and account cleanup through HTTP and runtime row security. |
+| [test_huddle_chat.py](../../backend/tests/test_huddle_chat.py) | Chat ordering, paging, retries, deletion rights, rate limit, access and account cleanup through HTTP and runtime row security. |
+| [huddle/types.ts](../../frontend/src/features/huddle/types.ts) | Typed posting, review/action and weekly publication contracts. |
+| [huddle/api.ts](../../frontend/src/features/huddle/api.ts) | Workspace adapters using the shared cookie/CSRF client. |
+| [huddle/hooks.ts](../../frontend/src/features/huddle/hooks.ts) | Active teammates, stable retry UUIDs and stale-response handling. |
+| [huddle/common.tsx](../../frontend/src/features/huddle/common.tsx) | Accessible modal, pagination, loading/errors and controls. |
+| [SharePostingDialog.tsx](../../frontend/src/features/huddle/SharePostingDialog.tsx) | Exact public details/reason/audience preview and existing pasted-link extraction/review. |
+| [SharedPostings.tsx](../../frontend/src/features/huddle/SharedPostings.tsx) | Jobs received/sent views, private choices, known deadline warnings and submission confirmation. |
+| [HelpRequests.tsx](../../frontend/src/features/huddle/HelpRequests.tsx) | Audience/text preview, audience filter, and the review list beside (or, on narrow screens, before) the selected review. |
+| [ReviewList.tsx](../../frontend/src/features/huddle/ReviewList.tsx) | Compact review rows grouped into waiting for the viewer, open and finished. |
+| [ReviewDetail.tsx](../../frontend/src/features/huddle/ReviewDetail.tsx) | One review's selected text beside its feedback, discussion and lifecycle controls. |
+| [huddleParts.tsx](../../frontend/src/features/huddle/huddleParts.tsx) | Avatar and segmented control shared by the Huddle views. |
+| [ReviewComments.tsx](../../frontend/src/features/huddle/ReviewComments.tsx) | Bounded discussion pages, safe-retry comment composition and author/requester deletion. |
+| [reviewModel.ts](../../frontend/src/features/huddle/reviewModel.ts) | Compute review open state and readable author/time labels without altering permissions. |
+| [WeeklyCheckins.tsx](../../frontend/src/features/huddle/WeeklyCheckins.tsx) | Preview current-week publication, captured metrics/history and author controls. |
+| [PersonalActions.tsx](../../frontend/src/features/huddle/PersonalActions.tsx) | Private optional-date next steps, completion/edit/deletion and public context. |
+| [NextActionsHome.tsx](../../frontend/src/features/huddle/NextActionsHome.tsx) | Bounded source-state cards plus personal actions; no inferred follow-up deadlines. |
+| [HuddlePage.tsx](../../frontend/src/features/huddle/HuddlePage.tsx) | This week's check-in roster and reviews/check-ins/chat URL tabs; Jobs remains the posting inbox. |
+| [HuddleChat.tsx](../../frontend/src/features/huddle/HuddleChat.tsx) | The general chat: message list, composer, reading position and deletion. |
+| [useChat.ts](../../frontend/src/features/huddle/useChat.ts) | Polls the conversation and the Chat tab's unread dot while the page is visible. |
+| [chatModel.ts](../../frontend/src/features/huddle/chatModel.ts) | Merge polled pages, group messages by person and day, and remember what was read on this device. |
+| [huddle.test.tsx](../../frontend/src/features/huddle/huddle.test.tsx) | Sharing/text previews, explicit publication/transitions, private actions, home cards and async responses. |
+| [reviews.test.tsx](../../frontend/src/features/huddle/reviews.test.tsx) | Review audience previews, multi-author discussions, closure/retention, deletion permissions, comment retry identity and stale-response isolation. |
+| [chat.test.tsx](../../frontend/src/features/huddle/chat.test.tsx) | Chat sending, retry identity, polling, history, deletion, links and unread state. |
+| [ADR 0012](../adr/0012-shared-search-and-private-reviews.md) | Identity/lifetime, fixed audiences, review retention, persistent revocation and source-derived home decisions. |
+| [ADR 0013](../adr/0013-workspace-review-discussions.md) | Deliberately chosen review audiences, workspace discussion grants, comment ownership, close/retention and deletion decisions. |
+| [ADR 0014](../adr/0014-huddle-chat.md) | Why chat is one workspace-wide conversation and uses polling. |
+
 ## Backend application
 
-102 files.
+Backend source modules; shared-search additions are indexed above.
 
 ### [backend/app/__init__.py](../../backend/app/__init__.py)
 

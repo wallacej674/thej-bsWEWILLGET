@@ -28,6 +28,14 @@ class AccountExport(BaseModel):
     passed_postings: list[dict[str, Any]]
     # Résumé matches this person ran on Jobs postings.
     posting_matches: list[dict[str, Any]]
+    posting_shares: list[dict[str, Any]] = Field(default_factory=list)
+    shared_posting_decisions: list[dict[str, Any]] = Field(default_factory=list)
+    help_requests: list[dict[str, Any]] = Field(default_factory=list)
+    help_feedback: list[dict[str, Any]] = Field(default_factory=list)
+    review_comments: list[dict[str, Any]] = Field(default_factory=list)
+    chat_messages: list[dict[str, Any]] = Field(default_factory=list)
+    personal_actions: list[dict[str, Any]] = Field(default_factory=list)
+    weekly_checkins: list[dict[str, Any]] = Field(default_factory=list)
 
 
 class CurrentUserResponse(BaseModel):

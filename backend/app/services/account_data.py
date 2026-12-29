@@ -22,10 +22,16 @@ from app.models.password_reset import PasswordResetToken
 from app.models.pending_registration import PendingRegistration
 from app.models.posting_ai_analysis import PostingAiAnalysis
 from app.models.posting_pass import PostingPass
+from app.models.posting_share import PostingShare, SharedPostingDecision
 from app.models.resume import UserResume
 from app.models.user import User
 from app.models.workspace import Workspace
 from app.schemas.user import AccountExport
+from app.services.collaboration_service import (
+    account_export_collaboration,
+    delete_account_collaboration,
+    revoke_member_help_access,
+)
 from app.services.login_throttle import LoginThrottle
 
 
@@ -138,6 +144,34 @@ def export_account(session: Session, user: User) -> AccountExport:
             }
             for row in posting_matches
         ],
+        posting_shares=[
+            {
+                "id": row.id,
+                "workspace_id": row.workspace_id,
+                "shared_posting_id": row.shared_posting_id,
+                "reason": row.reason,
+                "recipient_count": row.recipient_count,
+                "created_at": row.created_at,
+                "revoked_at": row.revoked_at,
+            }
+            for row in session.scalars(
+                select(PostingShare).where(PostingShare.sender_id == user.id)
+            )
+        ],
+        shared_posting_decisions=[
+            {
+                "workspace_id": row.workspace_id,
+                "shared_posting_id": row.shared_posting_id,
+                "decision": row.decision,
+                "updated_at": row.updated_at,
+            }
+            for row in session.scalars(
+                select(SharedPostingDecision).where(
+                    SharedPostingDecision.user_id == user.id
+                )
+            )
+        ],
+        **account_export_collaboration(session, user.id),
     )
 
 
@@ -157,17 +191,24 @@ def delete_account(session: Session, user_id: UUID, password: str) -> None:
     allow_account_data(session)
     # Serialize account deletion for co-owners. At READ COMMITTED the owner
     # check below sees any co-owner's deletion that released these locks.
-    owned_workspaces = session.scalars(
+    member_workspaces = session.scalars(
         select(Workspace.id)
         .join(WorkspaceMembership, WorkspaceMembership.workspace_id == Workspace.id)
         .where(
             WorkspaceMembership.user_id == user_id,
-            WorkspaceMembership.role == MembershipRole.OWNER,
             WorkspaceMembership.removed_at.is_(None),
             Workspace.deleted_at.is_(None),
         )
         .order_by(Workspace.id)
         .with_for_update(of=Workspace)
+    ).all()
+    owned_workspaces = session.scalars(
+        select(WorkspaceMembership.workspace_id).where(
+            WorkspaceMembership.user_id == user_id,
+            WorkspaceMembership.role == MembershipRole.OWNER,
+            WorkspaceMembership.removed_at.is_(None),
+            WorkspaceMembership.workspace_id.in_(member_workspaces),
+        )
     ).all()
     for workspace_id in owned_workspaces:
         co_owner = session.scalar(
@@ -190,6 +231,16 @@ def delete_account(session: Session, user_id: UUID, password: str) -> None:
                 {"workspace_id": str(workspace_id)},
             )
 
+    for workspace_id in member_workspaces:
+        revoke_member_help_access(session, workspace_id, user_id)
+        session.execute(
+            select(func.applytogether_revoke_posting_shares(workspace_id, user_id))
+        )
+    delete_account_collaboration(session, user_id)
+    session.execute(delete(PostingShare).where(PostingShare.sender_id == user_id))
+    session.execute(
+        delete(SharedPostingDecision).where(SharedPostingDecision.user_id == user_id)
+    )
     session.execute(
         delete(AuthenticationSession).where(AuthenticationSession.user_id == user_id)
     )
@@ -247,6 +298,7 @@ def delete_account(session: Session, user_id: UUID, password: str) -> None:
             + cast(JobApplication.id, String),
             normalized_job_posting_url=literal("https://deleted.invalid/")
             + cast(JobApplication.id, String),
+            posting_key=None,
         )
     )
     user.email = f"{user_id.hex}@deleted.invalid"

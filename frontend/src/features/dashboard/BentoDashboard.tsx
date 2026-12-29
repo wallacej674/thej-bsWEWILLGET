@@ -348,12 +348,14 @@ export function BentoDashboard({
   user,
   onSetGoal,
   teamDetails,
+  nextActions,
 }: {
   data: DashboardData;
   user: CurrentUser;
   onSetGoal(goal: number): Promise<void>;
   /** Full team table, rendered under the tiles. */
   teamDetails?: ReactNode;
+  nextActions?: ReactNode;
 }) {
   const view = deriveDashboard(data);
   const me = data.myWeek;
@@ -383,6 +385,7 @@ export function BentoDashboard({
           </span>
         </motion.header>
 
+        {nextActions ? <div className="mb-6">{nextActions}</div> : null}
         <div className="grid grid-flow-dense gap-4 sm:grid-cols-2 lg:auto-rows-[minmax(170px,auto)] lg:grid-cols-4">
           <SpotlightTile delay={0} className="p-6 sm:col-span-2 lg:row-span-2">
             <section
@@ -577,7 +580,7 @@ export function BentoDashboard({
                 to={`/applications/${me.oldest_open.application_id}`}
                 className="group/follow flex h-full flex-col rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
               >
-                <h2 className={EYEBROW}>Waiting on you</h2>
+                <h2 className={EYEBROW}>Oldest active application</h2>
                 <p className="font-display mt-3 text-lg font-semibold leading-snug text-foreground">
                   {me.oldest_open.company_name}
                 </p>
@@ -585,7 +588,7 @@ export function BentoDashboard({
                   {me.oldest_open.job_title} · {appliedAgo(me.oldest_open.application_date)}
                 </p>
                 <span className="mt-auto flex items-center gap-1 pt-4 text-xs font-semibold text-primary">
-                  Follow up
+                  Review application
                   <ChevronRight
                     size={14}
                     aria-hidden="true"
@@ -595,11 +598,11 @@ export function BentoDashboard({
               </Link>
             ) : (
               <div className="flex h-full flex-col items-start">
-                <h2 className={EYEBROW}>Waiting on you</h2>
+                <h2 className={EYEBROW}>Active applications</h2>
                 <span className="mt-4 flex h-9 w-9 items-center justify-center rounded-full bg-success/15 text-success">
                   <Check size={18} aria-hidden="true" />
                 </span>
-                <p className="mt-3 text-sm text-foreground">All caught up</p>
+                <p className="mt-3 text-sm text-foreground">No active applications</p>
               </div>
             )}
           </SpotlightTile>

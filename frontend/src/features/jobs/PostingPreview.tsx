@@ -30,6 +30,7 @@ export function PostingPreview({
   error,
   reading,
   onOpen,
+  onShare,
 }: {
   posting: PostingSummary;
   /** Undefined while the description loads. */
@@ -38,6 +39,7 @@ export function PostingPreview({
   reading: PostingReading;
   /** Receives the "Open details" button so focus can return to it when details close. */
   onOpen(posting: PostingSummary, opener: HTMLElement | null): void;
+  onShare?(posting: PostingSummary): void;
 }) {
   const openButton = useRef<HTMLButtonElement>(null);
   const workKnown = posting.work_arrangement !== "unknown" || posting.employment_type !== "unknown";
@@ -132,6 +134,7 @@ export function PostingPreview({
           </motion.div>
 
           <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-border px-5 py-3">
+            {onShare && <button type="button" className={SECONDARY_ACTION} onClick={() => onShare(posting)}>Share posting</button>}
             <a href={posting.url} target="_blank" rel="noreferrer" className={SECONDARY_ACTION}>
               Job posting <ExternalLink size={12} aria-hidden="true" />
             </a>

@@ -1,5 +1,5 @@
 """Map job_applications, including ownership, workspace scope, salary constraints,
-duplicate URL uniqueness, indexes, deletion attribution, and found-by credit. API
+URL uniqueness, board identity indexes, deletion attribution, and found-by credit. API
 schemas describe the public representation separately."""
 
 from __future__ import annotations
@@ -106,6 +106,12 @@ class JobApplication(Base):
             "normalized_job_posting_url",
         ),
         Index(
+            "ix_job_applications_workspace_owner_posting_key",
+            "workspace_id",
+            "owner_id",
+            "posting_key",
+        ),
+        Index(
             "ix_job_applications_found_by_user_id",
             "workspace_id",
             "found_by_user_id",
@@ -136,6 +142,9 @@ class JobApplication(Base):
     normalized_job_posting_url: Mapped[str] = mapped_column(
         String(2048), nullable=False
     )
+    # Board identity unifies alternate public links; unknown sources use URL fallback.
+    # Keep historical duplicate records rather than deleting them in a migration.
+    posting_key: Mapped[str | None] = mapped_column(String(512))
     location: Mapped[str] = mapped_column(String(200), nullable=False)
     work_arrangement: Mapped[WorkArrangement] = mapped_column(
         String(20), nullable=False

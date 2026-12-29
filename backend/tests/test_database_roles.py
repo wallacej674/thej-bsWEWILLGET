@@ -44,6 +44,28 @@ def test_the_app_role_can_use_data_but_not_change_the_schema(roles) -> None:
     # RLS policy functions remain executable after provisioning the app role
     # on a database that was migrated before that role existed.
     connection.execute(text("SELECT count(*) FROM job_applications"))
+    for table in (
+        "posting_shares",
+        "posting_share_recipients",
+        "shared_posting_decisions",
+        "help_requests",
+        "review_recipients",
+        "review_comments",
+        "chat_messages",
+        "personal_actions",
+        "weekly_checkins",
+    ):
+        connection.execute(text(f"SELECT count(*) FROM {table}"))
+    assert connection.scalar(
+        text(
+            "SELECT has_function_privilege(current_user, 'public.applytogether_decline_help_request(uuid)', 'EXECUTE')"
+        )
+    )
+    assert connection.scalar(
+        text(
+            "SELECT has_function_privilege(current_user, 'public.applytogether_revoke_help_access(uuid,uuid)', 'EXECUTE')"
+        )
+    )
     assert (
         connection.scalar(
             text("SELECT public.applytogether_active_member_count(gen_random_uuid())")
@@ -64,6 +86,27 @@ def test_tables_the_migrator_creates_are_usable_by_the_app(roles) -> None:
     connection.execute(text(f'SET LOCAL ROLE "{app_role}"'))
     connection.execute(text("INSERT INTO public.roles_probe VALUES (1)"))
     assert connection.execute(text("SELECT count(*) FROM roles_probe")).scalar() == 1
+
+
+def test_migrator_can_maintain_review_guard_without_runtime_execute(roles) -> None:
+    """Provisioning after migration must leave future trigger maintenance possible."""
+    connection, migrator, app_role = roles
+    connection.execute(text(f'SET LOCAL ROLE "{migrator}"'))
+    connection.execute(
+        text(
+            "ALTER FUNCTION public.applytogether_review_snapshot_immutable() SECURITY INVOKER"
+        )
+    )
+    connection.execute(text(f'SET LOCAL ROLE "{app_role}"'))
+    assert not connection.scalar(
+        text(
+            "SELECT has_function_privilege(current_user, 'public.applytogether_review_snapshot_immutable()', 'EXECUTE')"
+        )
+    )
+    assert _denied(
+        connection,
+        "ALTER FUNCTION public.applytogether_review_snapshot_immutable() SECURITY DEFINER",
+    )
 
 
 def test_running_twice_is_safe(roles) -> None:
